@@ -235,6 +235,8 @@ public:
     juce::Rectangle<int> getLaneNoteLabelBounds(const LaneNote& note) const;
     /** Clips created by the last file drop, in the order they were made. */
     const std::vector<te::EditItemID>& getLastDroppedClipIds() const noexcept { return lastDroppedClipIds; }
+    /** What there is to say about the MIDI files of the last import: how many parts, which tempo. */
+    const juce::StringArray& getLastImportMessages() const noexcept { return lastImportMessages; }
     /** Scrolls the arrange canvas so the lane for this audio track is visible. */
     void scrollToTrack(int audioTrackIndex);
     juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
@@ -1097,6 +1099,7 @@ private:
     ProjectController* controller = nullptr;
     AudioSession* audioSession = nullptr;
     std::vector<te::EditItemID> lastDroppedClipIds;
+    juce::StringArray lastImportMessages;
     NormaLookAndFeel& laf;
 
     // Top-left toolbar controls

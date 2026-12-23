@@ -16,6 +16,7 @@ struct NextStep {
         compareTakes, ///< opens the takes of `regionId`
         otherSound,   ///< opens "Play it on another instrument" for `regionId`
         toNotes,      ///< opens Convert Audio for `regionId`
+        chords,       ///< writes the chords of `regionId` into the Chords lane
         band,         ///< Magenta's drums and bass join and write their parts
         tempo,        ///< the song takes over the tempo of `regionId`
         write,        ///< Magenta writes a part for each player in `trackIds`

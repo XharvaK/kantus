@@ -365,6 +365,8 @@ add_library(kantus_core STATIC
     src/engine/ProjectController.cpp
     src/engine/PunchController.h
     src/engine/PunchController.cpp
+    src/engine/MidiSongImport.h
+    src/engine/MidiSongImport.cpp
     src/engine/SongRepair.h
     src/engine/SongRepair.cpp
     src/engine/RecordController.h
@@ -598,6 +600,10 @@ set(KANTUS_TEST_SOURCES
     src/tests/PluginDetachSelfTests.cpp
     src/tests/SoundFontSelfTests.h
     src/tests/SoundFontSelfTests.cpp
+    src/tests/MidiSongImportSelfTests.h
+    src/tests/MidiSongImportSelfTests.cpp
+    src/tests/DamagedFilesSelfTests.h
+    src/tests/DamagedFilesSelfTests.cpp
     src/tests/InstrumentSoundSelfTests.h
     src/tests/InstrumentSoundSelfTests.cpp
     src/tests/RecordArrangeSelfTests.h

@@ -134,6 +134,27 @@ bool sameTrack(const SongPicture::Track& a, const SongPicture::Track& b)
            && a.automation == b.automation;
 }
 
+/** At least a third of the notes start together with two others, give or take a strum. */
+bool playsChords(const te::MidiList& list)
+{
+    std::vector<double> starts;
+    starts.reserve(static_cast<std::size_t>(list.getNumNotes()));
+    for (const auto* note : list.getNotes())
+        starts.push_back(note->getStartBeat().inBeats());
+    std::sort(starts.begin(), starts.end());
+
+    std::size_t together = 0;
+    for (std::size_t first = 0; first < starts.size();) {
+        std::size_t next = first + 1;
+        while (next < starts.size() && starts[next] - starts[first] < 0.12)
+            ++next;
+        if (next - first >= 3)
+            together += next - first;
+        first = next;
+    }
+    return together > 0 && together * 3 >= starts.size();
+}
+
 bool sameRegion(const SongPicture::Region& a, const SongPicture::Region& b)
 {
     return a.trackId == b.trackId && a.name == b.name && std::abs(a.startBeat - b.startBeat) < kBeatSlack
@@ -234,7 +255,9 @@ SongPicture SongPicture::take(te::Edit& edit, const ProjectController& controlle
             region.name = clip->getName();
             region.startBeat = beatOf(clip->getPosition().getStart());
             region.endBeat = beatOf(clip->getPosition().getEnd());
-            region.notes = dynamic_cast<te::MidiClip*>(clip) != nullptr;
+            const auto* notes = dynamic_cast<te::MidiClip*>(clip);
+            region.notes = notes != nullptr;
+            region.chords = notes != nullptr && playsChords(notes->getSequence());
             region.recording = ! region.notes && ! one.player;
             region.content = hashOf(clip->state, { te::IDs::name, te::IDs::start, te::IDs::length, te::IDs::colour });
             picture.regions[clip->itemID.toString()] = region;

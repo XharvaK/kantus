@@ -18,6 +18,7 @@
 #include "engine/CycleController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
+#include "engine/MidiSongImport.h"
 #include "engine/FlexController.h"
 #include "engine/FreezeController.h"
 #include "engine/KomitesPlugins.h"
@@ -742,6 +743,7 @@ int ArrangeTimelineComponent::importFiles(const juce::StringArray& files,
                                           juce::StringArray& failedFiles)
 {
     lastDroppedClipIds.clear();
+    lastImportMessages.clear();
 
     if (edit == nullptr || controller == nullptr || files.isEmpty()) {
         failedFiles.addArray(files);
@@ -799,28 +801,13 @@ int ArrangeTimelineComponent::importFiles(const juce::StringArray& files,
                 }
             }
         } else if (isMidi(file)) {
-            auto* midiTarget = audioTarget;
-            if (midiTarget == nullptr || !ProjectController::isMidiTrack(*midiTarget)) {
-                midiTarget = controller->addMidiTrack(file.getFileNameWithoutExtension());
-                lastTransaction = "Import MIDI";
-            }
-
-            std::vector<te::EditItemID> existingClipIds;
-            if (midiTarget != nullptr)
-                for (auto* existing : midiTarget->getClips())
-                    if (existing != nullptr)
-                        existingClipIds.push_back(existing->itemID);
-
-            juce::String error;
-            if (midiTarget != nullptr
-                && ExportController::importMidi(*edit, *midiTarget, file, dropBeat, &error)) {
+            const auto result = MidiSongImport::import(*controller, file, audioTarget, dropBeat);
+            if (result.ok) {
                 ++accepted;
                 imported = true;
-                for (auto* created : midiTarget->getClips())
-                    if (created != nullptr
-                        && std::find(existingClipIds.begin(), existingClipIds.end(), created->itemID)
-                               == existingClipIds.end())
-                        lastDroppedClipIds.push_back(created->itemID);
+                lastDroppedClipIds.insert(lastDroppedClipIds.end(), result.clips.begin(), result.clips.end());
+                if (result.message.isNotEmpty())
+                    lastImportMessages.add(result.message);
             }
         }
 

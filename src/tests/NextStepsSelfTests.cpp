@@ -115,6 +115,32 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
     }
 
     {
+        // A MIDI file with a whole band in it.
+        const Song before;
+        auto now = before;
+        now.addTrack("2", "Bass", false);
+        now.addTrack("3", "Drums", false);
+        now.addTrack("4", "Piano", false);
+        for (const auto* id : { "2", "3", "4" })
+            now.addRegion("1" + juce::String(id), id, 0.0, 64.0, 0, true, false);
+        now.picture.regions["13"].chords = true; // a kick, a hat and a crash
+        now.picture.regions["14"].chords = true;
+        const auto steps = after(before, now);
+        report("a band from a file needs no other band, and its chords come from the piano",
+               labelsOf(steps) == juce::StringArray("Write down the chords") && steps[0].what == Do::chords && steps[0].regionId == "14",
+               labelsOf(steps));
+
+        now.picture.chords.push_back({ 0.0, 4.0, "Am" });
+        report("a song that has chords keeps them", ! labelsOf(after(before, now)).contains("Write down the chords"), labelsOf(after(before, now)));
+
+        now = before;
+        now.addTrack("2", "Bass", false);
+        now.addRegion("12", "2", 0.0, 32.0);
+        report("a bass you recorded yourself needs drums, not another bass",
+               labelsOf(after(before, now))[0] == "Add drums", labelsOf(after(before, now)));
+    }
+
+    {
         Song before;
         before.addRegion("10", "1", 16.0, 48.0);
         Song now;

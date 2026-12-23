@@ -169,6 +169,8 @@
 #if KANTUS_BUILD_TESTS
 #include "tests/SoundFontSelfTests.h"
 #include "tests/CommandMonkey.h"
+#include "tests/DamagedFilesSelfTests.h"
+#include "tests/MidiSongImportSelfTests.h"
 #include "tests/InstrumentSoundSelfTests.h"
 #include "tests/CapabilityDriftSelfTests.h"
 #include "tests/AudioToMidiSelfTests.h"
@@ -1389,6 +1391,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("round-trip")) kantus::tests::runRoundTripSelfTests(check);
     if (shouldRun("plain-request")) kantus::tests::runPlainRequestSelfTests(check);
     if (shouldRun("random-commands")) kantus::tests::runRandomCommandSelfTests(check);
+    if (shouldRun("damaged-files")) kantus::tests::runDamagedFilesSelfTests(session, check);
+    if (shouldRun("midi-import")) kantus::tests::runMidiSongImportSelfTests(check);
     if (shouldRun("step-grid")) kantus::tests::runStepGridSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("dsp-contract")) kantus::tests::runDspContractSelfTests(session, check);

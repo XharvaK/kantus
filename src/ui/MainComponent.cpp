@@ -47,6 +47,7 @@
 #include "engine/ArrangementController.h"
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
+#include "engine/MidiSongImport.h"
 #include "engine/FreezeController.h"
 #include "engine/GainStaging.h"
 #include "engine/MelodyneSupport.h"
@@ -6007,13 +6008,14 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
             if (starter != nullptr)
                 chooseSf2Preset(file, starter);
         } else if (ext == ".mid" || ext == ".midi") {
-            juce::String error;
-            if (!ExportController::importMidi(session.getEdit(), *track, file,
-                                              session.getEdit().tempoSequence.toBeats(
-                                                  session.getEdit().getTransport().getPosition()).inBeats(),
-                                              &error))
+            const auto result = MidiSongImport::import(session.getProjectController(), file, track,
+                                                       session.getEdit().tempoSequence.toBeats(
+                                                           session.getEdit().getTransport().getPosition()).inBeats());
+            if (! result.ok)
                 noteDialogRequest("library.midiFailed." + row.manifestId,
                                   "The MIDI file \"" + row.name + "\" could not be imported.");
+            else if (result.message.isNotEmpty())
+                showNotice(result.message);
         } else if (ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
                    || ext == ".mp3" || ext == ".ogg") {
             const double beat = session.getEdit().tempoSequence.toBeats(
@@ -7160,6 +7162,21 @@ void MainComponent::doNextStep(const NextStep& step)
         if (const auto request = PlainRequest::understand(step.what == NextStep::Do::band ? "add drums and bass" : step.words,
                                                           SongFacts::of(session, {})); request.has_value() && ! request->nothingToDo)
             doPlainRequest(*request);
+        return;
+    }
+
+    if (step.what == NextStep::Do::chords) {
+        const auto* clip = te::findClipForID(session.getEdit(), te::EditItemID::fromString(step.regionId));
+        if (clip == nullptr)
+            return;
+        auto* arguments = new juce::DynamicObject();
+        arguments->setProperty("clipId", step.regionId);
+        arguments->setProperty("write", true);
+        PlainRequest request;
+        request.says = request.undoName = "Write Down the Chords";
+        request.done = "The chords of " + clip->getName() + " are in the Chords lane.";
+        request.steps = { { "kantus.chord.detect", juce::var(arguments) } };
+        doPlainRequest(request);
         return;
     }
 
@@ -11247,6 +11264,7 @@ void MainComponent::importFiles(const juce::StringArray& given, std::optional<ju
         }
     }
 
+    sentences.addArray(arrangeView->getLastImportMessages());
     if (!sentences.isEmpty())
         showNotice(sentences.joinIntoString(" "));
 }

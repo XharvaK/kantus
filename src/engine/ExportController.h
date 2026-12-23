@@ -104,7 +104,8 @@ public:
                     te::EditItemID onlyTrack = {},
                     juce::String* error = nullptr);
 
-    /** Imports a MIDI file on a track at a beat position, one undo step. */
+    /** Every note of a MIDI file in one region on a track, one undo step. MidiSongImport gives each
+        part a track of its own. */
     static bool importMidi(te::Edit& edit,
                            te::AudioTrack& track,
                            const juce::File& source,

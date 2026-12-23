@@ -551,6 +551,9 @@ private:
         if (step.hasProperty("damaged"))
             return openDamaged(out.getChildFile(step["of"].toString()).withFileExtension("kantus"), step["damaged"], step["seed"]);
 
+        if (step.hasProperty("damagedSettings"))
+            return startWithDamagedSettings(step["damagedSettings"], step["seed"]);
+
         if (step.hasProperty("auris")) {
             main.getAgentBridgeForTest().injectLineForTest(juce::JSON::toString(step["auris"], true));
             return {};
@@ -926,6 +929,61 @@ private:
         const auto value = values[random.nextInt(values.size())];
         element->setAttribute(name, value);
         return tag + "." + name + "=\"" + value + "\"";
+    }
+
+    /** Settings live in the sandbox that every test run gets, never in the user's own folder. */
+    juce::String startWithDamagedSettings(int count, int seed)
+    {
+        const auto folder = AppPaths::roamingDir();
+        if (! AppPaths::isSandboxed())
+            return "the settings are not in the sandbox";
+
+        std::vector<std::pair<juce::File, juce::String>> whole;
+        for (const auto& file : folder.findChildFiles(juce::File::findFiles, false, "*.xml;*.json"))
+            whole.emplace_back(file, file.loadFileAsString());
+
+        juce::Random random(seed);
+        for (int turn = 1; turn <= count; ++turn) {
+            juce::StringArray what;
+            for (const auto& [file, text] : whole) {
+                auto now = text;
+                const auto xml = file.hasFileExtension("xml") ? juce::parseXML(text) : nullptr;
+                const int kind = random.nextInt(10);
+                if (kind == 0) {
+                    now = text.substring(0, random.nextInt(juce::jmax(1, text.length())));
+                    what.add(file.getFileName() + " cut off");
+                } else if (kind == 1) {
+                    now = {};
+                    what.add(file.getFileName() + " empty");
+                } else if (xml != nullptr) {
+                    for (int i = 1 + random.nextInt(8); --i >= 0;)
+                        what.add(damage(*xml, random));
+                    now = xml->toString();
+                } else {
+                    static const juce::StringArray pieces { "null", "-1", "1e30", "[]", "{}", "\"\"", "true", "nan", "," };
+                    for (int i = 1 + random.nextInt(4); --i >= 0;) {
+                        const int at = random.nextInt(juce::jmax(1, now.length()));
+                        now = now.substring(0, at) + pieces[random.nextInt(pieces.size())] + now.substring(at + random.nextInt(12));
+                    }
+                    what.add(file.getFileName() + " garbled");
+                }
+                file.replaceWithText(now);
+            }
+            say("      " + juce::String(turn) + "  " + what.joinIntoString(", "));
+            {
+                AudioSession fresh(false);
+                MainComponent view(fresh);
+                view.setHeadlessDialogMode(true);
+                view.setSize(1440, 900);
+                view.startEmptySong();
+                view.createComponentSnapshot(view.getLocalBounds());
+                pump(30);
+            }
+        }
+
+        for (const auto& [file, text] : whole)
+            file.replaceWithText(text);
+        return {};
     }
 
     juce::String openDamaged(const juce::File& song, int count, int seed)

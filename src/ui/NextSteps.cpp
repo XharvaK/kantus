@@ -130,20 +130,37 @@ NextStep plainStep(juce::String label, juce::String words)
     return step;
 }
 
+bool isBass(const SongPicture::Track& track)
+{
+    return (track.role + " " + track.name).containsIgnoreCase("bass");
+}
+
+bool isDrums(const SongPicture::Track& track)
+{
+    const auto called = (track.role + " " + track.name).toLowerCase();
+    return called.contains("drum") || called.contains("kit") || called.contains("beat") || called.contains("percussion");
+}
+
 /** The other half of the rhythm section, while only one of the two is there. */
 std::optional<NextStep> missingHalf(const SongPicture& now)
 {
-    bool bass = false, drums = false;
-
-    for (const auto& [id, track] : now.tracks) {
-        const auto called = (track.role + " " + track.name).toLowerCase();
-        bass = bass || called.contains("bass");
-        drums = drums || called.contains("drum") || called.contains("kit") || called.contains("beat") || called.contains("percussion");
-    }
+    const auto has = [&now](bool (*is)(const SongPicture::Track&)) {
+        return std::any_of(now.tracks.begin(), now.tracks.end(), [is](const auto& track) { return is(track.second); });
+    };
+    const bool bass = has(isBass), drums = has(isDrums);
 
     if (bass == drums)
         return {};
     return bass ? plainStep("Add drums", "add drums") : plainStep("Add a bass", "add a bass");
+}
+
+/** The song has a rhythm section, or half of one, that isn't Magenta's. */
+bool hasOwnRhythm(const SongPicture& now)
+{
+    return std::any_of(now.regions.begin(), now.regions.end(), [&now](const auto& region) {
+        const auto track = now.tracks.find(region.second.trackId);
+        return track != now.tracks.end() && (isBass(track->second) || isDrums(track->second));
+    });
 }
 
 using BarsFor = std::function<juce::String(double, double)>;
@@ -155,8 +172,8 @@ juce::String inBars(const BarsFor& barsFor, double startBeat, double endBeat)
     return bars.isEmpty() ? juce::String() : " in " + bars.substring(0, 1).toLowerCase() + bars.substring(1);
 }
 
-/** The user recorded, played or imported something. */
-std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, bool aurisHere, const BarsFor& barsFor)
+/** The user recorded, played or imported something; `alone` when it was one part. */
+std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, bool alone, bool aurisHere, const BarsFor& barsFor)
 {
     std::vector<NextStep> steps;
     const auto& region = part.region;
@@ -185,7 +202,17 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
         steps.push_back(std::move(again));
     }
 
-    if (playersIn(now).isEmpty()) {
+    // Magenta plays by the chords, so a part that has them comes first.
+    if (region.chords && now.chords.empty()) {
+        NextStep chords;
+        chords.label = "Write down the chords";
+        chords.what = NextStep::Do::chords;
+        chords.trackIds.add(region.trackId);
+        chords.regionId = part.id;
+        steps.push_back(std::move(chords));
+    }
+
+    if (playersIn(now).isEmpty() && ! hasOwnRhythm(now)) {
         NextStep band;
         band.label = "Add bass and drums";
         band.what = NextStep::Do::band;
@@ -199,7 +226,7 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
     }
 
     if (region.notes) {
-        if (aurisHere)
+        if (aurisHere && alone)
             steps.push_back(askStep("Tighten the timing", "Tighten the timing of what I just played on \"" + track + "\"" + where
                                                               + " a little. Keep the feel."));
     } else if (region.takes == 0) { // a take has no region of its own to open
@@ -313,9 +340,16 @@ std::vector<NextStep> nextStepsAfter(const SongPicture& before, const SongPictur
     };
 
     // Of several parts the user added at once, an import or a paste, one stands for all.
-    if (const auto own = std::find_if(added.begin(), added.end(), [&](const Added& part) { return ! byPlayer(part); });
-        own != added.end())
-        steps = afterRecording(now, *own, aurisHere, barsFor);
+    // The one with the chords says most.
+    auto own = std::find_if(added.begin(), added.end(), [&](const Added& part) {
+        const auto track = now.tracks.find(part.region.trackId);
+        return part.region.chords && ! byPlayer(part) && track != now.tracks.end() && ! isDrums(track->second);
+    });
+    if (own == added.end())
+        own = std::find_if(added.begin(), added.end(), [&](const Added& part) { return ! byPlayer(part); });
+
+    if (own != added.end())
+        steps = afterRecording(now, *own, added.size() == 1, aurisHere, barsFor);
     else if (added.size() == 1)
         steps = afterMagenta(now, added.front(), aurisHere, barsFor);
     else if (! added.empty())

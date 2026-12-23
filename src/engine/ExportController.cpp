@@ -5,6 +5,7 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/MediaFoundationAudio.h"
 #include "engine/MidiSequenceBatch.h"
+#include "engine/MidiSongImport.h"
 #include "engine/Mp3Encoder.h"
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
@@ -1239,114 +1240,13 @@ bool ExportController::exportMidi(const juce::File& destination,
     return true;
 }
 
-bool ExportController::importMidi(te::Edit& edit,
+bool ExportController::importMidi(te::Edit&,
                                   te::AudioTrack& track,
                                   const juce::File& source,
                                   double startBeat,
                                   juce::String* error)
 {
-    if (!source.existsAsFile()) {
-        if (error != nullptr)
-            *error = "MIDI file not found";
-        return false;
-    }
-
-    juce::FileInputStream input(source);
-    if (!input.openedOk()) {
-        if (error != nullptr)
-            *error = "Could not open the MIDI file";
-        return false;
-    }
-
-    juce::MidiFile midiFile;
-    if (!midiFile.readFrom(input)) {
-        if (error != nullptr)
-            *error = "Could not parse the MIDI file";
-        return false;
-    }
-
-    const int ticksPerQuarter = midiFile.getTimeFormat() > 0 ? midiFile.getTimeFormat() : 960;
-    const double ticksPerBeat = static_cast<double>(ticksPerQuarter);
-
-    struct NoteData {
-        int pitch = 60;
-        int velocity = 100;
-        double startBeats = 0.0;
-        double lengthBeats = 0.5;
-    };
-
-    std::vector<NoteData> notes;
-    double endBeat = 0.0;
-
-    for (int t = 0; t < midiFile.getNumTracks(); ++t) {
-        const auto* midiTrack = midiFile.getTrack(t);
-        if (midiTrack == nullptr)
-            continue;
-
-        auto sequence = *midiTrack;
-        sequence.updateMatchedPairs();
-        for (int i = 0; i < sequence.getNumEvents(); ++i) {
-            auto* holder = sequence.getEventPointer(i);
-            if (holder == nullptr || holder->noteOffObject == nullptr)
-                continue;
-
-            const auto message = holder->message;
-            if (!message.isNoteOn())
-                continue;
-
-            NoteData note;
-            note.pitch = message.getNoteNumber();
-            note.velocity = juce::jlimit(1, 127, static_cast<int>(message.getVelocity()));
-            note.startBeats = message.getTimeStamp() / ticksPerBeat;
-            note.lengthBeats = juce::jmax(1.0 / 32.0,
-                                          (holder->noteOffObject->message.getTimeStamp()
-                                           - message.getTimeStamp()) / ticksPerBeat);
-            endBeat = juce::jmax(endBeat, note.startBeats + note.lengthBeats);
-            notes.push_back(note);
-        }
-    }
-
-    if (notes.empty()) {
-        if (error != nullptr)
-            *error = "The MIDI file has no notes";
-        return false;
-    }
-
-    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
-    const auto lengthTime = edit.tempoSequence.toTime(
-                                te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat) + endBeat))
-                            - startTime;
-
-    undo::beginTransaction(edit, "Import MIDI");
-
-    auto clip = track.insertMIDIClip(source.getFileNameWithoutExtension(),
-                                     te::TimeRange(startTime, startTime + lengthTime),
-                                     nullptr);
-    if (clip == nullptr) {
-        if (error != nullptr)
-            *error = "Could not create a MIDI clip";
-        return false;
-    }
-
-    std::vector<MidiBatchNote> batchNotes;
-    batchNotes.reserve(notes.size());
-    for (const auto& note : notes) {
-        MidiBatchNote bn;
-        bn.pitch = note.pitch;
-        bn.startBeat = juce::jmax(0.0, startBeat) + note.startBeats;
-        bn.lengthBeats = note.lengthBeats;
-        bn.velocity = note.velocity;
-        bn.colour = 0;
-        batchNotes.push_back(bn);
-    }
-
-    MidiBatchWriteOptions opts;
-    opts.replaceNotes = true;
-    opts.replaceControllers = false;
-    opts.keepSysex = true;
-    writeMidiBatchToClip(*clip, batchNotes, {}, opts, nullptr);
-
-    return true;
+    return MidiSongImport::mergeOnto(track, source, startBeat, error);
 }
 
 } // namespace kantus

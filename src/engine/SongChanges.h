@@ -51,6 +51,7 @@ struct SongPicture {
         double startBeat = 0.0;
         double endBeat = 0.0;
         bool notes = false;
+        bool chords = false;    ///< notes that often sound three or more at once
         bool recording = false; ///< audio that is not a Magenta player's
         int takes = 0;
         std::int64_t content = 0;
