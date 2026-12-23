@@ -80,12 +80,19 @@ bool everyWordBegins(const juce::StringArray& wanted, const juce::StringArray& o
     return ! wanted.isEmpty();
 }
 
+/** "Export" for "Bounce...": the whole name in another word. */
+bool isCalledDifferently(const juce::String& typed, const CommandSearchList::Item& item)
+{
+    const auto name = nameWordFor(typed.toLowerCase());
+    return name.isNotEmpty() && name.equalsIgnoreCase(item.label.trimCharactersAtEnd("."));
+}
+
 /** True when the words typed are the start of this item's name, so Enter means the item. */
 bool isNamedBy(const juce::String& query, const CommandSearchList::Item& item)
 {
     const auto typed = query.trim();
     return typed.length() >= kLettersThatNameACommand
-           && (item.label.startsWithIgnoreCase(typed) || item.name.startsWithIgnoreCase(typed));
+           && (isCalledDifferently(typed, item) || item.label.startsWithIgnoreCase(typed) || item.name.startsWithIgnoreCase(typed));
 }
 
 /** True when the words typed are the whole name, with or without the dots of a window. */
@@ -313,6 +320,9 @@ int CommandSearchList::matchScore(const juce::String& query, const Item& item)
 
     if (isExactlyNamed(typed, item))
         return 1100;
+
+    if (isCalledDifferently(typed, item))
+        return 1050;
 
     if (item.label.startsWithIgnoreCase(typed))
         return 1000 - juce::jmin(400, item.label.length() - typed.length());

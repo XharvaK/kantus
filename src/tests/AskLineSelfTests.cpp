@@ -106,6 +106,8 @@ int runAskLineSelfTests(AudioSession& session, const std::function<void(const ju
                score("bnc", bounce) >= 0 && score("bnc", bounce) < score("audio file", bounce));
         report("add finds what is called new, by name",
                score("add track", audioTrack) > score("add track", commandItem("Add EQ", "Mix  Add an EQ to the track.")));
+        report("export means Bounce before a name that begins with it",
+               score("export", bounce) > score("export", commandItem("Export MIDI...", "File  Save the notes.")) && score("export midi", bounce) < 0);
         report("a key finds its command", score("ctrl+b", bounce) >= 0);
         report("a sentence matches no command by loose letters",
                score("make the chorus feel bigger", audioTrack) < 0
