@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -58,6 +59,15 @@ constexpr float kMaxGrDb = 24.0f;
 constexpr int kLegacyAuxBusMenuCount = 4;
 constexpr int kAuxBusMenuBaseId = 100;
 constexpr int kNewBusMenuBaseId = 500;
+constexpr int kFurtherBusMenuBaseId = 600;
+constexpr int kFurtherNewBusMenuBaseId = 700;
+/** What concerns one send: its row plus one, times this, plus one of these. */
+constexpr int kSendMenuRowStep = 1000;
+constexpr int kSendMenuMute = 20;
+constexpr int kSendMenuPre = 30;
+constexpr int kSendMenuPost = 31;
+constexpr int kSendMenuDelete = 40;
+constexpr std::array<double, 5> kSendLevels { 0.0, -3.0, -6.0, -12.0, -24.0 };
 constexpr int kCompactFxMenuIdBase = 500;
 constexpr int kCompactFxMenuStride = 10;
 /** VST3 effect menu item IDs start above every built-in and action menu range. */
@@ -1084,25 +1094,9 @@ const ChannelStripComponent::LabelCache& ChannelStripComponent::labels() const
 
     // The send readout follows the send's own gain, mute and bus, which automation can move
     // without refreshing the strip; compare those cheap primitives.
-    if (! masterStrip) {
-        if (auto* send = findPrimaryAuxSend()) {
-            const float gain = (send->gain != nullptr) ? send->gain->getCurrentValue() : 0.0f;
-            const bool muted = send->isMute();
-            const int bus = send->getBusNumber();
-
-            if (! hasAuxSendLabelKey || bus != auxSendLabelBus || muted != auxSendLabelMuted
-                || std::abs(gain - auxSendLabelGain) > 1e-6f) {
-                hasAuxSendLabelKey = true;
-                auxSendLabelBus = bus;
-                auxSendLabelMuted = muted;
-                auxSendLabelGain = gain;
-                labelCache.valid = false;
-            }
-        } else if (hasAuxSendLabelKey) {
-            hasAuxSendLabelKey = false;
+    if (! masterStrip)
+        if (const auto key = computeSendsKey(); std::exchange(sendsLabelKey, key) != key)
             labelCache.valid = false;
-        }
-    }
 
     if (!labelCache.valid)
         rebuildLabels();
@@ -1116,7 +1110,8 @@ void ChannelStripComponent::rebuildLabels() const
     labelCache.automation = automationModeLabel();
     labelCache.inputOrInstrument = getInputOrInstrumentLabel();
     labelCache.output = getOutputLabel();
-    labelCache.auxSend = getAuxSendLabel();
+    for (int row = 0; row < kMaxVisibleSends; ++row)
+        labelCache.sends[static_cast<std::size_t>(row)] = getSendLabel(row);
     labelCache.hasInstrument = findTrackInstrument() != nullptr;
 
     if (auto* target = findSidechainTarget()) {
@@ -1216,13 +1211,27 @@ const juce::String& ChannelStripComponent::faderReadoutText() const
     return faderReadoutCache.text;
 }
 
-const juce::String& ChannelStripComponent::auxSendReadout() const
+std::uint64_t ChannelStripComponent::computeSendsKey() const noexcept
 {
-    if (!draggingSendLevel)
-        return labels().auxSend;
+    std::uint64_t key = 1469598103934665603ull;
+    const auto mix = [&key](std::uint64_t value) { key = (key ^ value) * 1099511628211ull; };
+    if (auto* track = audioTrack.get())
+        for (auto* plugin : track->pluginList)
+            if (auto* send = dynamic_cast<te::AuxSendPlugin*>(plugin)) {
+                mix(static_cast<std::uint64_t>(send->getBusNumber()) + 1);
+                mix(send->isMute() ? 1u : 2u);
+                mix(static_cast<std::uint64_t>(std::lround((send->gain != nullptr ? send->gain->getCurrentValue() : 0.0f) * 1.0e6f)));
+            }
+    return key;
+}
+
+const juce::String& ChannelStripComponent::sendReadout(int row) const
+{
+    if (!draggingSendLevel || row != draggedSend)
+        return labels().sends[static_cast<std::size_t>(row)];
 
     if (!sendPreviewLabelCache.valid || sendPreviewLabelCache.value != sendDragPreviewPos) {
-        auto* send = findPrimaryAuxSend();
+        auto* send = findSend(row);
         juce::String text;
 
         if (send == nullptr) {
@@ -1315,24 +1324,24 @@ void ChannelStripComponent::rebuildPaintPaths()
         ++counters.iconPathBuilds;
     }
 
-    sendRingBackgroundArc.clear();
-    sendRingBackgroundArcRect = layout.sendRingRect;
-    sendRingBackgroundArcValid = false;
+    for (int row = 0; row < kMaxVisibleSends; ++row) {
+        auto& arc = sendRingBackgroundArcs[static_cast<std::size_t>(row)];
+        arc.path.clear();
+        arc.rect = layout.sends[static_cast<std::size_t>(row)].ring;
+        if (arc.rect.isEmpty())
+            continue;
 
-    if (! layout.sendRingRect.isEmpty()) {
-        const auto ringF = layout.sendRingRect.toFloat().reduced(norma::core::space::s2);
+        const auto ringF = arc.rect.toFloat().reduced(norma::core::space::s2);
         const float radius = std::max(norma::core::space::s4, ringF.getWidth() * 0.5f);
-        sendRingBackgroundArc.addCentredArc(ringF.getCentreX(), ringF.getCentreY(),
-                                            radius, radius, 0.0f,
-                                            juce::MathConstants<float>::pi * 1.25f,
-                                            juce::MathConstants<float>::pi * 2.75f, true);
-        sendRingBackgroundArcValid = true;
+        arc.path.addCentredArc(ringF.getCentreX(), ringF.getCentreY(), radius, radius, 0.0f,
+                               juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
         ++counters.sendArcBuilds;
     }
 }
 
-juce::Rectangle<int> ChannelStripComponent::hoverZoneBounds(HoverZone zone) const noexcept
+juce::Rectangle<int> ChannelStripComponent::hoverZoneBounds(HoverZone zone, int sendRow) const noexcept
 {
+    const auto& send = layout.sends[static_cast<std::size_t>(std::clamp(sendRow, 0, kMaxVisibleSends - 1))];
     switch (zone) {
         case HoverZone::eqThumb:      return layout.eqRect;
         case HoverZone::inputFormat:  return layout.inputFormatRect;
@@ -1343,8 +1352,8 @@ juce::Rectangle<int> ChannelStripComponent::hoverZoneBounds(HoverZone zone) cons
         case HoverZone::fxSlot3:      return layout.fxRects[3];
         case HoverZone::addFx:        return layout.addFxRect;
         case HoverZone::sendSlot:
-        case HoverZone::sendRing:     return layout.sendRect;
-        case HoverZone::sendPrePost:  return layout.sendPrePostRect;
+        case HoverZone::sendRing:     return isSendSummary(sendRow) ? send.rect.getUnion(send.prePost) : send.rect;
+        case HoverZone::sendPrePost:  return send.prePost;
         case HoverZone::outputSlot:   return layout.outputRect;
         case HoverZone::meterWell:    return layout.stereoMeterRect.getUnion(layout.grBarRect);
         case HoverZone::sidechainSlot: return layout.keyRect;
@@ -1354,9 +1363,9 @@ juce::Rectangle<int> ChannelStripComponent::hoverZoneBounds(HoverZone zone) cons
     return {};
 }
 
-void ChannelStripComponent::repaintHoverZones(HoverZone oldZone, HoverZone newZone)
+void ChannelStripComponent::repaintHoverZones(HoverZone oldZone, int oldSendRow, HoverZone newZone, int newSendRow)
 {
-    const auto dirty = hoverZoneBounds(oldZone).getUnion(hoverZoneBounds(newZone));
+    const auto dirty = hoverZoneBounds(oldZone, oldSendRow).getUnion(hoverZoneBounds(newZone, newSendRow));
     if (dirty.isEmpty())
         return;
 
@@ -1664,13 +1673,61 @@ std::vector<te::Plugin*> ChannelStripComponent::collectInsertEffects() const
     return effects;
 }
 
-te::AuxSendPlugin* ChannelStripComponent::findPrimaryAuxSend() const noexcept
+int ChannelStripComponent::countSends() const noexcept
+{
+    int count = 0;
+    if (auto* track = audioTrack.get(); track != nullptr && ! masterStrip)
+        for (auto* plugin : track->pluginList)
+            count += dynamic_cast<te::AuxSendPlugin*>(plugin) != nullptr ? 1 : 0;
+    return count;
+}
+
+te::AuxSendPlugin* ChannelStripComponent::findSend(int row) const noexcept
 {
     auto* track = audioTrack.get();
     if (masterStrip || track == nullptr)
         return nullptr;
 
-    return track->getAuxSendPlugin(-1, te::AuxPosition::byBus);
+    // By bus number, and by their place on the strip for two to one bus.
+    te::AuxSendPlugin* found = nullptr;
+    int after = std::numeric_limits<int>::min(), afterIndex = -1;
+    for (int n = 0; n <= row; ++n) {
+        found = nullptr;
+        int foundIndex = -1, index = -1;
+        for (auto* plugin : track->pluginList) {
+            ++index;
+            auto* send = dynamic_cast<te::AuxSendPlugin*>(plugin);
+            if (send == nullptr)
+                continue;
+            const int bus = send->getBusNumber();
+            if (bus < after || (bus == after && index <= afterIndex))
+                continue;
+            if (found == nullptr || bus < found->getBusNumber()) {
+                found = send;
+                foundIndex = index;
+            }
+        }
+        if (found == nullptr)
+            return nullptr;
+        after = found->getBusNumber();
+        afterIndex = foundIndex;
+    }
+    return found;
+}
+
+bool ChannelStripComponent::isSendSummary(int row) const noexcept
+{
+    return row == layout.visibleSends - 1 && countSends() > layout.visibleSends;
+}
+
+int ChannelStripComponent::sendRowAt(juce::Point<int> pos) const noexcept
+{
+    if (! masterStrip)
+        for (int row = 0; row < layout.visibleSends; ++row)
+            if (const auto& send = layout.sends[static_cast<std::size_t>(row)];
+                send.rect.contains(pos) || send.prePost.contains(pos))
+                return row;
+    return -1;
 }
 
 bool ChannelStripComponent::isAuxSendPreFader(const te::AuxSendPlugin& send) const noexcept
@@ -1830,13 +1887,18 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     int eqH = fullEqH;
     int capacitySlots = maxFxSlots;
 
+    // Every send shows, as long as two effects still do.
+    const int furtherSends = separateSlots ? std::clamp(countSends() - 1, 0, std::min(kMaxVisibleSends - 1, maxFxSlots - 1)) : 0;
+
     auto layoutRows = [&](StripLayout& o,
                           juce::Rectangle<int> b,
                           int eqHeight,
-                          int reservedFxSlots,
+                          int reservedRows,
                           bool outputSlot,
                           bool includeKeyRow) {
         o = StripLayout{};
+        const int moreSends = std::min(furtherSends, reservedRows - 1);
+        const int reservedFxSlots = reservedRows - moreSends;
         o.showSeparateAddFx = separateSlots;
         o.showOutputSlot = outputSlot;
         o.dbRect = dbRect;
@@ -1908,28 +1970,27 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         o.fxToSendDividerY = b.getY();
         b.removeFromTop(gap2);
 
-        // Aux Sends row (Send slot + Circular Send Ring + Pre/Post toggle button)
-        auto sendRow = b.removeFromTop(ctrlSm);
-        if (!masterStrip) {
+        // Sends (slot + circular level ring + Pre/Post toggle button), one row each
+        o.visibleSends = 1 + moreSends;
+        for (int row = 0; row < o.visibleSends; ++row) {
+            auto& send = o.sends[static_cast<std::size_t>(row)];
+            auto sendRow = b.removeFromTop(ctrlSm);
             const int prePostW = px(norma::core::size::controlLg);
             if (sendRow.getWidth() >= prePostW + ctrlSm + gap2) {
-                o.sendPrePostRect = sendRow.removeFromRight(prePostW);
+                send.prePost = sendRow.removeFromRight(prePostW);
                 sendRow.removeFromRight(gap2);
             }
-            o.sendRect = sendRow;
+            send.rect = sendRow;
             const int ringSize = px(norma::core::space::s20);
-            if (o.sendRect.getWidth() >= ringSize + px(norma::core::space::s24)) {
-                o.sendRingRect = o.sendRect.withLeft(o.sendRect.getRight() - ringSize - gap2)
-                                        .withWidth(ringSize)
-                                        .withSizeKeepingCentre(ringSize, ringSize);
+            if (send.rect.getWidth() >= ringSize + px(norma::core::space::s24)) {
+                send.ring = send.rect.withLeft(send.rect.getRight() - ringSize - gap2)
+                                .withWidth(ringSize)
+                                .withSizeKeepingCentre(ringSize, ringSize);
                 // The drawn ring stays at 20 px; its hit zone is the 24 px minimum target around it.
-                o.sendRingHitRect = o.sendRingRect.withSizeKeepingCentre(px(norma::core::space::s24),
-                                                                         px(norma::core::space::s24));
+                send.ringHit = send.ring.withSizeKeepingCentre(px(norma::core::space::s24), px(norma::core::space::s24));
             }
-        } else {
-            o.sendRect = sendRow;
+            b.removeFromTop(gap2);
         }
-        b.removeFromTop(gap2);
 
         // Sidechain key row: only when the strip hosts a plugin with a key input and the
         // height budget leaves the fader its share, so a compact strip keeps its fader well
@@ -1947,7 +2008,8 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 
         // Everything goes to Stereo Out and it goes nowhere else, so its effects have all those rows.
         if (masterStrip) {
-            o.inputRect = o.sendRect = o.outputRect = {};
+            o.inputRect = o.outputRect = {};
+            o.sends = {};
             o.inputToFxDividerY = o.fxToSendDividerY = -1;
             o.showOutputSlot = false;
             if (separateSlots) {
@@ -2143,12 +2205,14 @@ ChannelStripComponent::HoverZone ChannelStripComponent::hitTestZone(juce::Point<
 
     if (layout.showSeparateAddFx && layout.addFxRect.contains(pos))
         return HoverZone::addFx;
-    if (!masterStrip && layout.sendPrePostRect.contains(pos))
-        return HoverZone::sendPrePost;
-    if (!masterStrip && findPrimaryAuxSend() != nullptr && layout.sendRingHitRect.contains(pos))
-        return HoverZone::sendRing;
-    if (layout.sendRect.contains(pos))
-        return HoverZone::sendSlot;
+    if (const int row = sendRowAt(pos); row >= 0) {
+        const auto& send = layout.sends[static_cast<std::size_t>(row)];
+        if (isSendSummary(row))
+            return HoverZone::sendSlot;
+        if (send.prePost.contains(pos))
+            return HoverZone::sendPrePost;
+        return send.ringHit.contains(pos) && findSend(row) != nullptr ? HoverZone::sendRing : HoverZone::sendSlot;
+    }
     if (!masterStrip && !layout.keyRect.isEmpty() && layout.keyRect.contains(pos))
         return HoverZone::sidechainSlot;
     if (layout.showOutputSlot && layout.outputRect.contains(pos))
@@ -2209,6 +2273,7 @@ void ChannelStripComponent::activateFxSlotFromKeyboard(int slotIdx)
 void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
 {
     const auto nextZone = hitTestZone(pos);
+    const int nextSend = sendRowAt(pos);
     FxSubZone nextSub = FxSubZone::none;
 
     if (nextZone >= HoverZone::fxSlot0 && nextZone <= HoverZone::fxSlot3) {
@@ -2220,12 +2285,13 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
             nextSub = hitTestFxSubZone(layout.fxRects[static_cast<std::size_t>(slotIdx)], pos);
     }
 
-    if (nextZone != hoverZone || nextSub != hoveredFxSubZone) {
+    if (nextZone != hoverZone || nextSub != hoveredFxSubZone || nextSend != hoverSend) {
         const auto oldZone = hoverZone;
+        const int oldSend = std::exchange(hoverSend, nextSend);
         hoverZone = nextZone;
         hoveredFxSubZone = nextSub;
 
-        if (hoverZone == HoverZone::sendRing && !masterStrip && findPrimaryAuxSend() != nullptr) {
+        if (hoverZone == HoverZone::sendRing) {
             setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
         } else {
             const bool isClickable = (hoverZone != HoverZone::none)
@@ -2238,7 +2304,7 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
         }
 
         // Only the zones whose pixels belong to the old and new hover state are dirty.
-        repaintHoverZones(oldZone, nextZone);
+        repaintHoverZones(oldZone, oldSend, nextZone, nextSend);
         // The meter well's border follows the hover state, so its child repaints too.
         if (meterWellChild != nullptr
             && (oldZone == HoverZone::meterWell || nextZone == HoverZone::meterWell))
@@ -2660,14 +2726,19 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                   false);
     }
 
-    // Aux Sends row
-    if (!masterStrip) {
-        auto* send = findPrimaryAuxSend();
+    // Sends
+    for (int row = 0; ! masterStrip && row < layout.visibleSends; ++row) {
+        const auto& rects = layout.sends[static_cast<std::size_t>(row)];
+        const bool summary = isSendSummary(row);
+        auto* send = findSend(row);
         const bool hasSend = (send != nullptr);
-        const bool sendHovered = (hoverZone == HoverZone::sendSlot || hoverZone == HoverZone::sendRing);
-        const bool ringHovered = (hoverZone == HoverZone::sendRing || draggingSendLevel);
+        const bool dragged = draggingSendLevel && row == draggedSend;
+        const bool hovered = row == hoverSend;
+        const bool sendHovered = hovered && (hoverZone == HoverZone::sendSlot || hoverZone == HoverZone::sendRing);
+        const bool ringHovered = (hovered && hoverZone == HoverZone::sendRing) || dragged;
 
-        const auto sendF = layout.sendRect.toFloat();
+        const auto slot = summary ? rects.rect.getUnion(rects.prePost) : rects.rect;
+        const auto sendF = slot.toFloat();
         g.setColour(NormaLookAndFeel::colour(t.surface_raised));
         g.fillRoundedRectangle(sendF, norma::core::radius::xs);
         if (sendHovered) {
@@ -2679,18 +2750,16 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         g.drawRoundedRectangle(sendF.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs, norma::core::border::width);
 
-        auto sendTextRect = layout.sendRect.reduced(px(norma::core::space::s4), 0);
+        auto sendTextRect = slot.reduced(px(norma::core::space::s4), 0);
 
         // Visible circular Send Level Ring (daw.send) on right side of active send slot
-        if (hasSend && send->gain != nullptr && !layout.sendRingRect.isEmpty()) {
-            sendTextRect.setRight(layout.sendRingRect.getX() - px(norma::core::space::s2));
+        if (hasSend && ! summary && send->gain != nullptr && !rects.ring.isEmpty()) {
+            sendTextRect.setRight(rects.ring.getX() - px(norma::core::space::s2));
 
             // The drag preview is authoritative while the gesture runs; the model catches up
             // at most 15 times a second and once on mouse-up (P4 finding U3-05).
-            const float normLevel = std::clamp(draggingSendLevel ? sendDragPreviewPos
-                                                                 : send->gain->getCurrentValue(),
-                                               0.0f, 1.0f);
-            const auto ringF = layout.sendRingRect.toFloat().reduced(norma::core::space::s2);
+            const float normLevel = std::clamp(dragged ? sendDragPreviewPos : send->gain->getCurrentValue(), 0.0f, 1.0f);
+            const auto ringF = rects.ring.toFloat().reduced(norma::core::space::s2);
             const float cx = ringF.getCentreX();
             const float cy = ringF.getCentreY();
             const float rad = std::max(norma::core::space::s4, ringF.getWidth() * 0.5f);
@@ -2704,13 +2773,14 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.fillEllipse(ringF);
 
             // Background arc track: built once for this ring rectangle (P4 finding U3-23).
-            if (!sendRingBackgroundArcValid || sendRingBackgroundArcRect != layout.sendRingRect)
+            const auto& arc = sendRingBackgroundArcs[static_cast<std::size_t>(row)];
+            if (arc.rect != rects.ring)
                 rebuildPaintPaths();
 
             g.setColour(NormaLookAndFeel::colour(t.line_edge));
-            g.strokePath(sendRingBackgroundArc, juce::PathStrokeType(norma::core::focus::width,
-                                                                     juce::PathStrokeType::curved,
-                                                                     juce::PathStrokeType::rounded));
+            g.strokePath(arc.path, juce::PathStrokeType(norma::core::focus::width,
+                                                        juce::PathStrokeType::curved,
+                                                        juce::PathStrokeType::rounded));
 
             // Active sweep arc: the path is reused, only its sweep changes.
             if (normLevel > 0.01f) {
@@ -2731,15 +2801,15 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.drawLine(cx, cy, nx, ny, norma::core::border::width);
         }
 
-        g.setColour(NormaLookAndFeel::colour(hasSend ? (send->isMute() ? t.text_disabled : t.text_primary) : t.text_tertiary));
+        g.setColour(NormaLookAndFeel::colour(hasSend ? (send->isMute() && ! summary ? t.text_disabled : t.text_primary) : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::label));
-        text_fit::drawSingleLine(g, auxSendReadout(), sendTextRect, juce::Justification::centred, true);
+        text_fit::drawSingleLine(g, sendReadout(row), sendTextRect, juce::Justification::centred, true);
 
         // Pre / Post toggle button
-        if (!layout.sendPrePostRect.isEmpty()) {
+        if (! summary && !rects.prePost.isEmpty()) {
             const bool isPre = hasSend && isAuxSendPreFader(*send);
-            const bool ppHovered = hasSend && (hoverZone == HoverZone::sendPrePost);
-            const auto ppF = layout.sendPrePostRect.toFloat();
+            const bool ppHovered = hasSend && hovered && (hoverZone == HoverZone::sendPrePost);
+            const auto ppF = rects.prePost.toFloat();
 
             g.setColour(NormaLookAndFeel::colour(hasSend ? (isPre ? d.track_bus : t.surface_raised) : t.surface_sunken));
             g.fillRoundedRectangle(ppF, norma::core::radius::xs);
@@ -2753,7 +2823,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
             g.setColour(NormaLookAndFeel::colour(hasSend ? (isPre ? t.accent_onFill : t.text_secondary) : t.text_tertiary));
             g.setFont(laf.makeFont(norma::core::text::label));
-            g.drawFittedText(isPre ? "Pre" : "Post", layout.sendPrePostRect, juce::Justification::centred, 1);
+            g.drawFittedText(isPre ? "Pre" : "Post", rects.prePost, juce::Justification::centred, 1);
         }
     }
 
@@ -3083,7 +3153,7 @@ void ChannelStripComponent::mouseExit(const juce::MouseEvent&)
         hoverZone = HoverZone::none;
         hoveredFxSubZone = FxSubZone::none;
         setMouseCursor(juce::MouseCursor::NormalCursor);
-        repaintHoverZones(oldZone, HoverZone::none);
+        repaintHoverZones(oldZone, std::exchange(hoverSend, -1), HoverZone::none, -1);
         if (meterWellChild != nullptr && oldZone == HoverZone::meterWell)
             meterWellChild->repaint();
     }
@@ -3191,18 +3261,21 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    if (zone == HoverZone::sendPrePost && !masterStrip) {
-        toggleAuxSendPrePost();
+    const int sendRow = sendRowAt(event.getPosition());
+
+    if (zone == HoverZone::sendPrePost) {
+        toggleSendPrePost(sendRow);
         return;
     }
 
-    if (zone == HoverZone::sendRing && !masterStrip) {
+    if (zone == HoverZone::sendRing) {
         if (event.mods.isRightButtonDown()) {
-            showAuxSendMenu();
+            showSendMenu(sendRow);
             return;
         }
-        if (auto* send = findPrimaryAuxSend()) {
+        if (auto* send = findSend(sendRow)) {
             draggingSendLevel = true;
+            draggedSend = sendRow;
             sendDidDrag = false;
             sendDragStartX = event.x;
             sendDragStartY = event.y;
@@ -3219,8 +3292,8 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    if (zone == HoverZone::sendSlot && !masterStrip) {
-        showAuxSendMenu();
+    if (zone == HoverZone::sendSlot) {
+        showSendMenu(sendRow);
         return;
     }
 
@@ -3238,11 +3311,11 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
 void ChannelStripComponent::mouseDoubleClick(const juce::MouseEvent& event)
 {
     if (!masterStrip && hitTestZone(event.getPosition()) == HoverZone::sendRing) {
-        if (auto* send = findPrimaryAuxSend()) {
+        if (auto* send = findSend(sendRowAt(event.getPosition()))) {
             if (edit != nullptr)
                 edit->getUndoManager().beginNewTransaction("Reset Send Level");
             projectController.setAuxSendGainDb(*send, -6.0f);
-            repaint(layout.sendRect);
+            repaint(hoverZoneBounds(HoverZone::sendSlot, sendRowAt(event.getPosition())));
             notifyValueChanged();
         }
     }
@@ -3268,7 +3341,7 @@ void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
         sendDidDrag = true;
 
     if (sendDidDrag) {
-        if (auto* send = findPrimaryAuxSend()) {
+        if (auto* send = findSend(draggedSend)) {
             const float dragRange = norma::core::space::s48 * 2.0f;
             const float newPos = std::clamp(sendDragStartPos + static_cast<float>(dominantDelta) / dragRange, 0.0f, 1.0f);
             sendDragPreviewPos = newPos;
@@ -3286,7 +3359,7 @@ void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
                 sendDragFlushTimer.startTimer(juce::jmax(1, static_cast<int>(std::ceil(waitMs))));
             }
 
-            repaint(layout.sendRect);
+            repaint(hoverZoneBounds(HoverZone::sendSlot, draggedSend));
         }
     }
 }
@@ -3311,15 +3384,15 @@ void ChannelStripComponent::mouseUp(const juce::MouseEvent&)
         sendPreviewLabelCache.valid = false;
 
         if (wasClick) {
-            showAuxSendMenu();
+            showSendMenu(draggedSend);
         } else {
-            if (auto* send = findPrimaryAuxSend()) {
+            if (auto* send = findSend(draggedSend)) {
                 if (std::abs(previewPos - lastSendDragWrittenPos) > 1e-6f)
                     writeSendDragValue(*send, previewPos);
             }
             invalidateLabels();
             notifyValueChanged();
-            repaint(layout.sendRect);
+            repaint(hoverZoneBounds(HoverZone::sendSlot, draggedSend));
         }
     }
 }
@@ -3673,7 +3746,7 @@ void ChannelStripComponent::SendDragFlushTimer::timerCallback()
         return;
     if (std::abs(owner.sendDragPreviewPos - owner.lastSendDragWrittenPos) <= 1e-6f)
         return;
-    if (auto* send = owner.findPrimaryAuxSend()) {
+    if (auto* send = owner.findSend(owner.draggedSend)) {
         owner.lastSendDragWriteMs = juce::Time::getMillisecondCounterHiRes();
         owner.writeSendDragValue(*send, owner.sendDragPreviewPos);
         owner.notifyValueChanged();
@@ -4846,117 +4919,157 @@ void ChannelStripComponent::addBusEffect(te::Edit& edit, te::AudioTrack& bus, in
     }
 }
 
-void ChannelStripComponent::showAuxSendMenu()
+juce::PopupMenu ChannelStripComponent::buildSendMenu(int row) const
+{
+    juce::PopupMenu menu;
+    if (edit == nullptr || audioTrack == nullptr)
+        return menu;
+
+    const bool summary = isSendSummary(row);
+    auto* send = findSend(row);
+    const int currentBus = send != nullptr && ! summary ? send->getBusNumber() : -1;
+    const auto isTaken = [this, currentBus](int bus) {
+        return bus != currentBus && audioTrack->getAuxSendPlugin(bus, te::AuxPosition::byBus) != nullptr;
+    };
+
+    // Only buses that are there: a send to one without a strip is heard nowhere.
+    const auto addBuses = [&](juce::PopupMenu& target, int firstId, int current) {
+        bool any = false;
+        for (const auto& entry : getAuxBusMenuEntries()) {
+            if (entry.isNewBus || isTaken(entry.busIndex) || ! (entry.hasStrip || entry.busIndex == current)
+                || (current < 0 && entry.busIndex == currentBus))
+                continue; // a send of its own goes there already
+            if (! std::exchange(any, true))
+                target.addSectionHeader("Send to");
+            target.addItem(firstId + entry.busIndex, entry.hasStrip ? entry.label : entry.label + " (deleted)",
+                           entry.hasStrip, entry.busIndex == current);
+        }
+        target.addSectionHeader("Send to a new bus");
+    };
+    if (summary) {
+        for (int each = row; each < countSends(); ++each)
+            menu.addSubMenu(getAuxBusLabel(findSend(each)->getBusNumber()), buildOneSendMenu(each));
+    } else {
+        addBuses(menu, kAuxBusMenuBaseId, currentBus);
+        addNewBusItems(menu, *edit, kNewBusMenuBaseId, false);
+    }
+    if (send == nullptr)
+        return menu;
+
+    juce::PopupMenu another;
+    addBuses(another, kFurtherBusMenuBaseId, -1);
+    addNewBusItems(another, *edit, kFurtherNewBusMenuBaseId, false);
+    menu.addSeparator();
+    menu.addSubMenu("Another Send", another);
+    if (summary)
+        return menu;
+
+    menu.addSeparator();
+    const auto own = buildOneSendMenu(row);
+    juce::PopupMenu::MenuItemIterator items(own);
+    while (items.next())
+        menu.addItem(items.getItem());
+    return menu;
+}
+
+/** How much, where on the strip, and away with it. */
+juce::PopupMenu ChannelStripComponent::buildOneSendMenu(int row) const
+{
+    juce::PopupMenu menu;
+    auto* send = findSend(row);
+    if (send == nullptr)
+        return menu;
+
+    const int base = kSendMenuRowStep * (row + 1);
+    menu.addSectionHeader("How much");
+    for (int i = 0; i < static_cast<int>(kSendLevels.size()); ++i)
+        menu.addItem(base + 1 + i, juce::String(kSendLevels[static_cast<std::size_t>(i)], 1) + " dB");
+    menu.addItem(base + kSendMenuMute, "Mute Send", true, send->isMute());
+    menu.addSeparator();
+    const bool isPre = isAuxSendPreFader(*send);
+    menu.addItem(base + kSendMenuPre, "Before the Fader", true, isPre);
+    menu.addItem(base + kSendMenuPost, "After the Fader", true, !isPre);
+    menu.addSeparator();
+    menu.addItem(base + kSendMenuDelete, "Delete Send");
+    return menu;
+}
+
+void ChannelStripComponent::showSendMenu(int row)
+{
+    if (edit == nullptr || audioTrack == nullptr)
+        return;
+
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+    buildSendMenu(row).showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
+                                     [safeThis, row, track = audioTrack->itemID](int result) {
+                                         // The strip may show another track by now.
+                                         if (safeThis != nullptr && result != 0 && safeThis->audioTrack != nullptr
+                                             && safeThis->audioTrack->itemID == track)
+                                             safeThis->applySendMenu(row, result);
+                                     });
+}
+
+void ChannelStripComponent::applySendMenu(int row, int result)
 {
     auto* track = audioTrack.get();
     if (edit == nullptr || track == nullptr)
         return;
 
-    auto* send = findPrimaryAuxSend();
-    const int currentBus = (send != nullptr) ? send->getBusNumber() : -1;
+    if (result >= kSendMenuRowStep) {
+        row = result / kSendMenuRowStep - 1;
+        const int item = result % kSendMenuRowStep;
+        auto* send = findSend(row);
+        if (send == nullptr)
+            return;
 
-    juce::PopupMenu menu;
-    // Only buses that are there: a send to one without a strip is heard nowhere.
-    bool any = false;
-    for (const auto& entry : getAuxBusMenuEntries()) {
-        if (entry.isNewBus || ! (entry.hasStrip || entry.busIndex == currentBus))
-            continue;
-        if (! std::exchange(any, true))
-            menu.addSectionHeader("Send to");
-        menu.addItem(kAuxBusMenuBaseId + entry.busIndex, entry.hasStrip ? entry.label : entry.label + " (deleted)",
-                     entry.hasStrip, entry.busIndex == currentBus);
-    }
-    menu.addSectionHeader("Send to a new bus");
-    addNewBusItems(menu, *edit, kNewBusMenuBaseId, false);
-
-    if (send != nullptr) {
-        menu.addSeparator();
-        menu.addSectionHeader("How much");
-        menu.addItem(201, "0.0 dB");
-        menu.addItem(202, "-3.0 dB");
-        menu.addItem(203, "-6.0 dB");
-        menu.addItem(204, "-12.0 dB");
-        menu.addItem(205, "-24.0 dB");
-        menu.addItem(206, "Mute Send", true, send->isMute());
-
-        menu.addSeparator();
-        const bool isPre = isAuxSendPreFader(*send);
-        menu.addItem(301, "Before the Fader", true, isPre);
-        menu.addItem(302, "After the Fader", true, !isPre);
-        menu.addSeparator();
-        menu.addItem(400, "Delete Send");
+        if (item == kSendMenuPre || item == kSendMenuPost) {
+            if ((item == kSendMenuPre) != isAuxSendPreFader(*send))
+                toggleSendPrePost(row);
+            return;
+        }
+        if (item == kSendMenuDelete) {
+            edit->getUndoManager().beginNewTransaction("Delete Send");
+            PluginHostManager::cleanupSidechainForDeletedPlugin(*edit, *send);
+            send->deleteFromParent();
+            refreshFromTrack();
+            notifyListChanged();
+            return;
+        }
+        if (item == kSendMenuMute) {
+            edit->getUndoManager().beginNewTransaction("Mute Send");
+            send->setMute(! send->isMute());
+        } else if (juce::isPositiveAndBelow(item - 1, static_cast<int>(kSendLevels.size()))) {
+            edit->getUndoManager().beginNewTransaction("Set Send Level");
+            projectController.setAuxSendGainDb(*send, static_cast<float>(kSendLevels[static_cast<std::size_t>(item - 1)]));
+        }
+        refreshFromTrack();
+        notifyValueChanged();
+        return;
     }
 
-    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-                       [safeThis](int result) {
-                           if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr)
-                               return;
-                           auto* safeTrack = safeThis->audioTrack.get();
-                           if (safeTrack == nullptr)
-                               return;
+    const auto isIn = [result](int first, int count) { return result >= first && result < first + count; };
+    if (isIn(kNewBusMenuBaseId, kBusEffectCount + 1)) {
+        sendToNewBus(result - kNewBusMenuBaseId, row);
+        return;
+    }
+    if (isIn(kFurtherNewBusMenuBaseId, kBusEffectCount + 1)) {
+        sendToNewBus(result - kFurtherNewBusMenuBaseId);
+        return;
+    }
 
-                           if (result >= kNewBusMenuBaseId && result <= kNewBusMenuBaseId + kBusEffectCount) {
-                               safeThis->sendToNewBus(result - kNewBusMenuBaseId);
-                               return;
-                           }
-                           if (result >= kAuxBusMenuBaseId && result < kAuxBusMenuBaseId + kMaxAuxBusCount) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Send to Bus");
-                               safeThis->projectController.sendTrackToBus(*safeTrack, result - kAuxBusMenuBaseId, -6.0f);
-                               safeThis->refreshFromTrack();
-                               safeThis->notifyListChanged();
-                               return;
-                           }
-
-                           auto* existing = safeThis->findPrimaryAuxSend();
-                           if (existing == nullptr)
-                               return;
-
-                           if (result == 301 && !safeThis->isAuxSendPreFader(*existing)) {
-                               safeThis->toggleAuxSendPrePost();
-                               return;
-                           }
-                           if (result == 302 && safeThis->isAuxSendPreFader(*existing)) {
-                               safeThis->toggleAuxSendPrePost();
-                               return;
-                           }
-
-                           bool structural = false;
-                           if (result == 201) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               safeThis->projectController.setAuxSendGainDb(*existing, 0.0f);
-                           } else if (result == 202) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               safeThis->projectController.setAuxSendGainDb(*existing, -3.0f);
-                           } else if (result == 203) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               safeThis->projectController.setAuxSendGainDb(*existing, -6.0f);
-                           } else if (result == 204) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               safeThis->projectController.setAuxSendGainDb(*existing, -12.0f);
-                           } else if (result == 205) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               safeThis->projectController.setAuxSendGainDb(*existing, -24.0f);
-                           } else if (result == 206) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Mute Send");
-                               existing->setMute(!existing->isMute());
-                           } else if (result == 400) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Delete Send");
-                               if (safeThis->edit != nullptr)
-                                   PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit, *existing);
-                               existing->deleteFromParent();
-                               structural = true;
-                           }
-
-                           safeThis->refreshFromTrack();
-                           if (structural)
-                               safeThis->notifyListChanged();
-                           else
-                               safeThis->notifyValueChanged();
-                       });
+    const bool further = isIn(kFurtherBusMenuBaseId, kMaxAuxBusCount);
+    if (! further && ! isIn(kAuxBusMenuBaseId, kMaxAuxBusCount))
+        return;
+    edit->getUndoManager().beginNewTransaction("Send to Bus");
+    if (auto* send = further ? nullptr : findSend(row))
+        send->busNumber = result - kAuxBusMenuBaseId;
+    else
+        projectController.addSend(*track, result - (further ? kFurtherBusMenuBaseId : kAuxBusMenuBaseId), -6.0f);
+    refreshFromTrack();
+    notifyListChanged();
 }
 
-void ChannelStripComponent::sendToNewBus(int effect)
+void ChannelStripComponent::sendToNewBus(int effect, int row)
 {
     auto* track = audioTrack.get();
     if (edit == nullptr || track == nullptr)
@@ -4968,19 +5081,22 @@ void ChannelStripComponent::sendToNewBus(int effect)
         auto* bus = addBus(*edit, projectController, effect);
         if (bus == nullptr)
             return;
-        projectController.sendTrackToBus(*track, busNumberOf(*bus), effect < kBusEffectCount ? -12.0f : -6.0f);
+        if (auto* send = row >= 0 ? findSend(row) : nullptr)
+            send->busNumber = busNumberOf(*bus);
+        else
+            projectController.addSend(*track, busNumberOf(*bus), effect < kBusEffectCount ? -12.0f : -6.0f);
     }
     refreshFromTrack();
     notifyListChanged();
 }
 
-void ChannelStripComponent::toggleAuxSendPrePost()
+void ChannelStripComponent::toggleSendPrePost(int row)
 {
     auto* track = audioTrack.get();
     if (track == nullptr)
         return;
 
-    auto* send = findPrimaryAuxSend();
+    auto* send = findSend(row);
     auto* vol = track->getVolumePlugin();
     if (send == nullptr || vol == nullptr)
         return;
@@ -5377,11 +5493,14 @@ juce::String ChannelStripComponent::getOutputLabel() const
     return out.getOutputName().isNotEmpty() ? out.getOutputName() : "Stereo Out";
 }
 
-juce::String ChannelStripComponent::getAuxSendLabel() const
+juce::String ChannelStripComponent::getSendLabel(int row) const
 {
-    auto* send = findPrimaryAuxSend();
+    auto* send = findSend(row);
     if (send == nullptr)
         return "+ Send";
+    // No room for the rest: the last row says how many there are, and its menu has them.
+    if (isSendSummary(row))
+        return juce::String(countSends() - row) + " sends";
 
     // The ring beside it shows how much; the level itself is there while it is dragged and in the tooltip.
     for (auto* bus : te::getAudioTracks(*edit))
@@ -5451,8 +5570,9 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
         return static_cast<int>(collectInsertEffects().size()) > layout.visibleFxSlots
                    ? "Show every effect on this track." : "Add an effect.";
 
+    const int sendRow = sendRowAt(position);
     if (zone == HoverZone::sendPrePost) {
-        auto* send = findPrimaryAuxSend();
+        auto* send = findSend(sendRow);
         if (send == nullptr)
             return {};
         return isAuxSendPreFader(*send) ? "The fader does not change this send. Click so it does."
@@ -5460,9 +5580,15 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
     }
 
     if (zone == HoverZone::sendSlot || zone == HoverZone::sendRing) {
-        auto* send = findPrimaryAuxSend();
+        auto* send = findSend(sendRow);
         if (send == nullptr)
             return "Send some of this track to a bus with a reverb or an echo, which several tracks can share.";
+        if (isSendSummary(sendRow)) {
+            juce::StringArray all;
+            for (int each = sendRow; each < countSends(); ++each)
+                all.add(getAuxBusLabel(findSend(each)->getBusNumber()) + " " + formatSendLevelDb(findSend(each)->getGainDb()));
+            return "Sends to " + all.joinIntoString(", ") + ". Click to change them. A taller strip shows each.";
+        }
 
         return "Send to " + getAuxBusLabel(send->getBusNumber()) + ": "
                + formatSendLevelDb(send->getGainDb()) + (send->isMute() ? ", muted" : "")

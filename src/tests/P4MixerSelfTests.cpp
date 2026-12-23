@@ -161,6 +161,105 @@ void runP4MixerSelfTests(AudioSession& session,
         check("P4 mixer: hover repaints only the old and new zones", ok);
     }
 
+    // Every send has a row: a voice in a room and in an echo, and which is which stays clear.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), e);
+        auto* voice = pc.addAudioTrack("Voice");
+        auto* plain = pc.addAudioTrack("Plain");
+        ChannelStripComponent strip(e, host, pc, laf, false), beside(e, host, pc, laf, false);
+        strip.setBounds(0, 0, 128, 900);
+        strip.setTrack(voice);
+        beside.setTrack(plain);
+        const auto rows = [&strip] {
+            juce::StringArray names;
+            for (int row = 0; row < strip.getNumSendRowsForTest(); ++row)
+                names.add(strip.getAuxSendLabelForTest(row));
+            return names.joinIntoString(", ");
+        };
+        const auto idOf = [&strip](int row, const juce::String& path) {
+            // "Another Send/Tape Delay" is the item Tape Delay in that menu.
+            const std::function<int(const juce::PopupMenu&, juce::StringArray)> find = [&find](const juce::PopupMenu& menu, juce::StringArray names) {
+                juce::PopupMenu::MenuItemIterator items(menu);
+                while (items.next()) {
+                    const auto& item = items.getItem();
+                    if (item.text != names[0])
+                        continue;
+                    if (names.size() == 1)
+                        return item.itemID;
+                    if (item.subMenu != nullptr) {
+                        names.remove(0);
+                        return find(*item.subMenu, names);
+                    }
+                }
+                return 0;
+            };
+            return find(strip.buildSendMenuForTest(row), juce::StringArray::fromTokens(path, "/", {}));
+        };
+
+        const auto none = rows();
+        strip.applySendMenuForTest(0, idOf(0, "Room Reverb"));
+        strip.applySendMenuForTest(0, idOf(0, "Another Send/Tape Delay"));
+        const auto both = rows();
+        check("P4 mixer: a second send has a row of its own (" + none + " -> " + both + ")", none == "+ Send" && both == "Room, Tape Delay");
+
+        auto sends = voice->pluginList.getPluginsOfType<te::AuxSendPlugin>();
+        std::sort(sends.begin(), sends.end(), [](const auto* a, const auto* b) { return a->getBusNumber() < b->getBusNumber(); });
+        if (sends.size() == 2 && ! strip.getSendRingHitBoundsForTest(1).isEmpty()) {
+            const auto was = sends[0]->getGainDb(), wasEcho = sends[1]->getGainDb();
+            const auto down = strip.getSendRingHitBoundsForTest(1).getCentre();
+            strip.mouseDown(makeMouseEvent(strip, down, down));
+            strip.mouseDrag(makeMouseEvent(strip, down.translated(0, -20), down));
+            strip.mouseUp(makeMouseEvent(strip, down.translated(0, -20), down));
+            check("P4 mixer: each ring moves its own send",
+                  juce::exactlyEqual(sends[0]->getGainDb(), was) && sends[1]->getGainDb() > wasEcho + 1.0f);
+            strip.applySendMenuForTest(1, idOf(1, "Before the Fader"));
+            const auto isBefore = [voice](int bus) {
+                auto* send = voice->getAuxSendPlugin(bus, te::AuxPosition::byBus);
+                return send != nullptr && voice->pluginList.indexOf(send) < voice->pluginList.indexOf(voice->getVolumePlugin());
+            };
+            juce::String order;
+            for (auto* plugin : voice->pluginList)
+                if (auto* send = dynamic_cast<te::AuxSendPlugin*>(plugin))
+                    order << "send " << (send->getBusNumber() + 1) << " ";
+                else if (plugin == voice->getVolumePlugin())
+                    order << "fader ";
+            check("P4 mixer: the rows keep their order when one goes before the fader (" + rows() + "; " + order + ")",
+                  rows() == both && ! isBefore(0) && isBefore(1));
+        } else {
+            check("P4 mixer: each ring moves its own send", false);
+        }
+        check("P4 mixer: a bus it goes to already is not offered again", idOf(0, "Another Send/Room Reverb") == 0 && idOf(0, "Another Send/Bus 1") == 0);
+
+        // The controls below stay level with a strip that sends nowhere, and two effects still show.
+        for (const char* type : { "4bandEq", "compressor", "chorus", "phaser" })
+            host.insertBuiltInOnTrack(*voice, type);
+        strip.refreshFromTrack();
+        juce::String wrong;
+        for (int height = 200; height <= 1000; height += 20) {
+            const juce::Rectangle<int> area(0, 0, 128, height);
+            const auto with = strip.computeLayoutForTest(area), without = beside.computeLayoutForTest(area);
+            if (with.faderRect.getY() != without.faderRect.getY() || with.panRowRect != without.panRowRect
+                || with.outputRect != without.outputRect || with.fxRects[0].isEmpty()
+                || with.sends[static_cast<std::size_t>(with.visibleSends - 1)].rect != without.sends[0].rect)
+                wrong << height << " ";
+        }
+        check("P4 mixer: more sends move nothing below them (" + wrong + ")", wrong.isEmpty());
+
+        // Low strips have one row: it says how many there are, and its menu has them all.
+        strip.setBounds(0, 0, 128, 260);
+        strip.refreshFromTrack();
+        check("P4 mixer: a low strip says how many sends there are (" + rows() + ")",
+              rows() == "2 sends" && idOf(0, "Mute Send") == 0
+                  && idOf(0, "Bus 1" + juce::String::fromUTF8(" \xc2\xb7 ") + "Room/Mute Send") != 0
+                  && strip.getTooltipAt(strip.getSendRingHitBoundsForTest().getCentre()).startsWith("Sends to Bus 1")
+                  && idOf(0, "Bus 2" + juce::String::fromUTF8(" \xc2\xb7 ") + "Tape Delay/Mute Send") != 0);
+        strip.applySendMenuForTest(0, idOf(0, "Bus 2" + juce::String::fromUTF8(" \xc2\xb7 ") + "Tape Delay/Delete Send"));
+        check("P4 mixer: one of them deleted there leaves the other (" + rows() + ")", rows() == "Room");
+    }
+
     // U3-05: a 50-event send drag previews locally, writes at most twice (one throttled,
     // one on mouse-up) and reverts in a single undo step.
     {

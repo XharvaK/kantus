@@ -2392,12 +2392,12 @@ void ProjectController::setAuxSendGainDb(te::AuxSendPlugin& send, float db)
     syncParamFromCachedValue(send.gain, send.gainLevel);
 }
 
-te::AuxSendPlugin* ProjectController::sendTrackToBus(te::AudioTrack& track, int busNumber, float db)
+te::AuxSendPlugin* ProjectController::addSend(te::AudioTrack& track, int busNumber, float db)
 {
     if (edit == nullptr)
         return nullptr;
 
-    auto* send = track.getAuxSendPlugin(-1, te::AuxPosition::byBus);
+    auto* send = track.getAuxSendPlugin(busNumber, te::AuxPosition::byBus);
     if (send == nullptr) {
         auto plugin = edit->getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {});
         send = dynamic_cast<te::AuxSendPlugin*>(plugin.get());
@@ -2408,8 +2408,8 @@ te::AuxSendPlugin* ProjectController::sendTrackToBus(te::AudioTrack& track, int 
         track.pluginList.insertPlugin(plugin, fader != nullptr ? track.pluginList.indexOf(fader) + 1
                                                                : track.pluginList.size(), nullptr);
         setAuxSendGainDb(*send, db);
+        send->busNumber = busNumber;
     }
-    send->busNumber = busNumber;
     return send;
 }
 

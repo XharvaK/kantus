@@ -95,8 +95,9 @@ public:
     static int busNumberOf(te::AudioTrack& bus);
     /** Menu rows for a new bus, one id per effect and the last for an empty one. */
     static void addNewBusItems(juce::PopupMenu& menu, te::Edit& edit, int firstId, bool offerExisting);
-    /** Sends this track to a new bus, in one undo step. */
-    void sendToNewBus(int effect);
+    /** Sends this track to a new bus, in one undo step: the send in that row goes there, or one more is
+        added when there is none. */
+    void sendToNewBus(int effect, int row = -1);
 
     /** Rows for the aux bus menus: buses 1 to 4 plus every bus in use, then a New Bus row. */
     std::vector<AuxBusMenuEntry> getAuxBusMenuEntries() const;
@@ -108,7 +109,10 @@ public:
 
     // Test hooks (used by UxAuditMixerSelfTests)
     std::vector<te::Plugin*> collectInsertEffectsForTest() const { return collectInsertEffects(); }
-    juce::String getAuxSendLabelForTest() const { return getAuxSendLabel(); }
+    juce::String getAuxSendLabelForTest(int row = 0) const { return getSendLabel(row); }
+    int getNumSendRowsForTest() const noexcept { return layout.visibleSends; }
+    juce::PopupMenu buildSendMenuForTest(int row) const { return buildSendMenu(row); }
+    void applySendMenuForTest(int row, int result) { applySendMenu(row, result); }
     void insertQuickAddFxForTest(const juce::String& query) { insertQuickAddFx(query); }
     juce::Rectangle<int> getMeterWellBoundsForTest() const noexcept { return layout.stereoMeterRect; }
     juce::Rectangle<int> getFaderBoundsForTest() const noexcept { return layout.faderRect; }
@@ -118,7 +122,7 @@ public:
     auto computeLayoutForTest(juce::Rectangle<int> area) const { return computeLayout(area); }
     juce::Rectangle<int> getAutomationPillBoundsForTest() const noexcept { return layout.automationPillRect; }
     juce::Rectangle<int> getNameBoundsForTest() const { return getNameEditorBounds(); }
-    juce::Rectangle<int> getSendRingHitBoundsForTest() const noexcept { return layout.sendRingHitRect; }
+    juce::Rectangle<int> getSendRingHitBoundsForTest(int row = 0) const noexcept { return layout.sends[static_cast<std::size_t>(row)].ringHit; }
     juce::Rectangle<int> getFxPowerHitBoundsForTest(int slotIdx) const;
     juce::Rectangle<int> getFxChevronHitBoundsForTest(int slotIdx) const;
     /** The "N more" or "+" slot; empty when an empty insert slot does that job. */
@@ -252,6 +256,7 @@ public:
 
 private:
     static constexpr int kMaxVisibleFxSlots = 4;
+    static constexpr int kMaxVisibleSends = 3;
 
     /** The stereo peak meter and the gain reduction bar paint as child components, so a
         meter tick never runs the whole strip paint (plan 22 item E-04). */
@@ -294,10 +299,13 @@ private:
         juce::Rectangle<int> inputRect;
         std::array<juce::Rectangle<int>, kMaxVisibleFxSlots> fxRects {};
         juce::Rectangle<int> addFxRect;
-        juce::Rectangle<int> sendRect;
-        juce::Rectangle<int> sendRingRect;
-        juce::Rectangle<int> sendRingHitRect;
-        juce::Rectangle<int> sendPrePostRect;
+        struct SendRow {
+            juce::Rectangle<int> rect, ring, ringHit, prePost;
+        };
+        /** One row a send, by bus number, so the same bus is in the same order on every strip. The
+            further ones take rows that the effects do not need. */
+        std::array<SendRow, kMaxVisibleSends> sends {};
+        int visibleSends = 1;
         juce::Rectangle<int> keyRect;
         juce::Rectangle<int> outputRect;
         juce::Rectangle<int> rimsRect;
@@ -361,7 +369,13 @@ private:
     UtilityTunerPlugin* findUtilityTuner() const noexcept;
     te::Plugin* findTrackInstrument() const noexcept;
     std::vector<te::Plugin*> collectInsertEffects() const;
-    te::AuxSendPlugin* findPrimaryAuxSend() const noexcept;
+    int countSends() const noexcept;
+    /** The send in that row, or null. */
+    te::AuxSendPlugin* findSend(int row) const noexcept;
+    /** True for the last row when it stands for the sends that have none: "3 sends". */
+    bool isSendSummary(int row) const noexcept;
+    /** The row at a position, or -1. */
+    int sendRowAt(juce::Point<int> pos) const noexcept;
     bool isAuxSendPreFader(const te::AuxSendPlugin& send) const noexcept;
     bool hasSafetyLimiter() const;
     /** How far it holds the peaks down right now. */
@@ -388,8 +402,11 @@ private:
     void showAddFxMenu();
     void insertQuickAddFx(const juce::String& query);
     void showFxContextMenu(te::Plugin& plugin);
-    void showAuxSendMenu();
-    void toggleAuxSendPrePost();
+    void showSendMenu(int row);
+    juce::PopupMenu buildSendMenu(int row) const;
+    juce::PopupMenu buildOneSendMenu(int row) const;
+    void applySendMenu(int row, int result);
+    void toggleSendPrePost(int row);
     void showOutputRoutingMenu();
 
     /** The plugin on this strip whose key input the sidechain row feeds. */
@@ -417,7 +434,7 @@ private:
     juce::String patchDisplayNameForSfz(const juce::File& sfzFile) const;
     mutable juce::HashMap<juce::String, juce::String> sfzDisplayNameCache;
     juce::String getOutputLabel() const;
-    juce::String getAuxSendLabel() const;
+    juce::String getSendLabel(int row) const;
     int getPreFaderInsertIndex() const;
 
     te::Edit* edit = nullptr;
@@ -521,7 +538,7 @@ private:
         juce::String automation;
         juce::String inputOrInstrument;
         juce::String output;
-        juce::String auxSend;
+        std::array<juce::String, kMaxVisibleSends> sends;
         juce::String sidechain;
         juce::String fxSummary;
         juce::String extraFxSummary;
@@ -532,11 +549,9 @@ private:
     /** The automation mode the label cache was built with; -1 when not applicable. */
     mutable int automationModeValue = -1;
     mutable bool labelPlayContextActive = false;
-    /** Cheap primitives behind the aux send readout; automation can move them without a refresh. */
-    mutable bool hasAuxSendLabelKey = false;
-    mutable int auxSendLabelBus = 0;
-    mutable bool auxSendLabelMuted = false;
-    mutable float auxSendLabelGain = 0.0f;
+    /** What the send rows were built from: automation can move it without a refresh. */
+    mutable std::uint64_t sendsLabelKey = 0;
+    std::uint64_t computeSendsKey() const noexcept;
     /** An instrument's samples arrive later than the instrument, and its name on the strip with them. */
     enum class SamplesState { none, loading, missing, ready };
     SamplesState instrumentSamplesState() const;
@@ -561,9 +576,11 @@ private:
     /** Icon and send-ring background paths rebuilt in resized() (P4 finding U3-23). */
     std::array<juce::Path, kMaxVisibleFxSlots> fxPowerIconPaths;
     std::array<juce::Path, kMaxVisibleFxSlots> fxChevronIconPaths;
-    juce::Path sendRingBackgroundArc;
-    juce::Rectangle<int> sendRingBackgroundArcRect;
-    bool sendRingBackgroundArcValid = false;
+    struct RingArc {
+        juce::Path path;
+        juce::Rectangle<int> rect;
+    };
+    std::array<RingArc, kMaxVisibleSends> sendRingBackgroundArcs;
     juce::Path sendRingValueArc;
     void rebuildPaintPaths();
 
@@ -579,15 +596,17 @@ private:
     const juce::String& faderReadoutText() const;
 
     /** Hover repaint area: only the old and new zone rectangles (P4 finding U4-04). */
-    juce::Rectangle<int> hoverZoneBounds(HoverZone zone) const noexcept;
-    void repaintHoverZones(HoverZone oldZone, HoverZone newZone);
+    juce::Rectangle<int> hoverZoneBounds(HoverZone zone, int sendRow) const noexcept;
+    void repaintHoverZones(HoverZone oldZone, int oldSendRow, HoverZone newZone, int newSendRow);
 
     /** Aux send drag: a local preview and at most one model write per 66 ms, plus the
         final value on mouse-up, inside the gesture's one undo transaction (U3-05). */
     double lastSendDragWriteMs = 0.0;
     float sendDragPreviewPos = 0.0f;
     float lastSendDragWrittenPos = -1.0f;
-    const juce::String& auxSendReadout() const;
+    int draggedSend = 0;
+    int hoverSend = -1;
+    const juce::String& sendReadout(int row) const;
     mutable ReadoutCache sendPreviewLabelCache;
     void writeSendDragValue(te::AuxSendPlugin& send, float pos);
 

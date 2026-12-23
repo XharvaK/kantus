@@ -114,7 +114,7 @@ int runUxAuditMixerSelfTests(AudioSession& session,
             const juce::Rectangle<int> area(0, 0, 128, height);
             const auto m = master.computeLayoutForTest(area), t = track.computeLayoutForTest(area);
             if (m.faderRect.getY() != t.faderRect.getY() || m.panRowRect != t.panRowRect || ! m.inputRect.isEmpty()
-                || ! m.sendRect.isEmpty() || ! m.outputRect.isEmpty() || m.fxRects[0].isEmpty()
+                || ! m.sends[0].rect.isEmpty() || ! m.outputRect.isEmpty() || m.fxRects[0].isEmpty()
                 || m.fxRects[static_cast<std::size_t>(m.visibleFxSlots - 1)].getBottom() > m.rimsRect.getY())
                 wrong << height << " ";
         }

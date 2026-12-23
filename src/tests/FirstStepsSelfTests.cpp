@@ -473,6 +473,16 @@ void runFirstStepsSelfTests(const CheckFn& check)
         check("New bus: only the selected track feeds it, at -12 dB", fed);
         check("New bus: its effect sits after the return, so it hears the sends", ordered);
 
+        // An echo for all of them leaves the voice in its room.
+        request.busSource = "all";
+        request.busEffect = "delay";
+        view.applyNewTracksRequest(request);
+        check("New bus: a second one is another send, and the first stays",
+              voice->pluginList.getPluginsOfType<te::AuxSendPlugin>().size() == 2
+                  && other->pluginList.getPluginsOfType<te::AuxSendPlugin>().size() == 1
+                  && bus != nullptr && voice->getAuxSendPlugin(ChannelStripComponent::busNumberOf(*bus), te::AuxPosition::byBus) != nullptr);
+        undoManager.undo();
+
         undoManager.undo();
         check("New bus: one undo takes the bus and the send away",
               te::getAudioTracks(edit).size() == before && voice != nullptr

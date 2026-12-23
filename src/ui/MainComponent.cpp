@@ -7067,7 +7067,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
             for (auto* track : te::getAudioTracks(edit))
                 if (! ProjectController::isAuxBusTrack(*track)
                     && (request.busSource == "all" || (request.busSource == "selected" && track == selected)))
-                    controller.sendTrackToBus(*track, number, -12.0f);
+                    controller.addSend(*track, number, -12.0f);
 
             selectTrack(te::getAudioTracks(edit).indexOf(bus));
             break;

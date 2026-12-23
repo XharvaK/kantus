@@ -241,7 +241,7 @@ public:
     void setMasterPan(float pan);
     void setAuxSendGainDb(te::AuxSendPlugin& send, float db);
     /** Sends a track to a bus after its fader. A track with a send keeps it, and only its bus changes. */
-    te::AuxSendPlugin* sendTrackToBus(te::AudioTrack& track, int busNumber, float db);
+    te::AuxSendPlugin* addSend(te::AudioTrack& track, int busNumber, float db);
 
     /** This name, with a number after it when another track has it already. */
     juce::String freeTrackName(const juce::String& name, const te::Track* except = nullptr) const;
