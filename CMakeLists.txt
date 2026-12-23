@@ -223,6 +223,8 @@ add_library(kantus_core STATIC
     src/ui/PluginManagerWindow.cpp
     src/engine/AutosaveWriter.h
     src/engine/AutosaveWriter.cpp
+    src/engine/ExitGuard.h
+    src/engine/ExitGuard.cpp
     src/engine/ChordDetector.h
     src/engine/ChordDetector.cpp
     src/engine/ProjectTemplates.h

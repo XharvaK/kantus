@@ -125,6 +125,11 @@ $patches = @(
         Why = "undo adding, removing and moving by the child itself, not by an index that may have shifted"
     },
     @{
+        Dep = "JUCE"
+        File = "juce-stop-thread-priority.patch"
+        Why = "a low priority thread that is asked to stop gets the time to do so on a busy computer, instead of being killed"
+    },
+    @{
         Dep = "tracktion_engine"
         File = "tracktion-relative-path-missing-edit.patch"
         Why = "store absolute source paths while the project file is missing"

@@ -1,0 +1,18 @@
+diff --git a/modules/juce_core/threads/juce_Thread.cpp b/modules/juce_core/threads/juce_Thread.cpp
+index 08d1455..0a38ad6 100644
+--- a/modules/juce_core/threads/juce_Thread.cpp
++++ b/modules/juce_core/threads/juce_Thread.cpp
+@@ -312,6 +312,13 @@ bool Thread::stopThread (Seconds timeOut)
+ 
+     if (isThreadRunning())
+     {
++       #if JUCE_WINDOWS
++        // On a busy computer a low priority thread may not run at all before the time is up. It would be killed,
++        // and if it holds the loader lock of Windows right then, the program can never close.
++        if (GetThreadPriority (threadHandle) < THREAD_PRIORITY_NORMAL)
++            SetThreadPriority (threadHandle, THREAD_PRIORITY_NORMAL);
++       #endif
++
+         signalThreadShouldExit();
+         notify();
+ 

@@ -1157,6 +1157,28 @@ private:
 
 } // namespace
 
+/** A thread that does not stop in time is ended by force. If it holds a lock of Windows right then, the
+    program can never close, so a walk says where that happened. */
+class ForcedStopLogger final : public juce::Logger {
+public:
+    ForcedStopLogger() : previous(getCurrentLogger()) { setCurrentLogger(this); }
+    ~ForcedStopLogger() override { setCurrentLogger(previous); }
+
+    int stops() const { return count; }
+
+private:
+    void logMessage(const juce::String& message) override
+    {
+        if (message.contains("killing thread by force")) {
+            ++count;
+            say("FORCED: a thread was ended by force:\n" + juce::SystemStats::getStackBacktrace());
+        }
+    }
+
+    juce::Logger* previous;
+    std::atomic<int> count { 0 };
+};
+
 int runWalkthrough(const juce::StringArray& args)
 {
     const int index = args.indexOf("--walk");
@@ -1178,6 +1200,9 @@ int runWalkthrough(const juce::StringArray& args)
 
     const AppPaths::ScopedTestSandbox sandbox;
 
+    // Before everything else, so that they also see a song that does not let go when the window closes.
+    const ForcedStopLogger forcedStops;
+    const HangWatch hangWatch(script.hasProperty("hang") ? static_cast<int>(script["hang"]) : 40);
     AudioSession session(false);
     SimulatedSoundCard card(session);
     auto* view = new MainComponent(session, Appearance::dark);
@@ -1194,7 +1219,6 @@ int runWalkthrough(const juce::StringArray& args)
         say("Note: the window did not get the keyboard.");
 
     juce::MessageManager::getInstance()->runDispatchLoopUntil(600);
-    const HangWatch hangWatch(script.hasProperty("hang") ? static_cast<int>(script["hang"]) : 40);
     const int failures = Walker(session, *view, card, out).walk(script["steps"], scriptFile.getParentDirectory());
     say(failures == 0 ? "Every step worked." : juce::String(failures) + " steps failed.");
 

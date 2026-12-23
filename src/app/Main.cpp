@@ -12,6 +12,7 @@
 #include "engine/AudioAnalysis.h"
 #include "engine/AppPaths.h"
 #include "engine/AudioSession.h"
+#include "engine/ExitGuard.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/CapabilityExporter.h"
@@ -2161,6 +2162,9 @@ public:
 
     void shutdown() override
     {
+        // The song is saved by now. Whatever does not let go must not keep the next Kantus from starting.
+        kantus::ExitGuard::closeWithin(40000);
+
         frameProbeRunner.reset();
         frameProbeWindow.reset();
 

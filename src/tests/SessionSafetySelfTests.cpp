@@ -2,6 +2,7 @@
 
 #include "engine/AutosaveWriter.h"
 #include "engine/CommandService.h"
+#include "engine/ExitGuard.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
@@ -9,7 +10,9 @@
 #include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
 
+#include <atomic>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 #if JUCE_WINDOWS
@@ -119,6 +122,45 @@ public:
 };
 
 const char* H01LatencyProbePlugin::xmlTypeName = "kantusSessionLatencyProbe";
+
+/** Kantus closes, whatever is still busy. */
+void testClosing(const std::function<void(const juce::String&, bool)>& check)
+{
+    struct Sleeper final : juce::Thread {
+        Sleeper() : juce::Thread("Sleeper") {}
+        void run() override
+        {
+            before = GetThreadPriority(GetCurrentThread());
+            running.signal();
+            while (! threadShouldExit())
+                wait(1000);
+            after = GetThreadPriority(GetCurrentThread());
+        }
+        juce::WaitableEvent running;
+        int before = 0, after = 0;
+    };
+
+    for (const bool low : { true, false }) {
+        Sleeper sleeper;
+        sleeper.startThread(low ? juce::Thread::Priority::low : juce::Thread::Priority::high);
+        sleeper.running.wait(5000);
+        const bool stopped = sleeper.stopThread(5000);
+        check(juce::String("closing: a ") + (low ? "low" : "high") + " priority thread that must stop ("
+                  + juce::String(sleeper.before) + " -> " + juce::String(sleeper.after) + ")",
+              stopped && (low ? sleeper.before < THREAD_PRIORITY_NORMAL && sleeper.after == THREAD_PRIORITY_NORMAL
+                              : sleeper.before > THREAD_PRIORITY_NORMAL && sleeper.after == sleeper.before));
+    }
+
+    std::atomic<int> ended { 0 };
+    { const ExitGuard inTime(20000, [&ended] { ++ended; }); }
+    check("closing: nothing is ended when it closes in time", ended == 0);
+    {
+        juce::WaitableEvent late;
+        const ExitGuard guard(20, [&ended, &late] { ++ended; late.signal(); });
+        late.wait(5000);
+    }
+    check("closing: what doesn't let go is ended", ended == 1);
+}
 
 } // namespace
 
@@ -925,6 +967,8 @@ void runSessionSafetySelfTests(AudioSession& session,
                   + " rebuilt=" + juce::String(static_cast<int>(rebuilt)),
               persisted && reloaded == 4 && rebuilt);
     }
+
+    testClosing(check);
 }
 
 } // namespace kantus::tests
