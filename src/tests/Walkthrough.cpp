@@ -8,6 +8,7 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/PatchLibrary.h"
 #include "engine/SoundPreviews.h"
+#include "tests/CommandMonkey.h"
 #include "tests/FakeKomitesEngine.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
@@ -17,6 +18,7 @@
 #include <atomic>
 #include <iostream>
 #include <mutex>
+#include <regex>
 #include <typeinfo>
 
 namespace kantus::tests {
@@ -544,6 +546,22 @@ private:
         if (step.hasProperty("magenta"))
             return step["magenta"].toString() == "real" ? startRealMagenta() : startMagenta();
 
+        if (step.hasProperty("commands")) {
+            const auto result = runCommandMonkey(session, step["commands"], step["seed"], true);
+            say("      " + juce::String(result.ran) + " ran, " + juce::String(result.refused) + " were refused, " + juce::String(result.undone) + " were undone and done again");
+            for (const auto& problem : result.problems)
+                say("      PROBLEM " + problem);
+            return result.problems.isEmpty() ? juce::String() : juce::String(result.problems.size()) + " kinds left something behind";
+        }
+
+        if (step.hasProperty("memory")) {
+            say("      " + juce::String(memoryInUse(), 0) + " MB in use");
+            return {};
+        }
+
+        if (step.hasProperty("monkey"))
+            return monkey(step["monkey"], step["seed"], scriptFolder);
+
         if (step.hasProperty("sounds"))
             return makeSounds(step["sounds"], step["only"]);
 
@@ -641,6 +659,183 @@ private:
             pump(200);
         }
         return {};
+    }
+
+    //==============================================================================
+    /** What opens a file window, the web, a device, a connection or the real engine. */
+    static bool reachesOutside(const juce::String& words)
+    {
+        static const std::regex outside("open|import|load|browse|locate|file\.save|save as|^ *save *$|bounce|export|explorer|folder|download|hex|install|connect|"
+                                        "scan|settings|quit|get |stems|choose|mp3|website|new song|recent|plugins",
+                                        std::regex::icase | std::regex::optimize);
+        return std::regex_search(words.toStdString(), outside);
+    }
+
+    static bool mayTouch(juce::Component& target)
+    {
+        for (auto* c = &target; c != nullptr; c = c->getParentComponent())
+            if ((c == &target || dynamic_cast<juce::TopLevelWindow*>(c) != nullptr || dynamic_cast<juce::Button*>(c) != nullptr)
+                && reachesOutside(textOf(*c) + " " + titleOf(*c)))
+                return false;
+        if (auto* hint = dynamic_cast<juce::TooltipClient*>(&target); hint != nullptr && hint->getTooltip().containsIgnoreCase("choose one"))
+            return false; // a drop area opens a file window when it is clicked
+        return true;
+    }
+
+    static bool isMenu(juce::Component& window) { return juce::String(typeid(window).name()).contains("MenuWindow"); }
+
+    juce::String monkey(int count, int seed, const juce::File& scriptFolder)
+    {
+        juce::Random random(seed);
+        const auto pick = [&random](const auto& list) -> decltype(auto) { return list[static_cast<std::size_t>(random.nextInt(static_cast<int>(list.size())))]; };
+        static const std::vector<juce::String> words {
+            "tempo 92", "tempo 140", "a slow funk groove at 92 bpm", "add bass", "add a dreamy music box", "chords Am F C G", "chords C | Dm G",
+            "verse from bar 1", "chorus from bar 5", "put a 4 bar bridge after the verse", "copy the verse to the end", "move the chorus before the verse",
+            "play the verse twice", "rename the verse to Big Part", "add a piano", "record vocals", "mute the drums", "solo the bass", "turn off all solos",
+            "drums a bit quieter", "pan the bass left", "add reverb to the vocals", "add an echo", "loop the verse", "loop bars 1 to 4", "stop looping",
+            "3/4", "4/4", "go to bar 9", "back to the start", "undo", "redo", "try another", "change the bass to slap bass", "x", "Am7 | F", "-6", "12",
+        };
+        static const std::vector<juce::String> plainKeys { "escape", "escape", "return", "tab", "spacebar", "delete", "backspace", "cursor left",
+                                                           "cursor right", "cursor up", "cursor down", "home", "end", "ctrl + z", "ctrl + shift + z" };
+        std::vector<const commands::CommandSpec*> usual;
+        for (const auto& command : main.getCommandRegistry().all())
+            if (! command.needsArguments && ! command.id.startsWith("kantus.audio.") && ! reachesOutside(command.id + " " + command.label))
+                usual.push_back(&command);
+
+        const auto song = out.getChildFile("monkey").withFileExtension("kantus");
+        int slow = 0;
+        double memory = memoryInUse();
+
+        for (int turn = 1; turn <= count; ++turn) {
+            if (const double now = memoryInUse(); now > memory + 150.0) {
+                say("      MEMORY from " + juce::String(memory, 0) + " to " + juce::String(now, 0) + " MB");
+                memory = now;
+                if (now > 2500.0) // a sampled grand piano takes 1.3
+                    return "it took more than 2.5 GB of memory";
+            }
+            auto windows = windowsFrontToBack();
+            if (windows.empty())
+                return "every window is gone";
+            const auto started = juce::Time::getMillisecondCounter();
+            const auto tell = [&](const juce::String& what) { say("      " + juce::String(turn).paddedLeft(' ', 4) + "  " + what); };
+            const auto placeIn = [&random](juce::Component& window) {
+                return juce::Point<float>(static_cast<float>(random.nextInt(juce::jmax(1, window.getWidth()))),
+                                          static_cast<float>(random.nextInt(juce::jmax(1, window.getHeight()))));
+            };
+            const auto hit = [](juce::Component& window, juce::Point<float> at) { return window.getComponentAt(at.toInt()); };
+            const auto keys = [&random] {
+                auto* step = new juce::DynamicObject();
+                for (const auto* name : { "ctrl", "shift", "alt" })
+                    if (random.nextInt(8) == 0)
+                        step->setProperty(name, true);
+                return step;
+            };
+
+            auto* front = windows.front();
+            auto* window = random.nextInt(4) == 0 ? pick(windows) : front;
+            const int kind = random.nextInt(100);
+
+            if (isMenu(*front) && random.nextInt(10) < 8) {
+                std::vector<juce::Component*> all;
+                for (auto* menu : windows)
+                    if (isMenu(*menu))
+                        collect(*menu, all);
+                juce::StringArray items;
+                for (auto* c : all)
+                    if (auto* handler = c->getAccessibilityHandler();
+                        handler != nullptr && handler->getRole() == juce::AccessibilityRole::menuItem && ! reachesOutside(handler->getTitle()))
+                        items.add(handler->getTitle());
+                if (items.isEmpty()) {
+                    tell("escape from a menu");
+                    key("escape");
+                } else {
+                    const auto item = items[random.nextInt(items.size())];
+                    tell("item " + item);
+                    chooseItem(item);
+                }
+            } else if (kind < 30) {
+                std::vector<juce::Component*> all, usable;
+                collect(*window, all);
+                for (auto* c : all)
+                    if ((dynamic_cast<juce::Button*>(c) != nullptr || dynamic_cast<juce::ComboBox*>(c) != nullptr
+                         || dynamic_cast<juce::TextEditor*>(c) != nullptr || dynamic_cast<juce::Slider*>(c) != nullptr)
+                        && c->isEnabled() && isOnTop(*c) && mayTouch(*c))
+                        usable.push_back(c);
+                if (! usable.empty()) {
+                    auto* c = pick(usable);
+                    tell("click \"" + textOf(*c) + "\" [" + titleOf(*c) + "] in " + window->getName());
+                    press(*window, window->getLocalPoint(c, c->getLocalBounds().getCentre()).toFloat(), {}, {});
+                }
+            } else if (kind < 62) {
+                const auto from = placeIn(*window);
+                auto* c = hit(*window, from);
+                const bool drags = kind >= 46;
+                auto to = placeIn(*window);
+                if (random.nextBool()) // most drags are short
+                    to = from + (to - from) * 0.1f;
+                auto* step = keys();
+                const juce::var held(step);
+                const bool writes = c != nullptr && dynamic_cast<juce::TextEditor*>(c) != nullptr;
+                if (! drags && ! writes && random.nextInt(4) == 0)
+                    step->setProperty("right", true);
+                if (! drags && random.nextInt(6) == 0)
+                    step->setProperty("double", true);
+                if (c != nullptr && mayTouch(*c)) {
+                    tell((drags ? "drag " + from.toString() + " to " + to.toString() : "press " + from.toString()) + " "
+                         + juce::JSON::toString(held, true) + " on " + juce::String(typeid(*c).name()).fromLastOccurrenceOf("::", false, false)
+                         + " in " + window->getName());
+                    press(*window, from, drags ? std::optional<juce::Point<float>>(to) : std::nullopt, held);
+                }
+            } else if (kind < 80) {
+                auto* focused = juce::Component::getCurrentlyFocusedComponent();
+                if (focused == nullptr || mayTouch(*focused)) {
+                    auto what = pick(plainKeys);
+                    if (const auto* command = pick(usual); random.nextInt(3) > 0 && ! command->shortcuts.empty())
+                        what = command->shortcuts.front().getTextDescription();
+                    // The clipboard belongs to the person at this computer.
+                    if (! (dynamic_cast<juce::TextEditor*>(focused) != nullptr && (what == "ctrl + C" || what == "ctrl + X"))) {
+                        tell("key " + what);
+                        key(what);
+                    }
+                }
+            } else if (kind < 90) {
+                const auto* command = pick(usual);
+                tell("run " + command->id);
+                main.getCommandRegistry().invoke(command->id);
+            } else if (kind < 96) {
+                const auto what = pick(words);
+                tell("type " + what);
+                if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr || random.nextBool())
+                    main.getCommandRegistry().invoke("kantus.auris.ask");
+                pump(20);
+                type(what);
+                pump(60);
+                key("return");
+            } else if (kind < 97) {
+                tell("save, start a new song and open the saved one");
+                main.saveToFileForTest(song, true);
+                pump(150);
+                if (random.nextBool())
+                    main.startEmptySong();
+                main.openProjectFileForTest(song);
+            } else if (kind < 98) {
+                tell("the microphone hears something");
+                card.hear(scriptFolder.getChildFile("hum.wav"));
+            } else if (window != main.getTopLevelComponent()) {
+                if (auto* titled = dynamic_cast<juce::DocumentWindow*>(window)) {
+                    tell("close " + window->getName());
+                    titled->closeButtonPressed();
+                }
+            }
+
+            pump(random.nextInt(12) == 0 ? 400 : 15);
+            if (const auto took = juce::Time::getMillisecondCounter() - started; took > 2500) {
+                ++slow;
+                say("      SLOW " + juce::String(took) + " ms");
+            }
+        }
+
+        return slow > 0 ? juce::String(slow) + " of them took longer than 2.5 s" : juce::String();
     }
 
     juce::String makeSounds(int count, const juce::var& only)

@@ -3868,18 +3868,20 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
         if (bad)
             return errorObject ("bad_value", "A live.set value is outside its range or wrong-typed.");
 
+        if (has ("live") && ! get ("live").isBool())
+            return errorObject ("bad_value", "live must be true or false.");
+
+        if (has ("live") && (bool) get ("live") && FreezeController::isFrozen (*track))
+            return errorObject ("frozen", "This player is frozen; unfreeze it to play live.");
+
+        // The switch, the sound and the name that goes with it are one step to undo.
+        undo::beginTransaction (*impl->edit, "Change Magenta Player");
+        const undo::BatchScope batch;
+
         if (has ("live"))
         {
-            const auto value = get ("live");
-
-            if (! value.isBool())
-                return errorObject ("bad_value", "live must be true or false.");
-
-            if ((bool) value)
+            if ((bool) get ("live"))
             {
-                if (FreezeController::isFrozen (*track))
-                    return errorObject ("frozen", "This player is frozen; unfreeze it to play live.");
-
                 if (impl->project != nullptr)
                     impl->project->setTrackMonitoring (*track, true);
 

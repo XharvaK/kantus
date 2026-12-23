@@ -569,6 +569,8 @@ void KomitesSettingsPanel::lookAndFeelChanged()
 
 KomitesSettingsPanel::~KomitesSettingsPanel()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    impl->chooser.reset();
     stopTimer();
     setLookAndFeel(nullptr);
 }

@@ -3836,6 +3836,8 @@ TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
 
 TracktionFxPanelView::~TracktionFxPanelView()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    chooser.reset();
     stopTimer();
     setLookAndFeel(nullptr);
 }

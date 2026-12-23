@@ -1,0 +1,154 @@
+diff --git a/modules/juce_data_structures/values/juce_ValueTree.cpp b/modules/juce_data_structures/values/juce_ValueTree.cpp
+index 77480b4..db18385 100644
+--- a/modules/juce_data_structures/values/juce_ValueTree.cpp
++++ b/modules/juce_data_structures/values/juce_ValueTree.cpp
+@@ -334,7 +334,9 @@ public:
+                 if (! isPositiveAndBelow (newIndex, children.size()))
+                     newIndex = children.size() - 1;
+ 
+-                undoManager->perform (new MoveChildAction (*this, currentIndex, newIndex));
++                undoManager->perform (new MoveChildAction (*this, children.getObjectPointer (currentIndex),
++                                                           { currentIndex, children.getObjectPointer (currentIndex + 1) },
++                                                           { newIndex, children.getObjectPointer (newIndex > currentIndex ? newIndex + 1 : newIndex) }));
+             }
+         }
+     }
+@@ -484,6 +486,7 @@ public:
+         AddOrRemoveChildAction (Ptr parentObject, int index, SharedObject* newChild)
+             : target (std::move (parentObject)),
+               child (newChild != nullptr ? newChild : target->children.getObjectPointer (index)),
++              nextSibling (target->children.getObjectPointer (newChild != nullptr ? index : index + 1)),
+               childIndex (index),
+               isDeleting (newChild == nullptr)
+         {
+@@ -493,9 +496,9 @@ public:
+         bool perform() override
+         {
+             if (isDeleting)
+-                target->removeChild (childIndex, nullptr);
++                remove();
+             else
+-                target->addChild (child.get(), childIndex, nullptr);
++                add();
+ 
+             return true;
+         }
+@@ -503,16 +506,9 @@ public:
+         bool undo() override
+         {
+             if (isDeleting)
+-            {
+-                target->addChild (child.get(), childIndex, nullptr);
+-            }
++                add();
+             else
+-            {
+-                // If you hit this, it seems that your object's state is getting confused - probably
+-                // because you've interleaved some undoable and non-undoable operations?
+-                jassert (childIndex < target->children.size());
+-                target->removeChild (childIndex, nullptr);
+-            }
++                remove();
+ 
+             return true;
+         }
+@@ -522,8 +518,30 @@ public:
+             return (int) sizeof (*this); //xxx should be more accurate
+         }
+ 
++        // Children can come and go outside the undo history, and then the index of this one is no
++        // longer what it was. So the child is found by itself, and put back in front of the one it
++        // was in front of. An index alone would take away, or land beside, the wrong child.
++        static int indexOf (const SharedObject& parentObject, const Ptr& object, int expectedIndex)
++        {
++            return parentObject.children.getObjectPointer (expectedIndex) == object.get()
++                       ? expectedIndex
++                       : parentObject.children.indexOf (object);
++        }
++
+     private:
+-        const Ptr target, child;
++        void remove()
++        {
++            target->removeChild (indexOf (*target, child, childIndex), nullptr);
++        }
++
++        void add()
++        {
++            const auto index = nextSibling != nullptr ? indexOf (*target, nextSibling, childIndex)
++                                                      : target->children.size();
++            target->addChild (child.get(), index >= 0 ? index : childIndex, nullptr);
++        }
++
++        const Ptr target, child, nextSibling;
+         const int childIndex;
+         const bool isDeleting;
+ 
+@@ -533,22 +551,20 @@ public:
+     //==============================================================================
+     struct MoveChildAction final : public UndoableAction
+     {
+-        MoveChildAction (Ptr parentObject, int fromIndex, int toIndex) noexcept
+-            : parent (std::move (parentObject)), startIndex (fromIndex), endIndex (toIndex)
++        /** A place among the children, and the child that comes right after it, if any. */
++        struct Place
+         {
+-        }
++            int index;
++            Ptr next;
++        };
+ 
+-        bool perform() override
++        MoveChildAction (Ptr parentObject, Ptr childToMove, Place from, Place to) noexcept
++            : parent (std::move (parentObject)), child (std::move (childToMove)), start (std::move (from)), end (std::move (to))
+         {
+-            parent->moveChild (startIndex, endIndex, nullptr);
+-            return true;
+         }
+ 
+-        bool undo() override
+-        {
+-            parent->moveChild (endIndex, startIndex, nullptr);
+-            return true;
+-        }
++        bool perform() override     { return move (start, end); }
++        bool undo() override        { return move (end, start); }
+ 
+         int getSizeInUnits() override
+         {
+@@ -558,15 +574,31 @@ public:
+         UndoableAction* createCoalescedAction (UndoableAction* nextAction) override
+         {
+             if (auto* next = dynamic_cast<MoveChildAction*> (nextAction))
+-                if (next->parent == parent && next->startIndex == endIndex)
+-                    return new MoveChildAction (parent, startIndex, next->endIndex);
++                if (next->parent == parent && next->child == child && next->start.index == end.index)
++                    return new MoveChildAction (parent, child, start, next->end);
+ 
+             return nullptr;
+         }
+ 
+     private:
+-        const Ptr parent;
+-        const int startIndex, endIndex;
++        // Finds the child and its place by the children themselves, as AddOrRemoveChildAction does.
++        bool move (const Place& from, const Place& to)
++        {
++            const auto index = AddOrRemoveChildAction::indexOf (*parent, child, from.index);
++
++            if (index >= 0)
++            {
++                const auto last = parent->children.size() - 1;
++                const auto next = to.next != nullptr ? parent->children.indexOf (to.next) : last + 1;
++                const auto target = next < 0 ? to.index : (next > index ? next - 1 : next);
++                parent->moveChild (index, jmin (target, last), nullptr);
++            }
++
++            return true;
++        }
++
++        const Ptr parent, child;
++        const Place start, end;
+ 
+         JUCE_DECLARE_NON_COPYABLE (MoveChildAction)
+     };

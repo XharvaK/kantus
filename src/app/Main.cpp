@@ -167,6 +167,7 @@
 #include "ui/craft/CraftCheck.h"
 #if KANTUS_BUILD_TESTS
 #include "tests/SoundFontSelfTests.h"
+#include "tests/CommandMonkey.h"
 #include "tests/InstrumentSoundSelfTests.h"
 #include "tests/CapabilityDriftSelfTests.h"
 #include "tests/AudioToMidiSelfTests.h"
@@ -1385,6 +1386,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("record-over")) kantus::tests::runRecordOverSelfTests(check);
     if (shouldRun("round-trip")) kantus::tests::runRoundTripSelfTests(check);
     if (shouldRun("plain-request")) kantus::tests::runPlainRequestSelfTests(check);
+    if (shouldRun("random-commands")) kantus::tests::runRandomCommandSelfTests(check);
     if (shouldRun("step-grid")) kantus::tests::runStepGridSelfTests(check);
     if (shouldRun("patch-rules")) kantus::tests::runPatchRulesSelfTests(check);
     if (shouldRun("dsp-contract")) kantus::tests::runDspContractSelfTests(session, check);

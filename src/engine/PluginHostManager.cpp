@@ -984,6 +984,8 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
     if (!state.isValid())
         return {};
 
+    // Making a plugin writes its values into the song, so its undo step starts here.
+    undo::beginTransaction(track.edit, "Insert Plugin");
     auto plugin = track.edit.getPluginCache().createNewPlugin(state);
     if (plugin == nullptr)
         return {};
@@ -992,7 +994,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
 
     const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, description.isInstrument);
     // PluginList::insertPlugin(ValueTree) records into &track.edit.getUndoManager() via getUndoManager().
-    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
+    undo::nameTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -1015,6 +1017,8 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::FolderTrack& track,
     if (!state.isValid())
         return {};
 
+    // Making a plugin writes its values into the song, so its undo step starts here.
+    undo::beginTransaction(track.edit, "Insert Plugin");
     auto plugin = track.edit.getPluginCache().createNewPlugin(state);
     if (plugin == nullptr)
         return {};
@@ -1022,7 +1026,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::FolderTrack& track,
     plugin->initialiseFully();
 
     const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, description.isInstrument);
-    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
+    undo::nameTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -1038,6 +1042,8 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
         return {};
 
     const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+    // Making a plugin writes its values into the song, so its undo step starts here.
+    undo::beginTransaction(track.edit, "Insert Plugin");
     auto plugin = track.edit.getPluginCache().createNewPlugin(state);
     if (plugin == nullptr)
         return {};
@@ -1045,7 +1051,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
     plugin->initialiseFully();
 
     const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, plugin->isSynth());
-    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
+    undo::nameTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -1061,6 +1067,8 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::FolderTrack& track,
         return {};
 
     const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+    // Making a plugin writes its values into the song, so its undo step starts here.
+    undo::beginTransaction(track.edit, "Insert Plugin");
     auto plugin = track.edit.getPluginCache().createNewPlugin(state);
     if (plugin == nullptr)
         return {};
@@ -1068,7 +1076,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::FolderTrack& track,
     plugin->initialiseFully();
 
     const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, plugin->isSynth());
-    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
+    undo::nameTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -1157,6 +1165,9 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
         return {};
 
     const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+    // Making a plugin writes its values into the song, so its undo step starts here.
+    if (beginTransaction)
+        undo::beginTransaction(edit, "Insert Plugin");
     auto plugin = edit.getPluginCache().createNewPlugin(state);
     if (plugin == nullptr)
         return {};
@@ -1166,7 +1177,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
     if (beginTransaction)
-        undo::beginTransaction(edit, "Insert " + plugin->getName());
+        undo::nameTransaction(edit, "Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
@@ -1188,6 +1199,8 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
     if (!state.isValid())
         return {};
 
+    // Making a plugin writes its values into the song, so its undo step starts here.
+    undo::beginTransaction(edit, "Insert Plugin");
     auto plugin = edit.getPluginCache().createNewPlugin(state);
     if (plugin == nullptr)
         return {};
@@ -1196,7 +1209,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
-    undo::beginTransaction(edit, "Insert " + plugin->getName());
+    undo::nameTransaction(edit, "Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};

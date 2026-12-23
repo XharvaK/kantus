@@ -577,6 +577,8 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
 
 ChannelStripComponent::~ChannelStripComponent()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    sfzFileChooser.reset();
     inputFormatTimer.stopTimer();
     detachTrackColourListener();
     // Drop an open rename first, so its focus loss finds nothing left to commit.

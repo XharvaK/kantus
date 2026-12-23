@@ -637,6 +637,8 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
 
 ArrangeTimelineComponent::~ArrangeTimelineComponent()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    activeFileChooser.reset();
     stopTimer();
     cancelActiveDrag();
     commitInlineRename(false);

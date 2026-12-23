@@ -120,6 +120,11 @@ $patches = @(
         Why = "pin the plugin module while an ARA factory exists"
     },
     @{
+        Dep = "JUCE"
+        File = "juce-undo-by-child.patch"
+        Why = "undo adding, removing and moving by the child itself, not by an index that may have shifted"
+    },
+    @{
         Dep = "tracktion_engine"
         File = "tracktion-relative-path-missing-edit.patch"
         Why = "store absolute source paths while the project file is missing"
@@ -188,6 +193,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-midi-loop-controllers.patch"
         Why = "play a looped region's pedal and bends in time, and a trimmed region's latest pedal"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-deleted-region-curve.patch"
+        Why = "let a parameter go of a region's curve that is deleted with its track, so undo can bring both back"
     }
 )
 

@@ -1093,6 +1093,9 @@ bool AutomationController::clear(te::AutomatableParameter& parameter)
 
 int AutomationController::clearAll(te::AudioTrack& track)
 {
+    // One Undo brings all of it back.
+    undo::beginTransaction(edit, "Clear Automation");
+    const undo::BatchScope batch;
     int cleared = 0;
     for (const auto& ref : collectParameters(track)) {
         if (ref.parameter != nullptr && ref.parameter->getCurve().getNumPoints() > 0) {

@@ -37,6 +37,12 @@ namespace kantus::tests {
       { "tape": "name", "for": 8000 }   records what comes out for so long, into the output folder
       { "auris": { } }              one message from Auris, as the bridge sends it
       { "hear": "file.wav", "notes": false }   prints the tempo, bars, key and chords Kantus finds in it
+      { "monkey": 500, "seed": 1 }  so many random clicks, drags, keys, words and commands; each one
+                                    is printed before it happens. It keeps away from what reaches
+                                    outside the window: files, the web, devices and the real engine
+      { "commands": 500, "seed": 1 }   so many random commands as Auris sends them, each undone and
+                                    done again; prints those that leave something behind
+      { "memory": true }            prints how much memory is in use
       { "wait": 500 }               milliseconds
       { "until": "Text", "for": 10000 }   until a control with this text can be used
     Every step may have "note", which is printed. A step that can't be done prints FAIL and the

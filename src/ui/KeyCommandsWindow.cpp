@@ -155,6 +155,8 @@ void KeyCommandsWindow::lookAndFeelChanged()
 
 KeyCommandsWindow::~KeyCommandsWindow()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    fileChooser.reset();
     table.setModel(nullptr);
     setLookAndFeel(nullptr);
 }

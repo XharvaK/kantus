@@ -1,0 +1,96 @@
+diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
+index 41afe84..f3dadcd 100644
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
+@@ -575,6 +575,14 @@ private:
+             return 0.0f;
+         }
+ 
++        /** After this, the audio thread doesn't touch the curve or its modifier any more. */
++        void detach()
++        {
++            const juce::ScopedLock sl (parameterStreamLock);
++            automationActive.store (false, std::memory_order_relaxed);
++            parameterStream.reset();
++        }
++
+         void updateCachedIterator()
+         {
+             CRASH_TRACER
+@@ -631,7 +639,18 @@ private:
+     }
+ 
+     void selectableObjectAboutToBeDeleted (Selectable*) override
+-    {}
++    {
++        // The assignment stays in the parameter's state when a clip goes with its whole track,
++        // so this source would be left with a reference to a deleted modifier. If the track
++        // comes back, automationCurveModifierCreated makes a new source for the new modifier.
++        deferredUpdateTimer.stopTimer();
++        enabledAtCurrentStreamTime.store (false);
++
++        for (auto& curve : curves)
++            curve.detach();
++
++        parameter.automationCurveModifierDeleted (*this); // this may be deleted now
++    }
+ 
+     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AutomationCurveModifierSource)
+ };
+@@ -725,6 +744,26 @@ struct AutomatableParameter::AutomationSourceList  : private ValueTreeObjectList
+                 valueTreeChildAdded (parent, v);
+     }
+ 
++    /** Removes a source whose modifier is being deleted. The parameter isn't updated, as this
++        can happen while the Edit is being deleted.
++    */
++    void removeSourceOfDeletedModifier (AutomationModifierSource& source)
++    {
++        TRACKTION_ASSERT_MESSAGE_THREAD
++        const int index = objects.indexOf (&source);
++
++        if (index < 0)
++            return;
++
++        {
++            const ScopedLockType sl (arrayLock);
++            objects.remove (index);
++        }
++
++        updateCachedSources();
++        deleteObject (&source);
++    }
++
+ private:
+     const AutomatableParameter& parameter;
+     std::atomic<int> numSources { 0 };
+@@ -1134,6 +1173,12 @@ void AutomatableParameter::automationCurveModifierCreated (EditItemID automation
+         automationSourceList->addMissingSourceForAutomationCurve (automationCurveModifierID);
+ }
+ 
++void AutomatableParameter::automationCurveModifierDeleted (AutomationModifierSource& source)
++{
++    if (automationSourceList)
++        automationSourceList->removeSourceOfDeletedModifier (source);
++}
++
+ bool AutomatableParameter::hasActiveModifierAssignments() const
+ {
+     TRACKTION_ASSERT_MESSAGE_THREAD
+diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
+index 8c89c6c..5e85f87 100644
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
+@@ -241,6 +241,12 @@ public:
+     */
+     void automationCurveModifierCreated (EditItemID automationCurveModifierID);
+ 
++    /** @internal
++        Lets go of the source of an AutomationCurveModifier that is being deleted while its
++        assignment stays in this parameter's state, e.g. when its clip goes with the whole track.
++    */
++    void automationCurveModifierDeleted (struct AutomationModifierSource&);
++
+     /** @internal */
+     void resetRecordingStatus();
+     /** @internal */

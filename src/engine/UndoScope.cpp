@@ -1,5 +1,7 @@
 #include "engine/UndoScope.h"
 
+#include "engine/AutomationController.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <set>
@@ -277,6 +279,8 @@ bool step(te::Edit& edit, const std::function<bool()>& undoOrRedo)
 
     auto& undoManager = edit.getUndoManager();
     const bool worked = undoOrRedo();
+    // Whether a curve plays is kept outside the history, so it follows the track's mode here.
+    AutomationController(edit).refreshAllBypass();
     const bool nothingOpen = ! hasOpenTransaction(undoManager);
     const bool couldRedo = undoManager.canRedo();
     const auto position = edit.getTransport().getPosition();

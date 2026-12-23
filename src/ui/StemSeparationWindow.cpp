@@ -196,6 +196,8 @@ void StemSeparationWindow::releaseSharedClient()
 
 StemSeparationWindow::~StemSeparationWindow()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    chooser.reset();
     stopTimer();
 
     // U4-09 / A6-20: keep the shared client alive; closing the window only starts its

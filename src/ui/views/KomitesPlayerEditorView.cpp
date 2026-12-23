@@ -3046,6 +3046,8 @@ KomitesPlayerEditorView::KomitesPlayerEditorView (AudioSession& session, te::Aud
 
 KomitesPlayerEditorView::~KomitesPlayerEditorView()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    impl->clipChooser.reset();
     stopTimer();
     setLookAndFeel (nullptr);
     impl.reset();

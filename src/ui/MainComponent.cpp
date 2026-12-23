@@ -1573,6 +1573,8 @@ MainComponent::MainComponent(AudioSession& audioSession, AppearanceChoice choice
 
 MainComponent::~MainComponent()
 {
+    // An open file window lets messages through while it closes, so it goes while everything is there.
+    projectFileChooser.reset();
     // Stop new alerts and callouts from resolving to this window's look while it is torn down.
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     juce::Desktop::getInstance().removeDarkModeSettingListener(this);

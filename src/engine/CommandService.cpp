@@ -973,16 +973,17 @@ CommandResult handleTrackRename(CommandService& service, const juce::var& args)
     if (name.isEmpty())
         return badArgsResult("track name must not be empty", "name");
 
+    // A track's name has room for 64 characters, and the rest is left off as it is when typed.
     const auto previousName = track->getName();
     controller.renameTrack(*track, name);
 
-    if (track->getName() != name)
+    if (track->getName() != name.substring(0, 64))
         return badArgsResult("the engine did not accept the new track name", "name");
 
     auto entry = appliedEntry("track.rename");
     setProp(entry, "id", trackId);
     setProp(entry, "from", previousName);
-    setProp(entry, "to", name);
+    setProp(entry, "to", track->getName());
 
     auto readback = makeObject();
     setProp(readback, "trackId", trackId);
