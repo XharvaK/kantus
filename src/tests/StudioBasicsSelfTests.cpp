@@ -307,6 +307,7 @@ void testTakeLevelHint(const CheckFn& check)
 {
     auto fromDb = [](float db) { return juce::Decibels::decibelsToGain(db); };
     check("StudioBasics_TakeLevelUnknownIsSilent", RecordController::describeTakeLevel(-1.0f).isEmpty());
+    check("StudioBasics_TakeWithNothingInIt", RecordController::describeTakeLevel(0.0f).startsWith("Nothing was heard"));
     check("StudioBasics_TakeLevelGoodIsSilent", RecordController::describeTakeLevel(fromDb(-12.0f)).isEmpty());
     check("StudioBasics_TakeLevelQuiet", RecordController::describeTakeLevel(fromDb(-30.0f)).contains("quiet"));
     check("StudioBasics_TakeLevelClipped", RecordController::describeTakeLevel(1.0f).contains("clipped"));

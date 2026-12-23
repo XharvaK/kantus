@@ -329,7 +329,8 @@ RehearsalController::Result RehearsalController::start(const SpanRequest& reques
     if (! started) {
         state = State::idle;
         restoreSnapshot();
-        return { false, "could_not_start", "Recording could not start." };
+        const auto why = session.getLastRecordStartError();
+        return { false, "could_not_start", why.isNotEmpty() ? why : juce::String("Recording could not start.") };
     }
 
     spanStart = resolvedSpan.startBeat;

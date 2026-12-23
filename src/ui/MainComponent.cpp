@@ -5538,6 +5538,10 @@ void MainComponent::setupSubViews()
     });
     addChildComponent(*mixerView);
 
+    session.onProblem = [safeThis = juce::Component::SafePointer<MainComponent>(this)](const juce::String& message) {
+        if (safeThis != nullptr)
+            safeThis->showNotice(message);
+    };
     session.getProjectController().onWaitsForRecording = [safeThis = juce::Component::SafePointer<MainComponent>(this)] {
         if (safeThis != nullptr)
             safeThis->showNotice("Stop recording first.");

@@ -1,0 +1,17 @@
+diff --git a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
+index 879e3a6..2f05f85 100644
+--- a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
++++ b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
+@@ -1480,9 +1480,10 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
+ 
+                 if (looping)
+                 {
+-                    if (loopRange.getLength() < 2s)
++                    // Kantus: a bar at a fast tempo is shorter than two seconds, and laps are cut well above 0.1 s.
++                    if (loopRange.getLength() < 0.4s)
+                     {
+-                        engine.getUIBehaviour().showWarningMessage (TRANS("To record in loop mode, the length of loop must be greater than 2 seconds."));
++                        engine.getUIBehaviour().showWarningMessage (TRANS("To record in loop mode, the length of loop must be greater than 0.4 seconds."));
+                         return std::nullopt;
+                     }
+ 

@@ -10,6 +10,7 @@
 #include "engine/AutomationController.h"
 #include "engine/CycleController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/EngineMessages.h"
 #include "engine/KomitesController.h"
 #include "engine/PartWriter.h"
 #include "engine/PlayAsQueue.h"
@@ -461,15 +462,21 @@ AudioSession::AudioSession(bool openHardwareDevices)
         unsavedRecordingsRoot = headlessTempDirectory.getChildFile("Unsaved Recordings");
     }
 
+    const auto passOn = [this](const juce::String& message) {
+        lastEngineMessage = message;
+        if (onProblem)
+            onProblem(message);
+    };
+
     if (openHardwareDevices) {
         engine = std::make_unique<te::Engine>(
             AppPaths::createPropertyStorage("Kantus"),
-            std::make_unique<te::UIBehaviour>(),
+            std::make_unique<EngineMessages>(passOn),
             std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, lowLatencyGraphRemoval, true));
     } else {
         engine = std::make_unique<te::Engine>(
             AppPaths::createPropertyStorage("Kantus"),
-            std::make_unique<te::UIBehaviour>(),
+            std::make_unique<EngineMessages>(passOn),
             std::make_unique<KantusEngineBehaviour>(
                 audioThreadsOverride, lowLatencyGraphRemoval, false, unsavedRecordingsRoot));
     }
@@ -2189,8 +2196,13 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     te::AudioTrack* targetTrack = resolution.ok() ? audioTrackAt(*edit, resolution.trackIndex) : nullptr;
     if (targetTrack == nullptr || ProjectController::isAuxBusTrack(*targetTrack)) {
         // Never roll into an arbitrary track. The UI shows this reason.
-        lastRecordStartError = "Select or arm an audio or MIDI track before recording.";
-        notifySessionMutated();
+        refuseToRecord("Select or arm an audio or MIDI track before recording.");
+        return;
+    }
+
+    if (wasLoopingOnRecordStart
+        && transport.getLoopRange().getLength().inSeconds() < CycleController::kShortestRecordedLapSeconds) {
+        refuseToRecord("The cycle is too short to record in. Make it longer, or turn Cycle off.");
         return;
     }
 
@@ -2213,12 +2225,10 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     // Arming binds the track's input. If it still is not armed, the input is missing: say which,
     // instead of letting the engine refuse with its generic message.
     if (!controller->isTrackArmed(*targetTrack)) {
-        lastRecordStartError =
-            ProjectController::isMidiTrack(*targetTrack)
-                ? juce::String("No MIDI input is connected for this track. Connect the keyboard, then press Record again.")
-                : ProjectController::describeTrackInput(controller->getTrackInput(*targetTrack))
-                      + " is not available on the current audio device. Choose an input in the track's Input menu.";
-        notifySessionMutated();
+        refuseToRecord(ProjectController::isMidiTrack(*targetTrack)
+                           ? juce::String("No MIDI input is connected for this track. Connect the keyboard, then press Record again.")
+                           : ProjectController::describeTrackInput(controller->getTrackInput(*targetTrack))
+                                 + " is not available on the current audio device. Choose an input in the track's Input menu.");
         return;
     }
 
@@ -2327,6 +2337,24 @@ void AudioSession::settleArming()
             instance->applyPendingRecordingStatus();
 }
 
+void AudioSession::refuseToRecord(const juce::String& why)
+{
+    lastRecordStartError = why;
+    if (onProblem)
+        onProblem(why);
+    notifySessionMutated();
+}
+
+void AudioSession::startTransportRecording()
+{
+    lastEngineMessage.clear();
+    edit->getTransport().record(false, false);
+
+    // The engine has said why, or nobody has.
+    if (! edit->getTransport().isRecording())
+        refuseToRecord(lastEngineMessage.isNotEmpty() ? lastEngineMessage : juce::String("Recording could not start."));
+}
+
 void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 {
     if (edit == nullptr)
@@ -2370,7 +2398,7 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
     autopunchPassStartBeat = punch.startBeat;
     autopunchPassEndBeat = punch.endBeat;
     settleArming();
-    transport.record(false, false);
+    startTransportRecording();
 
     if (quickPunch && PunchController::getAllowQuickPunchIn(*edit))
         beginQuickPunchCapture(beat);
@@ -2470,7 +2498,7 @@ void AudioSession::timerCallback()
         autopunchPassEndBeat = punch.endBeat;
         applyRecordingOverlapPolicyToDevices();
         settleArming();
-        transport.record(false, false);
+        startTransportRecording();
     } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
         transport.stopRecording(false);
         endQuickPunchCapture();

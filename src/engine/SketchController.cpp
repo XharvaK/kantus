@@ -123,7 +123,7 @@ void SketchController::settleOldHum(bool replaced)
 
 SketchController::Result SketchController::start(int preferredTrackIndex, te::EditItemID oldHum)
 {
-    auto refuse = [this](const char* code, const char* message) {
+    auto refuse = [this](const char* code, const juce::String& message) {
         lastCode = code;
         lastMessage = message;
         return Result { false, juce::String(code), juce::String(message) };
@@ -231,7 +231,8 @@ SketchController::Result SketchController::start(int preferredTrackIndex, te::Ed
         sawRecording = false;
         missedTicks = 0;
         waitingTicks = 0;
-        return refuse("could_not_start", "Recording could not start.");
+        const auto why = session.getLastRecordStartError();
+        return refuse("could_not_start", why.isNotEmpty() ? why : juce::String("Recording could not start."));
     }
 
     session.startSketchTicking();

@@ -282,6 +282,8 @@ add_library(kantus_core STATIC
     src/engine/CommentStore.cpp
     src/engine/BuiltInEffects.h
     src/engine/BuiltInEffects.cpp
+    src/engine/EngineMessages.h
+    src/engine/EngineMessages.cpp
     src/engine/ExportController.h
     src/engine/ExportController.cpp
     src/engine/RenderThreading.h

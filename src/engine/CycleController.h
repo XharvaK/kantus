@@ -20,6 +20,9 @@ class SessionSafety;
 class CycleController final {
 public:
     static constexpr double kMinRangeBeats = 0.25;
+    /** Laps shorter than this can be played but not recorded. The engine has the same limit, see
+        tracktion-short-cycle-recording.patch. */
+    static constexpr double kShortestRecordedLapSeconds = 0.4;
 
     struct Result {
         bool ok = false;

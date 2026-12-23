@@ -3,6 +3,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/CycleController.h"
+#include "engine/EngineMessages.h"
 #include "engine/ExportController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
@@ -796,6 +797,116 @@ void testUndoBeforeTheSort(const TempDir& temp, const CheckFn& check)
           back && canRedo && ! steps.contains(juce::String()) && edit.getUndoManager().canRedo());
 }
 
+/** One bar at a fast tempo, or a single beat, is a cycle like any other: each time round is a take
+    with what was played in it. A shorter one is refused in plain words. */
+void testShortCycles(const CheckFn& check)
+{
+    for (const bool notes : { false, true })
+        for (const double beats : { 4.0, 2.0, 1.0, 0.5 }) {
+            const auto name = juce::String("record-over: ") + (notes ? "notes" : "sound") + " in a cycle of " + juce::String(beats, 1) + " beats: ";
+            Song song;
+            auto& session = song.session;
+            auto& edit = song.edit();
+            auto* track = notes ? song.project().addMidiTrack("Keys") : song.track;
+            edit.clickTrackEnabled = false;
+            session.setCountInMode({});
+            juce::String error, said;
+            session.onProblem = [&said](const juce::String& message) { said = message; };
+            if (! session.startHostedAudio(kRate, kBlock, &error)) {
+                check(name + "hosted audio (" + error + ")", false);
+                continue;
+            }
+            const double lapSeconds = beats * kBeat;
+            session.setCycleRangeBeats(0.0, beats);
+            session.setCycleEnabled(true);
+            // The test's sound card has a keyboard of its own.
+            bool hasKeys = ! notes;
+            if (notes)
+                session.getEngine().getDeviceManager().rescanMidiDeviceList();
+            for (int i = 0; i < 100 && ! hasKeys; ++i) {
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+                for (auto* instance : edit.getAllInputDevices())
+                    if (auto* keys = dynamic_cast<te::MidiInputDevice*>(&instance->getInputDevice());
+                        keys != nullptr && te::HostedAudioDeviceInterface::isHostedMidiInputDevice(*keys))
+                        hasKeys = instance->setTarget(track->itemID, true, nullptr, 0).has_value();
+            }
+            if (! hasKeys) {
+                check(name + "the test's keyboard is there", false);
+                continue;
+            }
+            song.project().setTrackArmed(*track, true);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+            edit.getTransport().setPosition(te::TimePosition());
+            session.toggleRecord(te::getAudioTracks(edit).indexOf(track));
+
+            if (lapSeconds < CycleController::kShortestRecordedLapSeconds) {
+                check(name + "Kantus says why not (" + said + ")",
+                      ! session.isRecording() && said.startsWith("The cycle is too short to record in.") && said == session.getLastRecordStartError());
+                session.stop();
+                session.stopHostedAudio();
+                continue;
+            }
+
+            // Three laps and most of a fourth. Each has its own level, or its own note in the middle.
+            juce::AudioBuffer<float> buffer(2, kBlock);
+            juce::MidiBuffer midi;
+            const int blocks = static_cast<int>(3.8 * lapSeconds * kRate / kBlock);
+            for (int i = 0; i < blocks; ++i) {
+                const int lapSamples = juce::roundToInt(lapSeconds * kRate);
+                const int lap = i * kBlock / lapSamples;
+                const auto startsHere = [&](double partOfLap) { // whole samples, so that no note falls into two blocks
+                    const int sample = lap * lapSamples + juce::roundToInt(partOfLap * lapSamples);
+                    return sample >= i * kBlock && sample < (i + 1) * kBlock;
+                };
+                const float level = notes ? 0.0f : 0.1f * static_cast<float>(lap + 1);
+                for (int ch = 0; ch < 2; ++ch)
+                    juce::FloatVectorOperations::fill(buffer.getWritePointer(ch), level, kBlock);
+                midi.clear();
+                if (notes && startsHere(0.4))
+                    midi.addEvent(juce::MidiMessage::noteOn(1, 60 + lap, 0.8f), 0);
+                if (notes && startsHere(0.6))
+                    midi.addEvent(juce::MidiMessage::noteOff(1, 60 + lap), 0);
+                session.processHostedBlock(buffer, midi);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(1);
+            }
+            session.stop();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+
+            juce::StringArray played;
+            const auto folders = song.project().getTakeFolders(*track);
+            for (const auto& folder : folders)
+                for (const auto& take : folder.takes) {
+                    if (notes) {
+                        juce::StringArray pitches;
+                        for (const auto& note : take.midiSequence)
+                            if (note.hasType(te::IDs::NOTE))
+                                pitches.add(note[te::IDs::p].toString() + "@" + juce::String(static_cast<double>(note[te::IDs::b]) / beats, 1));
+                        played.add(pitches.joinIntoString("+"));
+                    } else {
+                        juce::AudioFormatManager formats;
+                        formats.registerBasicFormats();
+                        const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(take.audioFile));
+                        float level = 0.0f;
+                        if (reader != nullptr) {
+                            juce::AudioBuffer<float> middle(static_cast<int>(reader->numChannels), 64);
+                            reader->read(&middle, 0, 64, static_cast<juce::int64>((take.sourceOffsetSeconds + 0.5 * lapSeconds) * reader->sampleRate), true, true);
+                            level = middle.getMagnitude(0, 0, 64);
+                        }
+                        played.add(juce::String(level, 1));
+                    }
+                }
+            const auto ends = folders.size() == 1 ? juce::String(folders[0].startBeat, 2) + "-" + juce::String(folders[0].endBeat, 2) : juce::String(static_cast<int>(folders.size())) + " folders";
+            const juce::String wanted = notes ? "60@0.4 61@0.4 62@0.4 63@0.4" : "0.1 0.2 0.3 0.4";
+            check(name + "each lap is a take (" + played.joinIntoString(" ") + ", " + ends + said + ")",
+                  played.joinIntoString(" ") == wanted && ends == "0.00-" + juce::String(beats, 2) && said.isEmpty());
+            session.stopHostedAudio();
+        }
+
+    check("record-over: the engine's own words are not shown",
+          EngineMessages::inPlainWords("Recording error - disk space is getting dangerously low!").startsWith("The disk is almost full")
+              && EngineMessages::inPlainWords("Couldn't open the MIDI port") == "Couldn't open the MIDI port");
+}
+
 } // namespace
 
 void runRecordOverSelfTests(const CheckFn& check)
@@ -810,6 +921,7 @@ void runRecordOverSelfTests(const CheckFn& check)
     testRehearsalOverAPart(temp, check);
     testEndedAnotherWay(temp, check);
     testUndoBeforeTheSort(temp, check);
+    testShortCycles(check);
 }
 
 } // namespace kantus::tests

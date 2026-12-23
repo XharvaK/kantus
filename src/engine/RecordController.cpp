@@ -232,6 +232,8 @@ juce::String RecordController::describeTakeLevel(float peakLinear)
     if (peakDb >= -0.1f)
         return "The take clipped (peak " + juce::String(peakDb, 1)
                + " dBFS). Turn the interface's input gain down a little and record again.";
+    if (peakDb < -80.0f)
+        return "Nothing was heard in this take. Check the cable, the track's Input and the gain on the interface.";
     if (peakDb < -24.0f)
         return "The take is quiet (peak " + juce::String(peakDb, 1)
                + " dBFS). Turn up the input gain on the interface; aim for peaks around -12 dBFS.";

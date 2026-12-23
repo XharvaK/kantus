@@ -263,6 +263,10 @@ public:
     /** Last reason Record did not start, empty when the last attempt was valid. */
     juce::String getLastRecordStartError() const { return lastRecordStartError; }
 
+    /** Something could not be done, such as a recording that didn't start, or the engine has
+        something to say. The window shows it. */
+    std::function<void(const juce::String&)> onProblem;
+
     /** Test hook: the track index the current or last record pass is targeting. */
     int getRecordTargetTrackIndexForTest() const noexcept { return recordTargetTrackIndex; }
 
@@ -600,6 +604,8 @@ private:
     void finishActiveRecording(bool stopPlayback);
     bool recordingHasItsStep = false; // one undo step for all tracks of a recording
     void beginRecordAtPlayhead(bool quickPunch = false);
+    void startTransportRecording();
+    void refuseToRecord(const juce::String& why);
     /** Lets the engine deal with tracks that were armed just now, before recording starts. */
     void settleArming();
     void cancelRecordGates();
@@ -799,6 +805,7 @@ private:
     int recordTargetTrackIndex = -1;
     te::TimePosition recordReturnTime {};
     juce::String lastRecordStartError;
+    juce::String lastEngineMessage;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
     mutable std::array<std::atomic<float>, kMaxInputMeterChannels> inputChannelPeaks {};

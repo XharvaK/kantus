@@ -141,6 +141,11 @@ $patches = @(
     },
     @{
         Dep = "tracktion_engine"
+        File = "tracktion-short-cycle-recording.patch"
+        Why = "a cycle of one fast bar, or one beat, can be recorded in"
+    },
+    @{
+        Dep = "tracktion_engine"
         File = "tracktion-relative-path-missing-edit.patch"
         Why = "store absolute source paths while the project file is missing"
     },
