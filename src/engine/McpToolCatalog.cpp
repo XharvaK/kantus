@@ -41,8 +41,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "kantus.track.stack.create", "kantus.track.stack.flatten" }));
 
         list.push_back(makeTool("kantus.clip", "Clips",
-                                "Create, move, split, trim or delete MIDI and audio clips, create alias clips and convert them to real copies.",
-                                { "clip.createMidi", "clip.createAudio", "clip.move", "clip.split",
+                                "Create, move, split, join, trim or delete MIDI and audio clips, create alias clips and convert them to real copies.",
+                                { "clip.createMidi", "clip.createAudio", "clip.move", "clip.split", "clip.join",
                                   "clip.trim", "clip.delete", "clip.createAlias", "clip.convertAliasToReal" }));
 
         list.push_back(makeTool("kantus.region", "Regions",

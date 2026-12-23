@@ -793,6 +793,17 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         const auto rightClipId = property(split.readback, "rightClipId").toString();
         const auto leftClipId = property(split.readback, "leftClipId").toString();
 
+        auto joinArgs = makeObject();
+        setProp(joinArgs, "clipIds", juce::Array<juce::var> { leftClipId, rightClipId });
+        const auto joined = service.execute("clip.join", joinArgs);
+        const auto* one = property(joined.readback, "clipIds").getArray();
+        check("Auris can join two regions, and undo parts them again",
+              joined.status == "applied_verified" && one != nullptr && one->size() == 1 && findClipById(edit, one->getFirst().toString()) != nullptr
+                  && edit.getUndoManager().getUndoDescription() == "Join Regions" && edit.getUndoManager().undo()
+                  && findClipById(edit, leftClipId) != nullptr && findClipById(edit, rightClipId) != nullptr);
+        setProp(joinArgs, "clipIds", juce::Array<juce::var> { leftClipId, "no such region" });
+        check("Joining names a region that is not there", service.execute("clip.join", joinArgs).errorMessage.contains("no such region"));
+
         auto deleteArgs = makeObject();
         setProp(deleteArgs, "clipId", leftClipId);
         const auto gated = service.execute("clip.delete", deleteArgs);

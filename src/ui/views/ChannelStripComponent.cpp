@@ -438,24 +438,9 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         if (edit == nullptr)
             return;
 
-        if (! masterStrip) {
-            if (auto* track = audioTrack.get()) {
-                AutomationController automation(*edit);
-                const auto mode = automation.getTrackMode(*track);
-
-                if (mode != AutomationController::Mode::off && mode != AutomationController::Mode::read) {
-                    if (auto* volume = track->getVolumePlugin()) {
-                        if (volume->panParam != nullptr) {
-                            const double beat = te::toBeats(edit->getTransport().getPosition(),
-                                                             edit->tempoSequence).inBeats();
-                            automation.beginGesture(*volume->panParam, beat);
-                            automationGestureActive = true;
-                            return;
-                        }
-                    }
-                }
-            }
-        }
+        if (auto* track = masterStrip ? nullptr : audioTrack.get())
+            if (auto* volume = track->getVolumePlugin(); volume != nullptr && automationDrag.begin(*track, volume->panParam.get()))
+                return;
 
         edit->getUndoManager().beginNewTransaction("Adjust Pan");
     };
@@ -472,38 +457,12 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
                 projectController.setTrackPan(*folder, panVal);
         }
 
-        // Touch, Latch and Write record every step of a drag, not only its end points.
-        if (automationGestureActive && edit != nullptr && ! masterStrip) {
-            if (auto* track = audioTrack.get()) {
-                if (auto* volume = track->getVolumePlugin()) {
-                    if (volume->panParam != nullptr) {
-                        const double beat = te::toBeats(edit->getTransport().getPosition(),
-                                                         edit->tempoSequence).inBeats();
-                        AutomationController(*edit).noteGestureValue(*volume->panParam, beat);
-                    }
-                }
-            }
-        }
+        automationDrag.moved();
 
         notifyValueChanged();
         repaint(layout.panRowRect);
     };
-    panSlider.onDragEnd = [this] {
-        if (edit == nullptr || masterStrip || ! automationGestureActive)
-            return;
-
-        automationGestureActive = false;
-
-        if (auto* track = audioTrack.get()) {
-            if (auto* volume = track->getVolumePlugin()) {
-                if (volume->panParam != nullptr) {
-                    const double beat = te::toBeats(edit->getTransport().getPosition(),
-                                                     edit->tempoSequence).inBeats();
-                    AutomationController(*edit).endGesture(*volume->panParam, beat);
-                }
-            }
-        }
-    };
+    panSlider.onDragEnd = [this] { automationDrag.end(); };
     addAndMakeVisible(panSlider);
 
     volumeSlider.setSliderStyle(juce::Slider::LinearVertical);
@@ -517,24 +476,9 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         if (edit == nullptr)
             return;
 
-        if (! masterStrip) {
-            if (auto* track = audioTrack.get()) {
-                AutomationController automation(*edit);
-                const auto mode = automation.getTrackMode(*track);
-
-                if (mode != AutomationController::Mode::off && mode != AutomationController::Mode::read) {
-                    if (auto* volume = track->getVolumePlugin()) {
-                        if (volume->volParam != nullptr) {
-                            const double beat = te::toBeats(edit->getTransport().getPosition(),
-                                                             edit->tempoSequence).inBeats();
-                            automation.beginGesture(*volume->volParam, beat);
-                            automationGestureActive = true;
-                            return;
-                        }
-                    }
-                }
-            }
-        }
+        if (auto* track = masterStrip ? nullptr : audioTrack.get())
+            if (auto* volume = track->getVolumePlugin(); volume != nullptr && automationDrag.begin(*track, volume->volParam.get()))
+                return;
 
         edit->getUndoManager().beginNewTransaction("Adjust Volume");
     };
@@ -550,38 +494,12 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
             projectController.setStackVolumeNormalized(*folder, pos);
         }
 
-        // Touch, Latch and Write record every step of a drag, not only its end points.
-        if (automationGestureActive && edit != nullptr && ! masterStrip) {
-            if (auto* track = audioTrack.get()) {
-                if (auto* volume = track->getVolumePlugin()) {
-                    if (volume->volParam != nullptr) {
-                        const double beat = te::toBeats(edit->getTransport().getPosition(),
-                                                         edit->tempoSequence).inBeats();
-                        AutomationController(*edit).noteGestureValue(*volume->volParam, beat);
-                    }
-                }
-            }
-        }
+        automationDrag.moved();
 
         notifyValueChanged();
         repaint(layout.dbRect);
     };
-    volumeSlider.onDragEnd = [this] {
-        if (edit == nullptr || masterStrip || ! automationGestureActive)
-            return;
-
-        automationGestureActive = false;
-
-        if (auto* track = audioTrack.get()) {
-            if (auto* volume = track->getVolumePlugin()) {
-                if (volume->volParam != nullptr) {
-                    const double beat = te::toBeats(edit->getTransport().getPosition(),
-                                                     edit->tempoSequence).inBeats();
-                    AutomationController(*edit).endGesture(*volume->volParam, beat);
-                }
-            }
-        }
-    };
+    volumeSlider.onDragEnd = [this] { automationDrag.end(); };
     addAndMakeVisible(volumeSlider);
 
     // Keyboard stops: Return on the name renames it, Return on an FX slot opens its menu

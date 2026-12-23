@@ -9,6 +9,8 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
@@ -434,6 +436,42 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
         }
 
         check("Phase4_4A_TouchGestureRecordsOneUndoStep", ok);
+    }
+
+    // 4A. The fader in a track's header records like the one on its strip.
+    {
+        auto* track = ensureTrack(session, 0);
+        auto* volume = track != nullptr ? track->getVolumePlugin() : nullptr;
+        if (volume == nullptr || volume->volParam == nullptr) {
+            check("Phase4_4A_HeaderFaderRecordsATouch", false);
+        } else {
+            AutomationController automation(edit);
+            NormaLookAndFeel headerLook;
+            ArrangeTimelineComponent arrange(edit, controller, headerLook);
+            arrange.setSize(1000, 600);
+            arrange.refreshFromEdit();
+            auto& fader = arrange.getTrackHeaderFaderForTest(0);
+            const auto drag = [&](double to) {
+                fader.onDragStart();
+                fader.setValue(to, juce::sendNotificationSync);
+                fader.onDragEnd();
+            };
+
+            automation.setTrackMode(*track, AutomationController::Mode::read);
+            automation.clear(*volume->volParam);
+            drag(0.4);
+            const bool readOk = automation.getPoints(*volume->volParam).empty() && nearly(volume->getSliderPos(), 0.4f, 1.0e-2f)
+                                && edit.getUndoManager().getUndoDescription() == "Adjust Volume";
+            automation.setTrackMode(*track, AutomationController::Mode::touch);
+            drag(0.7);
+            const auto points = automation.getPoints(*volume->volParam);
+            const bool touchOk = ! points.empty() && nearly(points.back().value, 0.7f, 1.0e-2f)
+                                 && edit.getUndoManager().getUndoDescription() == "Write Automation (touch)";
+            edit.getUndoManager().undo();
+            const bool undoOk = automation.getPoints(*volume->volParam).empty() && nearly(volume->getSliderPos(), 0.4f, 1.0e-2f);
+            automation.setTrackMode(*track, AutomationController::Mode::read);
+            check("Phase4_4A_HeaderFaderRecordsATouch", readOk && touchOk && undoOk);
+        }
     }
 
     // 4B. The timeline parameter picker is keyed per track, writes to the picked

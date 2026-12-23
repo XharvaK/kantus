@@ -4309,6 +4309,38 @@ CommandResult handleClipSplit(CommandService& service, const juce::var& args)
     return result;
 }
 
+CommandResult handleClipJoin(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    juce::Array<te::Clip*> clips;
+    if (const auto* ids = argValue(args, "clipIds").getArray())
+        for (const auto& id : *ids) {
+            auto* clip = findAnyClipById(edit, id.toString());
+            if (clip == nullptr)
+                return rejectedResult("rejected.not_found", "No region matches clipId '" + id.toString() + "'.");
+            clips.addIfNotAlreadyThere(clip);
+        }
+
+    const auto joined = service.getSession().getProjectController().joinClips(clips);
+    if (joined.problem.isNotEmpty())
+        return rejectedResult("rejected.not_possible", joined.problem);
+
+    juce::Array<juce::var> regions;
+    for (const auto& id : joined.regions)
+        regions.add(id.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "clipIds", regions);
+    auto entry = appliedEntry("clip.join");
+    setProp(entry, "clipIds", regions);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleClipDelete(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -7653,6 +7685,13 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleClipSplit(service, args);
+                     } });
+
+    list.push_back({ "clip.join", "Join Regions", "reversible", "document",
+                     objectSchema({ { "clipIds", arraySchema(stringSchema(1), 2) } }, { "clipIds" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleClipJoin(service, args);
                      } });
 
     list.push_back({ "clip.delete", "Delete Clip", "destructive", "document",

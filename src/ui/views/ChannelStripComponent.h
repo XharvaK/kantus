@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/AutomationDrag.h"
 #include "ui/LiveSwitch.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/KantusKnob.h"
@@ -442,7 +443,7 @@ private:
     ProjectController& projectController;
     NormaLookAndFeel& laf;
     bool masterStrip = false;
-    bool automationGestureActive = false;
+    AutomationDrag automationDrag;
     te::SafeSelectable<te::AudioTrack> audioTrack;
     /** Set instead of audioTrack for a user stack master strip. */
     te::SafeSelectable<te::FolderTrack> folderTrack;

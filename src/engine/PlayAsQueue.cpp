@@ -226,6 +226,7 @@ juce::String PlayAsQueue::describe(const Part& part)
     return part.waitsForStop            ? juce::String("Starts when you stop")
          : part.state == State::waiting ? juce::String("Waiting")
          : part.state == State::held    ? juce::String("Ready")
+         : part.progress <= 0.0         ? juce::String("Getting ready") // Magenta has to hear it first
                                         : "Playing " + juce::String(juce::roundToInt(part.progress * 100.0)) + " %";
 }
 

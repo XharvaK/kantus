@@ -7,6 +7,7 @@
 #include "engine/ProjectController.h"
 #include "engine/SongChanges.h"
 #include "engine/ToolSettings.h"
+#include "ui/AutomationDrag.h"
 #include "ui/KantusIcons.h"
 #include "ui/KomitesUiModel.h"
 #include "engine/ChordController.h"
@@ -218,6 +219,9 @@ public:
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
+    /** Selects a track that Kantus wants seen, and brings it into view. Regions of other tracks are no
+        longer selected, so the Inspector is about this track too. */
+    void showTrack(int audioTrackIndex);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
     int getSelectedSectionId() const noexcept { return selectedSectionId; }
     /** Selects a section from outside the lane (the Sections tab's pills). */
@@ -411,6 +415,7 @@ public:
     void setTrackRowHeightForTest(int height);
     juce::Rectangle<int> getTrackHeaderFaderBoundsForTest(int widgetIndex) const;
     bool isTrackHeaderFaderVisibleForTest(int widgetIndex) const;
+    juce::Slider& getTrackHeaderFaderForTest(int widgetIndex) { return headerWidgets.getUnchecked(widgetIndex)->volumeSlider; }
     juce::String getAutomationButtonNameForTest() const { return automationBtn.getName(); }
     juce::String getAutomationButtonTooltipForTest() { return automationBtn.getTooltip(); }
     juce::String getPrimaryToolTooltipForTest() { return primaryToolBtn != nullptr ? primaryToolBtn->getTooltip() : juce::String(); }
@@ -667,6 +672,7 @@ private:
         std::unique_ptr<DisclosureButton> discloseBtn;
         std::unique_ptr<LiveSwitch> liveSwitch; ///< on a Magenta track, in place of I
         TrackVolumeSlider volumeSlider;
+        AutomationDrag automationDrag;
 
         // Cached control state to avoid redundant JUCE widget updates in timerCallback
         bool syncedOnce = false;

@@ -2006,8 +2006,7 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
         selectTrack(index);
 
         if (arrangeView != nullptr) {
-            arrangeView->setSelectedTrackIndex(index);
-            arrangeView->scrollToTrack(index);
+            arrangeView->showTrack(index);
         }
     }
 
@@ -2084,8 +2083,7 @@ void MainComponent::setUpAurisWork()
             selectTrack(i);
 
             if (arrangeView != nullptr) {
-                arrangeView->setSelectedTrackIndex(i);
-                arrangeView->scrollToTrack(i);
+                arrangeView->showTrack(i);
             }
         }
     };
@@ -4033,7 +4031,7 @@ void MainComponent::setupCommands()
                 juce::AlertWindow::showAsync(
                     juce::MessageBoxOptions()
                         .withIconType(juce::MessageBoxIconType::WarningIcon)
-                        .withTitle("Melodyne ARA")
+                        .withTitle("Melodyne did not open this recording")
                         .withMessage(error)
                         .withButton("OK", 1),
                     nullptr);
@@ -4054,14 +4052,18 @@ void MainComponent::setupCommands()
                         juce::MessageBoxOptions()
                             .withIconType(juce::MessageBoxIconType::InfoIcon)
                             .withTitle("Melodyne is not installed")
-                            .withMessage("Install Melodyne as a VST3, or select an audio region "
-                                         "to open Melodyne's ARA editor.")
+                            .withMessage("Kantus found no Melodyne among the plugins on this computer. "
+                                         "Install its VST3 version and start Kantus again.")
                             .withButton("OK", 1),
                         nullptr);
                 }
             }
         }
-    }, selectedTrackEnabled);
+    }, [this] {
+        // It corrects the pitch of recordings; a track of notes has none.
+        const auto* track = getSelectedTrack();
+        return track != nullptr && track->state["kantusTrackKind"].toString() != "midi";
+    });
     bind("kantus.mix.insertMasterLimiter",
          [this] {
              auto& edit = session.getEdit();
@@ -7350,10 +7352,8 @@ void MainComponent::doNextStep(const NextStep& step)
     const int index = te::getAudioTracks(session.getEdit()).indexOf(&track);
     selectTrack(index);
 
-    if (arrangeView != nullptr) {
-        arrangeView->setSelectedTrackIndex(index);
-        arrangeView->scrollToTrack(index);
-    }
+    if (arrangeView != nullptr)
+        arrangeView->showTrack(index);
 
     if (step.what == NextStep::Do::recordAgain) {
         session.setPositionBeats(step.startBeat);

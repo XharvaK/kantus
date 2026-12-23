@@ -92,6 +92,7 @@ constexpr Note kNotes[] = {
     { "midi.clean", "Tidies played notes: drops the very short ones, fixes overlaps, moves them towards the grid. Only on the user's playing when they asked for it." },
     { "region.setMidiParams", "Quantize, velocity and delay as a setting of the region. The notes themselves stay as played." },
     { "clip.createAudio", "Puts an audio file from this computer on a track." },
+    { "clip.join", "Makes one region of two or more on the same track: notes as they play, with their loops, and recordings as one new audio file without the track's effects. clipIds in the answer names what is there now." },
     { "track.delete", "Deletes a track with everything on it. When it holds recordings, Kantus asks the user first." },
     { "clip.delete", "Deletes a region. When it is a recording, Kantus asks the user first." },
 

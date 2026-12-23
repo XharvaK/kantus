@@ -679,6 +679,19 @@ void ArrangeTimelineComponent::setSelectedTrackIndex(int index)
     }
 }
 
+void ArrangeTimelineComponent::showTrack(int audioTrackIndex)
+{
+    setSelectedTrackIndex(audioTrackIndex);
+    scrollToTrack(audioTrackIndex);
+
+    const auto* track = edit != nullptr ? te::getAudioTracks(*edit)[audioTrackIndex] : nullptr;
+    const auto selected = getSelectedClips();
+    if (! selected.isEmpty() && std::none_of(selected.begin(), selected.end(), [track](const te::Clip* clip) { return clip->getTrack() == track; })) {
+        clearClipSelection();
+        repaint();
+    }
+}
+
 void ArrangeTimelineComponent::scrollToTrack(int audioTrackIndex)
 {
     for (const auto& row : displayRows) {
@@ -3923,10 +3936,15 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->volumeSlider.setDoubleClickReturnValue(true, unityPos);
             w->volumeSlider.setWantsKeyboardFocus(true);
             w->volumeSlider.setTooltip("Volume (double-click for 0.0 dB)");
-            w->volumeSlider.onDragStart = [this] {
-                if (edit != nullptr)
+            w->volumeSlider.onDragStart = [this, tid, w] {
+                if (edit == nullptr)
+                    return;
+                auto* at = te::findAudioTrackForID(*edit, tid);
+                auto* vol = at != nullptr ? at->getVolumePlugin() : nullptr;
+                if (vol == nullptr || ! w->automationDrag.begin(*at, vol->volParam.get()))
                     undo::beginTransaction(*edit, "Adjust Volume");
             };
+            w->volumeSlider.onDragEnd = [w] { w->automationDrag.end(); };
             w->volumeSlider.onValueChange = [this, tid, w] {
                 if (edit == nullptr)
                     return;
@@ -3936,6 +3954,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                     if (auto* vol = at->getVolumePlugin())
                         vol->setSliderPos(posVal);
                 }
+                w->automationDrag.moved();
                 w->cachedVolumePos = posVal;
                 notifyTrackValueChanged();
                 repaint();

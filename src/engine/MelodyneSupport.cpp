@@ -106,27 +106,33 @@ bool MelodyneSupport::applyARAToClip(PluginHostManager& host, te::AudioClipBase&
     const auto description = findMelodyne(host, true);
 
     if (! description.hasARAExtension) {
-        error = "No ARA-capable Melodyne installation was found. "
-                "Install Melodyne 5.4 or later as a VST3 and rescan plugins.";
+        error = "Kantus found no Melodyne that can open a recording. "
+                "Install the VST3 version of Melodyne 5.4 or later and start Kantus again.";
         return false;
     }
 
     auto& edit = clip.edit;
-    undo::beginTransaction(edit, "Melodyne ARA");
+    undo::beginTransaction(edit, "Open in Melodyne");
+
+    const auto oldDescription = clip.araPluginDescription.get();
+    const auto oldMode = clip.getTimeStretchMode();
+    const auto giveUp = [&](const char* why) {
+        // The recording plays as it did before.
+        clip.araPluginDescription = oldDescription;
+        clip.setTimeStretchMode(oldMode);
+        error = why;
+        return false;
+    };
 
     clip.araPluginDescription = description;
     clip.setTimeStretchMode(te::TimeStretcher::ara);
 
-    if (! clip.setupARA(true)) {
-        error = "Melodyne was found, but the ARA document could not be created.";
-        return false;
-    }
+    if (! clip.setupARA(true))
+        return giveUp("Melodyne is installed, but it could not read this recording.");
 
     const auto proxy = clip.getARAProxy();
-    if (proxy == nullptr || ! proxy->isValid()) {
-        error = "Melodyne was found, but no ARA playback proxy was created.";
-        return false;
-    }
+    if (proxy == nullptr || ! proxy->isValid())
+        return giveUp("Melodyne is installed, but it could not play this recording.");
 
     if (showEditor)
         te::showARAWindow(clip);
@@ -134,7 +140,7 @@ bool MelodyneSupport::applyARAToClip(PluginHostManager& host, te::AudioClipBase&
     return true;
    #else
     juce::ignoreUnused(host, clip, showEditor);
-    error = "This build has no ARA 2 hosting. Melodyne runs as a normal insert.";
+    error = "This version of Kantus can't open a recording in Melodyne. Add Melodyne as an effect instead.";
     return false;
    #endif
 }

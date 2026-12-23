@@ -52,7 +52,7 @@ public:
     void land(const juce::String& trackId);
 
     std::vector<Part> getParts() const;
-    /** "Playing 42 %", "Waiting", "Starts when you stop" or "Ready", for the lane. */
+    /** "Playing 42 %", "Getting ready", "Waiting", "Starts when you stop" or "Ready", for the lane. */
     static juce::String describe(const Part& part);
     /** What Auris asked for in this request and Magenta still plays: "Piano as Violin". */
     juce::StringArray partsFor(int aurisRequest) const;
