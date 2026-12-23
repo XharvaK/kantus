@@ -119,52 +119,72 @@ juce::var AudioToMidiApplyReceipt::toVar() const
     return obj;
 }
 
-bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit,
-                                           te::WaveAudioClip& clip,
-                                           juce::AudioBuffer<float>& outBuffer,
-                                           double& outSampleRate,
-                                           juce::String& error,
-                                           const std::function<bool()>& shouldAbort)
+AudioToMidiWorkflow::Region AudioToMidiWorkflow::describe(te::Clip& clip, bool play)
+{
+    Region region;
+    const auto pos = clip.getPosition();
+    region.range = pos.time;
+    if (auto* track = clip.getTrack())
+        region.track = RenderTracks { track };
+    else
+        region.problem = "Audio file could not be read and clip has no track.";
+
+    auto* recording = dynamic_cast<te::WaveAudioClip*>(&clip);
+    if (recording == nullptr || play)
+        return region;
+
+    if (pos.getLength().inSeconds() <= 0.005) {
+        region.problem = "Audio clip duration is empty.";
+        return region;
+    }
+
+    auto file = recording->getOriginalFile();
+    if (! file.existsAsFile())
+        file = recording->getAudioFile().getFile();
+    if (! file.existsAsFile()) {
+        region.problem = "The clip's audio file is missing.";
+        return region;
+    }
+
+    // Looped, stretched and speed clips are rendered, so loops and timeline mapping are honoured.
+    if (! recording->isLooping() && ! recording->getAutoTempo()
+        && recording->getActualTimeStretchMode() == te::TimeStretcher::disabled) {
+        region.file = file;
+        region.offsetSeconds = pos.getOffset().inSeconds();
+        region.speed = std::max(0.05, recording->getSpeedRatio());
+    }
+    return region;
+}
+
+bool AudioToMidiWorkflow::read(te::Edit& edit,
+                               const Region& region,
+                               juce::AudioBuffer<float>& outBuffer,
+                               double& outSampleRate,
+                               juce::String& error,
+                               const std::function<bool()>& shouldAbort)
 {
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
 
-    const auto pos = clip.getPosition();
-    const double lengthSec = pos.getLength().inSeconds();
-    if (lengthSec <= 0.005) {
-        error = "Audio clip duration is empty.";
+    if (region.problem.isNotEmpty() && (region.file == juce::File() || region.track.isEmpty())) {
+        error = region.problem;
         return false;
     }
 
-    auto sourceFile = clip.getOriginalFile();
-    if (! sourceFile.existsAsFile()) {
-        const auto audioFile = clip.getAudioFile().getFile();
-        if (audioFile.existsAsFile())
-            sourceFile = audioFile;
-    }
+    if (region.file != juce::File()) {
+        const double lengthSec = region.range.getLength().inSeconds(), speed = region.speed;
 
-    if (! sourceFile.existsAsFile()) {
-        error = "The clip's audio file is missing.";
-        return false;
-    }
-
-    const double speed = std::max(0.05, clip.getSpeedRatio());
-    const bool needsTimelineRender = clip.isLooping()
-                                     || clip.getAutoTempo()
-                                     || clip.getActualTimeStretchMode() != te::TimeStretcher::disabled;
-
-    if (! needsTimelineRender) {
         if (shouldAbort && shouldAbort()) {
             error = "Cancelled";
             return false;
         }
 
-        if (std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(sourceFile));
+        if (std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(region.file));
             reader != nullptr && reader->sampleRate > 0.0 && reader->numChannels > 0) {
             const double sr = reader->sampleRate;
             const juce::int64 maxSamples = static_cast<juce::int64>(sr * 600.0);
             const juce::int64 startSample = std::max<juce::int64>(
-                0, static_cast<juce::int64>(std::llround(pos.getOffset().inSeconds() * sr)));
+                0, static_cast<juce::int64>(std::llround(region.offsetSeconds * sr)));
             const juce::int64 desiredSamples = static_cast<juce::int64>(
                 std::llround(lengthSec * speed * sr));
             const juce::int64 available = std::max<juce::int64>(0, reader->lengthInSamples - startSample);
@@ -184,39 +204,13 @@ bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit,
         }
     }
 
-    // Looped, stretched and speed clips are rendered, so loops and timeline mapping are honoured.
-    return renderClipAudio(edit, clip, outBuffer, outSampleRate, error, shouldAbort);
-}
-
-bool AudioToMidiWorkflow::renderClipAudio(te::Edit& edit,
-                                          te::Clip& clip,
-                                          juce::AudioBuffer<float>& outBuffer,
-                                          double& outSampleRate,
-                                          juce::String& error,
-                                          const std::function<bool()>& shouldAbort)
-{
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-    const auto pos = clip.getPosition();
-
     if (shouldAbort && shouldAbort()) {
         error = "Cancelled";
         return false;
     }
 
-    auto* track = clip.getTrack();
-    if (track == nullptr) {
-        error = "Audio file could not be read and clip has no track.";
-        return false;
-    }
-
     TempWavGuard temp;
-    juce::Array<te::Track*> tracks;
-    tracks.add(track);
-
-    if (! analysis::renderRangeToWav(edit, tracks, false,
-                                     te::TimeRange(pos.getStart(), pos.getEnd()), temp.file,
-                                     shouldAbort)) {
+    if (! analysis::renderRangeToWav(edit, region.track, false, region.range, temp.file, shouldAbort)) {
         if (shouldAbort && shouldAbort()) {
             error = "Cancelled";
             return false;
@@ -247,6 +241,18 @@ bool AudioToMidiWorkflow::renderClipAudio(te::Edit& edit,
 
     outSampleRate = reader->sampleRate;
     return true;
+}
+
+bool AudioToMidiWorkflow::extractClipAudio(te::Edit& edit, te::WaveAudioClip& clip, juce::AudioBuffer<float>& outBuffer,
+                                           double& outSampleRate, juce::String& error, const std::function<bool()>& shouldAbort)
+{
+    return read(edit, describe(clip), outBuffer, outSampleRate, error, shouldAbort);
+}
+
+bool AudioToMidiWorkflow::renderClipAudio(te::Edit& edit, te::Clip& clip, juce::AudioBuffer<float>& outBuffer,
+                                          double& outSampleRate, juce::String& error, const std::function<bool()>& shouldAbort)
+{
+    return read(edit, describe(clip, true), outBuffer, outSampleRate, error, shouldAbort);
 }
 
 std::vector<DetectedChord> AudioToMidiWorkflow::parseChordStripOverride(const juce::String& text,

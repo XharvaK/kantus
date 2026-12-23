@@ -9,6 +9,34 @@ namespace kantus {
 
 namespace te = tracktion;
 
+/** Tracks to render, by their ids. A render waits for sounds that load, and stems come one after the
+    other: the song may change meanwhile, and a track can be gone by the time it is needed. */
+class RenderTracks final {
+public:
+    RenderTracks() = default;
+    RenderTracks(const juce::Array<te::Track*>& tracks);
+    RenderTracks(std::initializer_list<te::Track*> tracks) : RenderTracks(juce::Array<te::Track*>(tracks)) {}
+    RenderTracks(const juce::Array<te::EditItemID>& trackIds) : ids(trackIds) {}
+    static RenderTracks wholeSong();
+
+    bool isEmpty() const noexcept { return ! everything && ids.isEmpty(); }
+    /** Those that are in the song now. Message thread. */
+    juce::Array<te::Track*> find(te::Edit& edit) const;
+    /** The same with the tracks that feed them, and which ones those are: sidechain sources, key buses
+        and the like. They are in the graph but not heard. */
+    juce::Array<te::Track*> findWithSources(te::Edit& edit, juce::Array<te::EditItemID>& sources) const;
+
+private:
+    bool everything = false;
+    juce::Array<te::EditItemID> ids;
+};
+
+/** Builds the render of these tracks on the message thread, where nobody takes one away meanwhile, and
+    fills in `params.tracksToDo`. Null when none of them is in the song any more, or when this thread
+    is asked to exit. */
+std::unique_ptr<te::Renderer::RenderTask> makeRenderTask(const juce::String& name, const RenderTracks& tracks,
+                                                         te::Renderer::Parameters params);
+
 /** Holds a te::Edit::ScopedRenderStatus that is acquired and released on the message thread.
     Tracktion frees the live playback context while a render runs, which must happen on the
     message thread, so worker threads hop there for both steps. It also waits for sounds that

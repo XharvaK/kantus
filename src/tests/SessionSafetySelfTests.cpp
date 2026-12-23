@@ -1,10 +1,14 @@
 #include "tests/SessionSafetySelfTests.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AudioAnalysis.h"
 #include "engine/AutosaveWriter.h"
 #include "engine/CommandService.h"
 #include "engine/ExitGuard.h"
+#include "engine/ExportController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/RenderThreading.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/UndoScope.h"
@@ -122,6 +126,77 @@ public:
 };
 
 const char* H01LatencyProbePlugin::xmlTypeName = "kantusSessionLatencyProbe";
+
+/** Kantus listens to the song in the background, for the balance or an export, while tracks come and go. */
+void testTracksGoWhileTheyAreHeard(const std::function<void(const juce::String&, bool)>& check)
+{
+    AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+    const auto addPart = [&](int number) {
+        undo::beginTransaction(edit, "Add a Part");
+        auto* track = project.addMidiTrack("Part " + juce::String(number));
+        auto clip = track->insertMIDIClip("Part", { te::TimePosition(), te::TimePosition::fromSeconds(1.0) }, nullptr);
+        for (int note = 0; note < 4; ++note)
+            clip->getSequence().addNote(48 + note, te::BeatPosition::fromBeats(note * 0.5), te::BeatDuration::fromBeats(0.4), 100, 0, &edit.getUndoManager());
+        track->pluginList.insertPlugin(edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::create()), 0, nullptr);
+    };
+    for (int number = 0; number < 6; ++number)
+        addPart(number);
+
+    struct Listener final : juce::Thread {
+        explicit Listener(std::function<void(int)> jobToDo) : juce::Thread("Listener"), job(std::move(jobToDo)) { startThread(); }
+        ~Listener() override { stop.store(true); stopThread(-1); }
+        void run() override
+        {
+            while (! threadShouldExit() && ! stop.load())
+                job(rounds++);
+        }
+        std::function<void(int)> job;
+        std::atomic<bool> stop { false };
+        std::atomic<int> rounds { 0 };
+    };
+
+    const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("KantusHeard_" + juce::Uuid().toString());
+    folder.createDirectory();
+    const te::TimeRange range { te::TimePosition(), te::TimePosition::fromSeconds(1.0) };
+    juce::Random random(11);
+    int changes = 0, rounds = 0;
+    {
+        Listener listener([&](int round) {
+            const auto stop = [] { return juce::Thread::currentThreadShouldExit(); };
+            if (round % 2 == 0) {
+                analysis::measureEdit(edit, range, true);
+            } else {
+                ExportSettings settings;
+                settings.rangeMode = ExportSettings::RangeMode::selection;
+                settings.range = range;
+                ExportController(edit).exportStems(folder, settings, {}, stop);
+            }
+        });
+
+        const auto until = juce::Time::getMillisecondCounter() + 6000;
+        while (juce::Time::getMillisecondCounter() < until) {
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(1 + random.nextInt(25));
+            ++changes;
+            const auto tracks = te::getAudioTracks(edit);
+            const int what = random.nextInt(4);
+            if (what == 0 && edit.getUndoManager().canUndo() && tracks.size() > 2)
+                project.undo();
+            else if (what == 1 && edit.getUndoManager().canRedo())
+                project.redo();
+            else if (what == 2 && tracks.size() > 3) {
+                undo::beginTransaction(edit, "Delete Track");
+                edit.deleteTrack(tracks[random.nextInt(tracks.size())]);
+            } else if (tracks.size() < 9)
+                addPart(changes);
+        }
+        rounds = listener.rounds.load();
+    }
+    MessageThreadRenderStatus::releaseOrphans();
+    folder.deleteRecursively();
+    check("heard while it changes: " + juce::String(rounds) + " rounds through " + juce::String(changes) + " changes of the song", rounds >= 2 && changes > 50);
+}
 
 /** Kantus closes, whatever is still busy. */
 void testClosing(const std::function<void(const juce::String&, bool)>& check)
@@ -968,6 +1043,7 @@ void runSessionSafetySelfTests(AudioSession& session,
               persisted && reloaded == 4 && rebuilt);
     }
 
+    testTracksGoWhileTheyAreHeard(check);
     testClosing(check);
 }
 

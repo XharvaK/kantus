@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/RenderThreading.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -126,7 +128,7 @@ MeasurementReport measureEdit(tracktion::Edit& edit,
 
 /** Offline render of an explicit track set to a WAV. Shared by evidence and masking. */
 bool renderRangeToWav(tracktion::Edit& edit,
-                      const juce::Array<tracktion::Track*>& tracks,
+                      const RenderTracks& tracks,
                       bool useMasterPlugins,
                       tracktion::TimeRange range,
                       const juce::File& dest,
@@ -163,7 +165,7 @@ std::vector<std::pair<juce::String, juce::String>> listChecks();
 /** Offline-renders the chosen tracks directly to a callback in memory (`E1-05`, `A-05`),
     without writing intermediate WAV files to disk. */
 bool renderRangeToCallback(tracktion::Edit& edit,
-                           const juce::Array<tracktion::Track*>& tracks,
+                           const RenderTracks& tracks,
                            bool useMasterPlugins,
                            tracktion::TimeRange range,
                            const std::function<void(const juce::AudioBuffer<float>&, int numSamples)>& onBlock,

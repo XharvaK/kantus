@@ -852,7 +852,7 @@ void PartWriter::listen (const JobPtr& job)
     working = job;
     juce::WeakReference<PartWriter> weak (this);
 
-    worker = std::make_unique<EditWorker> ("Part input", [job, weak, &edit, heard, range, mixStart]
+    worker = std::make_unique<EditWorker> ("Part input", [job, weak, &edit, heard = RenderTracks (heard), range, mixStart]
     {
         juce::AudioBuffer<float> audio (2, (int) (job->front + job->length + (std::int64_t) (kTailSeconds * kRate)));
         audio.clear();

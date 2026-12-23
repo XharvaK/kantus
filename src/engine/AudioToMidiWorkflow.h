@@ -3,6 +3,7 @@
 #include "engine/AudioToMidiEngine.h"
 #include "engine/BandBuilder.h"
 #include "engine/KomitesPresets.h"
+#include "engine/RenderThreading.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
@@ -62,6 +63,22 @@ class AudioToMidiWorkflow final
 {
 public:
     AudioToMidiWorkflow() = delete;
+
+    /** What reading a region needs to know of it. A worker takes this along from the message thread, as
+        the region may be deleted while it is read. */
+    struct Region {
+        te::TimeRange range;
+        RenderTracks track;
+        juce::File file;         ///< the recording; none where the track has to be played
+        double offsetSeconds = 0.0;
+        double speed = 1.0;
+        juce::String problem;    ///< why it can't be read
+    };
+    /** `play`: through the instrument and the effects of its track. Notes always are. Message thread. */
+    static Region describe(te::Clip& clip, bool play = false);
+    /** Any thread. */
+    static bool read(te::Edit& edit, const Region& region, juce::AudioBuffer<float>& outBuffer, double& outSampleRate,
+                     juce::String& error, const std::function<bool()>& shouldAbort = {});
 
     /** Plays the track of any region, notes too, through its instrument and effects while the region lasts. */
     static bool renderClipAudio(te::Edit& edit,

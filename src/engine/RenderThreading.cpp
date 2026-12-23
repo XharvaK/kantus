@@ -67,6 +67,67 @@ void flushPendingAutomationStreams(te::Edit& edit)
 
 } // namespace
 
+//==============================================================================
+RenderTracks::RenderTracks(const juce::Array<te::Track*>& tracks)
+{
+    for (auto* track : tracks)
+        if (track != nullptr)
+            ids.add(track->itemID);
+}
+
+RenderTracks RenderTracks::wholeSong()
+{
+    RenderTracks tracks;
+    tracks.everything = true;
+    return tracks;
+}
+
+juce::Array<te::Track*> RenderTracks::find(te::Edit& edit) const
+{
+    if (everything)
+        return te::getAllTracks(edit);
+
+    juce::Array<te::Track*> tracks;
+    for (const auto& id : ids)
+        if (auto* track = te::findTrackForID(edit, id))
+            tracks.addIfNotAlreadyThere(track);
+    return tracks;
+}
+
+juce::Array<te::Track*> RenderTracks::findWithSources(te::Edit& edit, juce::Array<te::EditItemID>& sources) const
+{
+    auto tracks = find(edit);
+    sources.clear();
+    if (everything || tracks.isEmpty())
+        return tracks;
+
+    sources = te::findStemSourceTracks(edit, ids);
+    for (const auto& id : sources)
+        if (auto* source = te::findTrackForID(edit, id))
+            tracks.addIfNotAlreadyThere(source);
+    return tracks;
+}
+
+std::unique_ptr<te::Renderer::RenderTask> makeRenderTask(const juce::String& name, const RenderTracks& tracks,
+                                                         te::Renderer::Parameters params)
+{
+    std::unique_ptr<te::Renderer::RenderTask> task;
+    const auto build = [&] {
+        const auto found = tracks.findWithSources(*params.edit, params.tracksToProcessWhileMuted);
+        if (found.isEmpty())
+            return;
+        params.tracksToDo = te::toBitSet(found);
+        task = std::make_unique<te::Renderer::RenderTask>(name, params, nullptr, nullptr);
+    };
+
+    if (canTouchEditWithoutHop())
+        build();
+    else if (! te::callBlockingCatching(build))
+        return nullptr;
+    return task;
+}
+
+//==============================================================================
 bool MessageThreadRenderStatus::isAnySoundLoading(te::Edit& edit)
 {
     for (auto* plugin : te::getAllPlugins(edit, false))

@@ -229,7 +229,7 @@ MasteringPlan MasteringAssistant::buildPlan(te::Edit& edit,
         return plan;
     song.audio.setSize(2, static_cast<int>(std::ceil((seconds + 1.0) * kSampleRate)));
     int written = 0;
-    if (! analysis::renderRangeToCallback(edit, te::getAllTracks(edit), true, range,
+    if (! analysis::renderRangeToCallback(edit, RenderTracks::wholeSong(), true, range,
                                           [&](const juce::AudioBuffer<float>& block, int numSamples) {
                                               const int count = juce::jmin(numSamples, song.audio.getNumSamples() - written);
                                               for (int channel = 0; channel < 2 && count > 0; ++channel)

@@ -120,7 +120,7 @@ public:
 
 private:
     bool renderRange(const te::TimeRange& range,
-                     const juce::Array<te::Track*>& tracks,
+                     const RenderTracks& tracks,
                      bool includeMasterPlugins,
                      double sampleRate,
                      const juce::File& destination,

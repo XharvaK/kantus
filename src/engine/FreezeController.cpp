@@ -198,7 +198,6 @@ struct FreezeController::Work final : public juce::Thread {
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     /** Resolved on the message thread before the worker starts (plan 22 item 2H-B03). */
     te::TimeRange range;
-    juce::BigInteger tracksToDo;
     double sampleRate = 48000.0;
     std::unique_ptr<ScopedRenderBypass> renderBypass;
     State result;
@@ -435,7 +434,6 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
         params.sampleRateForAudio = resolveSessionSampleRate(edit);
         params.blockSizeForAudio = 512;
         params.time = range;
-        params.tracksToDo = te::toBitSet(juce::Array<te::Track*> { &track });
         params.usePlugins = true;
         params.useMasterPlugins = false;
         params.canRenderInMono = false;
@@ -445,10 +443,12 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
         const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
         juce::String taskError;
         try {
-            te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
-            while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            // With what ducks it: the frozen track sounds the same.
+            if (const auto task = makeRenderTask("Freeze Track", { &track }, params)) {
+                while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+                }
+                taskError = task->errorMessage;
             }
-            taskError = task.errorMessage;
         } catch (const std::exception&) {
             if (error != nullptr)
                 *error = "Freeze cancelled";
@@ -668,7 +668,6 @@ bool FreezeController::freezeAsync(te::AudioTrack& track,
 
     work = std::make_unique<Work>(*this, track.itemID, preFader, sourceOnly, std::move(callback));
     work->range = range;
-    work->tracksToDo = te::toBitSet(juce::Array<te::Track*> { &track });
     work->sampleRate = resolveSessionSampleRate(edit);
     work->result.frozen = true;
     work->result.preFader = preFader;
@@ -699,7 +698,6 @@ void FreezeController::Work::run()
             params.sampleRateForAudio = sampleRate;
             params.blockSizeForAudio = 512;
             params.time = range;
-            params.tracksToDo = tracksToDo;
             params.usePlugins = true;
             params.useMasterPlugins = false;
             params.checkNodesForAudio = false;
@@ -708,14 +706,14 @@ void FreezeController::Work::run()
             const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
             std::unique_ptr<te::Renderer::RenderTask> task;
             try {
-                task = std::make_unique<te::Renderer::RenderTask>("Freeze Track", params, nullptr, nullptr);
+                task = makeRenderTask("Freeze Track", juce::Array<te::EditItemID> { trackId }, params);
 
-                while (!threadShouldExit() && task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+                while (task != nullptr && !threadShouldExit() && task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
                     const auto taskProgress = static_cast<float>(task->getCurrentTaskProgress());
                     progress.store(juce::jlimit(0.0f, 0.95f, taskProgress), std::memory_order_release);
                 }
 
-                taskError = task->errorMessage;
+                taskError = task != nullptr ? task->errorMessage : juce::String("The track is no longer in the song.");
             } catch (const std::exception&) {
                 // The message thread could not be reached because this thread is being asked to exit.
                 aborted = true;

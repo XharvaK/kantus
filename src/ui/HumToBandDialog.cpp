@@ -747,8 +747,12 @@ void HumToBandDialog::startAnalysis()
 
     juce::Component::SafePointer<HumToBandDialog> safeThis(this);
     auto analyzingFlag = std::make_shared<std::atomic<bool>>(true);
+    std::optional<AudioToMidiWorkflow::Region> region;
+    if (auto* recording = dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*editToUse, targetClipId)))
+        region = AudioToMidiWorkflow::describe(*recording);
+
     extractor = std::make_unique<EditWorker>("Clip audio", [editToUse,
-                 targetClipId,
+                 region,
                  opts,
                  alive,
                  activeGenPtr,
@@ -766,19 +770,12 @@ void HumToBandDialog::startAnalysis()
                 safeThis->extractionOffMessageThread.store (
                     ! juce::MessageManager::existsAndIsCurrentThread(), std::memory_order_release);
 
-            if (auto* clip = te::findClipForID(*editToUse, targetClipId)) {
-                if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
-                    if (! AudioToMidiWorkflow::extractClipAudio(*editToUse, *waveClip,
-                                                                clipAudio, clipSampleRate, extractError,
-                                                                [] { return juce::Thread::currentThreadShouldExit(); }))
-                        extractError = extractError.isNotEmpty() ? extractError
-                                                                  : juce::String("The recording could not be read.");
-                } else {
-                    extractError = "The recording is gone.";
-                }
-            } else {
+            if (! region.has_value())
                 extractError = "The recording is gone.";
-            }
+            else if (! AudioToMidiWorkflow::read(*editToUse, *region, clipAudio, clipSampleRate, extractError,
+                                                 [] { return juce::Thread::currentThreadShouldExit(); })
+                     && extractError.isEmpty())
+                extractError = "The recording could not be read.";
         }
 
         // Nothing below touches the Edit, so the long part runs on without being waited for.

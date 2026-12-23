@@ -369,7 +369,7 @@ te::TimeRange ExportController::resolveRange(const ExportSettings& settings) con
 }
 
 bool ExportController::renderRange(const te::TimeRange& range,
-                                   const juce::Array<te::Track*>& tracks,
+                                   const RenderTracks& tracks,
                                    bool includeMasterPlugins,
                                    double sampleRate,
                                    const juce::File& destination,
@@ -412,33 +412,10 @@ bool ExportController::renderRange(const te::TimeRange& range,
                                     : (deviceRate > 7000.0 ? deviceRate : kFallbackSampleRate);
     params.blockSizeForAudio = 512;
     params.time = range;
-    params.tracksToDo = te::toBitSet(tracks);
     params.usePlugins = true;
     params.useMasterPlugins = includeMasterPlugins;
     params.canRenderInMono = false;
     params.checkNodesForAudio = false;
-
-    // A stem still needs the tracks that feed it: sidechain sources, their pre-fader key
-    // buses and multi-out source tracks. They render muted, so they are in the graph but
-    // never heard in the stem.
-    juce::Array<te::EditItemID> stemIds;
-
-    for (auto* track : tracks)
-        if (track != nullptr)
-            stemIds.add(track->itemID);
-
-    const auto sourceIds = te::findStemSourceTracks(edit, stemIds);
-
-    if (! sourceIds.isEmpty()) {
-        auto withSources = tracks;
-
-        for (const auto& id : sourceIds)
-            if (auto* source = te::findTrackForID(edit, id))
-                withSources.addIfNotAlreadyThere(source);
-
-        params.tracksToDo = te::toBitSet(withSources);
-        params.tracksToProcessWhileMuted = sourceIds;
-    }
 
     destination.deleteFile();
     const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
@@ -447,7 +424,16 @@ bool ExportController::renderRange(const te::TimeRange& range,
     {
         std::unique_ptr<te::Renderer::RenderTask> task;
         try {
-            task = std::make_unique<te::Renderer::RenderTask>("Kantus export", params, nullptr, nullptr);
+            // A stem still needs the tracks that feed it: sidechain sources, their pre-fader key
+            // buses and multi-out source tracks. They render muted, so they are in the graph but
+            // never heard in the stem.
+            task = makeRenderTask("Kantus export", tracks, params);
+            if (task == nullptr) {
+                if (error != nullptr)
+                    *error = te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit()
+                                 ? "Export cancelled" : "The track is no longer in the song.";
+                return false;
+            }
             float lastReported = -1.0f;
             while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
                 if (shouldCancel && shouldCancel()) {
@@ -619,12 +605,8 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
     const auto tempWav = tempRoot.getChildFile("render.wav");
 
     juce::String error;
-    auto tracks = te::getAllTracks(edit);
     // A limited export renders only the named tracks, so the rest of the edit costs nothing.
-    if (! settings.onlyTracks.isEmpty())
-        tracks.removeIf([&settings](te::Track* track) {
-            return track == nullptr || ! settings.onlyTracks.contains(track->itemID);
-        });
+    const auto tracks = settings.onlyTracks.isEmpty() ? RenderTracks::wholeSong() : RenderTracks(settings.onlyTracks);
     const auto renderProgress = [&progress](float p) {
         if (progress)
             progress(p * 0.6f);
@@ -719,8 +701,31 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
     }
 
     const auto range = resolveRange(settings);
-    const auto audioTracks = te::getAudioTracks(edit);
-    if (audioTracks.isEmpty()) {
+
+    // Written down first, on the message thread: a track may go while the others are rendered.
+    struct RenderedStem {
+        te::EditItemID track;
+        juce::String name;
+        int index = 0;
+        juce::File file;
+    };
+    std::vector<RenderedStem> stems;
+    bool hasTracks = false;
+    if (! analysis::runOnMessageThread([&] {
+            int index = 0;
+            for (auto* track : te::getAudioTracks(edit)) {
+                hasTracks = true;
+                // A conductor is the kit's MIDI source, not an instrument; its stem is silence.
+                if (DrumMachineKitController::hasRenderableContent(*track)
+                    && ! (DrumMachineKitController::isConductor(*track) && ! trackHasInstrument(*track)))
+                    stems.push_back({ track->itemID, track->getName(), index, {} });
+                ++index;
+            }
+        })) {
+        outcome.error = "Export cancelled";
+        return outcome;
+    }
+    if (! hasTracks) {
         outcome.error = "No tracks to export";
         return outcome;
     }
@@ -731,46 +736,31 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
 
     // Every stem is rendered before the first is written: the loudest of them decides how far all
     // of them are turned down.
-    struct RenderedStem {
-        te::AudioTrack* track = nullptr;
-        int index = 0;
-        juce::File file;
-    };
-    std::vector<RenderedStem> rendered;
     float loudest = 0.0f;
 
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
 
     constexpr float renderShare = 0.9f;
-    const int totalTracks = audioTracks.size();
-    int index = 0;
-    for (auto* track : audioTracks) {
+    const auto totalStems = static_cast<float>(stems.size());
+    for (std::size_t done = 0; done < stems.size(); ++done) {
+        auto& stem = stems[done];
         if (shouldCancel && shouldCancel()) {
             outcome.error = "Export cancelled";
             tempRoot.deleteRecursively();
             return outcome;
         }
 
-        // A conductor is the kit's MIDI source, not an instrument; its stem is silence.
-        if (track == nullptr || ! DrumMachineKitController::hasRenderableContent(*track)
-            || (DrumMachineKitController::isConductor(*track) && ! trackHasInstrument(*track))) {
-            ++index;
-            if (progress)
-                progress(renderShare * static_cast<float>(index) / static_cast<float>(totalTracks));
-            continue;
-        }
-
-        const auto tempWav = tempRoot.getChildFile("stem_" + juce::String(index) + ".wav");
+        const auto tempWav = tempRoot.getChildFile("stem_" + juce::String(stem.index) + ".wav");
         juce::String error;
-        const auto stemProgress = [&progress, index, totalTracks](float p) {
+        const auto stemProgress = [&progress, done, totalStems](float p) {
             if (progress)
-                progress(renderShare * (static_cast<float>(index) + p) / static_cast<float>(totalTracks));
+                progress(renderShare * (static_cast<float>(done) + p) / totalStems);
         };
-        if (!renderRange(range, { track }, false,
+        if (!renderRange(range, juce::Array<te::EditItemID> { stem.track }, false,
                          settings.sampleRate,
                          tempWav, &error, stemProgress, shouldCancel)) {
-            outcome.error = error;
+            outcome.error = stem.name + ": " + error;
             tempRoot.deleteRecursively();
             return outcome;
         }
@@ -787,13 +777,12 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
         for (const auto& level : levels)
             loudest = juce::jmax(loudest, -level.getStart(), level.getEnd());
 
-        rendered.push_back({ track, index, tempWav });
-        ++index;
+        stem.file = tempWav;
     }
 
     const float gain = gainThatFits(settings, loudest);
 
-    for (const auto& stem : rendered) {
+    for (const auto& stem : stems) {
         if (shouldCancel && shouldCancel()) {
             outcome.error = "Export cancelled";
             tempRoot.deleteRecursively();
@@ -826,7 +815,7 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
             return outcome;
         }
 
-        juce::String safeName = juce::File::createLegalFileName(stem.track->getName());
+        juce::String safeName = juce::File::createLegalFileName(stem.name);
         safeName = safeName.trim();
         while (safeName.endsWithChar('.') || safeName.endsWithChar(' '))
             safeName = safeName.dropLastCharacters(1);
@@ -847,7 +836,7 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
 
         if (progress)
             progress(renderShare + (1.0f - renderShare) * static_cast<float>(outcome.files.size())
-                                       / static_cast<float>(rendered.size()));
+                                       / totalStems);
     }
 
     tempRoot.deleteRecursively();

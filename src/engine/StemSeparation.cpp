@@ -1458,13 +1458,7 @@ bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
         return false;
     }
 
-    const auto tracks = te::getAllTracks (edit);
-    if (tracks.isEmpty())
-    {
-        if (error != nullptr)
-            *error = "No tracks to render";
-        return false;
-    }
+    const auto tracks = RenderTracks::wholeSong();
 
     // Stem sources are rendered from a worker, so the render status hops to the message thread.
     const MessageThreadRenderStatus scopedRender (edit);
@@ -1482,7 +1476,6 @@ bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
     params.sampleRateForAudio = kFallbackSampleRate;
     params.blockSizeForAudio = 512;
     params.time = range;
-    params.tracksToDo = te::toBitSet (tracks);
     params.usePlugins = true;
     params.useMasterPlugins = false;
     params.canRenderInMono = false;
@@ -1496,7 +1489,13 @@ bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
 
     try
     {
-        task = std::make_unique<te::Renderer::RenderTask> ("Kantus stem source render", params, nullptr, nullptr);
+        task = makeRenderTask ("Kantus stem source render", tracks, params);
+        if (task == nullptr)
+        {
+            if (error != nullptr)
+                *error = "The track is no longer in the song.";
+            return false;
+        }
         task->setCancellationCheck ([cancelFlag] {
             return cancelFlag != nullptr && cancelFlag->load (std::memory_order_acquire);
         });

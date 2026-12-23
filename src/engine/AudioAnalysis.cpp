@@ -626,7 +626,7 @@ bool runBlockingOnMessageThread(std::function<void()> fn, const std::atomic<bool
 }
 
 bool renderTrackInMemory(te::Edit& edit,
-                         const juce::Array<te::Track*>& tracks,
+                         const RenderTracks& tracks,
                          bool useMasterPlugins,
                          const te::TimeRange& range,
                          const std::function<void(const juce::AudioBuffer<float>&, int)>& onBlock,
@@ -649,32 +649,22 @@ bool renderTrackInMemory(te::Edit& edit,
             return false;
     }
 
-    // Match Tracktion's renderTrackToFile stem source discovery so muted sidechain/key buses
-    // feeding a rendered track still process cleanly.
-    juce::Array<te::EditItemID> stemIds;
-    for (auto* track : tracks)
-        if (track != nullptr)
-            stemIds.add(track->itemID);
-
-    auto tracksWithSources = tracks;
-    const auto sourceIds = te::findStemSourceTracks(edit, stemIds);
-    for (const auto& id : sourceIds)
-        if (auto* source = te::findTrackForID(edit, id))
-            tracksWithSources.addIfNotAlreadyThere(source);
-
-    auto tracksToDoBitSet = te::toBitSet(tracksWithSources);
-    auto trackArray = te::toTrackArray(edit, tracksToDoBitSet);
-
     auto playHead = std::make_unique<tracktion::graph::PlayHead>();
     auto playHeadState = std::make_unique<tracktion::graph::PlayHeadState>(*playHead);
     auto processState = std::make_unique<te::ProcessState>(*playHeadState, edit.tempoSequence);
 
     std::unique_ptr<tracktion::graph::Node> graphNode;
     if (!runBlockingOnMessageThread([&]() {
+            // Here and not before: while this waited, a track may have gone.
+            juce::Array<te::EditItemID> sourceIds;
+            const auto found = tracks.findWithSources(edit, sourceIds);
+            if (found.isEmpty())
+                return;
+            auto trackArray = te::toTrackArray(edit, te::toBitSet(found)); // in the song's order
+
             juce::Array<te::Clip*> validClips;
             bool skippedMissingAudioClip = false;
-            const auto& tracksToScan = tracksToDoBitSet.isZero() ? te::getAllTracks(edit) : trackArray;
-            for (auto* track : tracksToScan) {
+            for (auto* track : trackArray) {
                 if (auto* ct = dynamic_cast<te::ClipTrack*>(track)) {
                     for (auto* clip : ct->getClips()) {
                         if (auto* wc = dynamic_cast<te::WaveAudioClip*>(clip)) {
@@ -693,7 +683,7 @@ bool renderTrackInMemory(te::Edit& edit,
             te::CreateNodeParams cnp { *processState };
             cnp.sampleRate = sampleRate;
             cnp.blockSize = blockSize;
-            cnp.allowedTracks = tracksToDoBitSet.isZero() ? nullptr : &trackArray;
+            cnp.allowedTracks = &trackArray;
             if (skippedMissingAudioClip)
                 cnp.allowedClips = &validClips;
             cnp.forRendering = true;
@@ -852,7 +842,7 @@ bool renderTrackInMemory(te::Edit& edit,
 }
 
 bool renderTrackToFile(te::Edit& edit,
-                       const juce::Array<te::Track*>& tracks,
+                       const RenderTracks& tracks,
                        bool useMasterPlugins,
                        const te::TimeRange& range,
                        const juce::File& dest,
@@ -860,15 +850,19 @@ bool renderTrackToFile(te::Edit& edit,
 {
     // A clip whose source file disappeared cannot render; fail before Tracktion's node
     // graph waits forever for it.
-    for (auto* track : tracks)
-        if (auto* clipTrack = dynamic_cast<te::ClipTrack*>(track))
-            for (auto* clip : clipTrack->getClips())
-                if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
-                    if (! wave->getOriginalFile().existsAsFile()
-                        && ! wave->getAudioFile().getFile().existsAsFile()) {
-                        dest.deleteFile();
-                        return false;
-                    }
+    bool isAnyMissing = false;
+    if (! runBlockingOnMessageThread([&] {
+            for (auto* track : tracks.find(edit))
+                if (auto* clipTrack = dynamic_cast<te::ClipTrack*>(track))
+                    for (auto* clip : clipTrack->getClips())
+                        if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip))
+                            isAnyMissing = isAnyMissing || (! wave->getOriginalFile().existsAsFile()
+                                                            && ! wave->getAudioFile().getFile().existsAsFile());
+        })
+        || isAnyMissing) {
+        dest.deleteFile();
+        return false;
+    }
 
     // Analysis can run on a worker, so the render status is taken through the message thread helper.
     const MessageThreadRenderStatus scopedRender(edit);
@@ -882,31 +876,10 @@ bool renderTrackToFile(te::Edit& edit,
     params.sampleRateForAudio = 48000.0;
     params.blockSizeForAudio = 512;
     params.time = range;
-    params.tracksToDo = te::toBitSet(tracks);
     params.usePlugins = true;
     params.useMasterPlugins = useMasterPlugins;
     params.canRenderInMono = false;
     params.checkNodesForAudio = false;
-
-    // Per-track analysis still needs the sidechain sources and key buses that feed it.
-    juce::Array<te::EditItemID> stemIds;
-
-    for (auto* track : tracks)
-        if (track != nullptr)
-            stemIds.add(track->itemID);
-
-    const auto sourceIds = te::findStemSourceTracks(edit, stemIds);
-
-    if (! sourceIds.isEmpty()) {
-        auto withSources = tracks;
-
-        for (const auto& id : sourceIds)
-            if (auto* source = te::findTrackForID(edit, id))
-                withSources.addIfNotAlreadyThere(source);
-
-        params.tracksToDo = te::toBitSet(withSources);
-        params.tracksToProcessWhileMuted = sourceIds;
-    }
 
     dest.deleteFile();
     const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
@@ -914,7 +887,9 @@ bool renderTrackToFile(te::Edit& edit,
     bool cancelled = false;
     juce::String taskError;
     try {
-        auto task = std::make_unique<te::Renderer::RenderTask>("Kantus measure", params, nullptr, nullptr);
+        auto task = makeRenderTask("Kantus measure", tracks, params);
+        if (task == nullptr)
+            return false;
         task->setCancellationCheck([&shouldAbort] { return shouldAbort && shouldAbort(); });
 
         constexpr double kNoProgressTimeoutMs = 5000.0;
@@ -974,23 +949,34 @@ MeasurementReport measureEdit(te::Edit& edit,
     report.source = "project";
     report.rangeDescription = "whole song";
 
+    // What there is to measure is written down first: a track may go while the others are heard.
     auto renderRange = range;
-    if (!renderRange.has_value() || renderRange->getLength() <= te::TimeDuration::fromSeconds(0.0)) {
-        if (edit.getLength() > te::TimeDuration::fromSeconds(0.0)) {
-            renderRange = te::TimeRange(te::TimePosition::fromSeconds(0.0), edit.getLength());
-        } else {
-            const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(16.0));
-            renderRange = te::TimeRange(te::TimePosition::fromSeconds(0.0), end);
-        }
-    }
+    std::vector<BusMeasurement> buses;
+    if (! runBlockingOnMessageThread([&] {
+            if (!renderRange.has_value() || renderRange->getLength() <= te::TimeDuration::fromSeconds(0.0)) {
+                const auto end = edit.getLength() > te::TimeDuration::fromSeconds(0.0)
+                                     ? te::TimePosition() + edit.getLength()
+                                     : edit.tempoSequence.toTime(te::BeatPosition::fromBeats(16.0));
+                renderRange = te::TimeRange(te::TimePosition::fromSeconds(0.0), end);
+            }
+
+            if (includeTracks)
+                for (auto* track : te::getAudioTracks(edit)) {
+                    const auto id = track->itemID.toString();
+                    if ((track->getClips().isEmpty() && TrackStacks::findMidiSummingStackForTrack(*track) == nullptr)
+                        || (trackIds != nullptr && ! trackIds->isEmpty() && ! trackIds->contains(id)))
+                        continue;
+                    BusMeasurement bus;
+                    bus.id = id;
+                    bus.name = track->getName();
+                    buses.push_back(std::move(bus));
+                }
+        }, cancelFlag))
+        return report;
 
     report.durationSeconds = renderRange->getLength().inSeconds();
     if (range.has_value())
         report.rangeDescription = "custom range";
-
-    const auto allTracks = te::getAllTracks(edit);
-    if (allTracks.isEmpty() || (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire)))
-        return report;
 
     const MessageThreadRenderStatus scopedRender(edit);
     if (!scopedRender.isHeld())
@@ -1003,7 +989,7 @@ MeasurementReport measureEdit(te::Edit& edit,
     {
         SignalAnalyzer analyzer(kMeasureSampleRate, 2);
         juce::int64 sampleCount = 0;
-        if (renderTrackInMemory(edit, allTracks, true, *renderRange,
+        if (renderTrackInMemory(edit, RenderTracks::wholeSong(), true, *renderRange,
                                 [&](const juce::AudioBuffer<float>& block, int numSamples) {
                                     analyzer.processBlock(block.getArrayOfReadPointers(),
                                                           block.getNumChannels(),
@@ -1024,32 +1010,14 @@ MeasurementReport measureEdit(te::Edit& edit,
     if (progress)
         progress(0.35f);
 
-    if (includeTracks) {
-        const auto audioTracks = te::getAudioTracks(edit);
+    {
         int index = 0;
-        for (auto* track : audioTracks) {
+        for (auto& bus : buses) {
             if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
                 break;
 
-            const bool inMidiStack = track != nullptr
-                                     && TrackStacks::findMidiSummingStackForTrack(*track) != nullptr;
-            if (track == nullptr || (track->getClips().isEmpty() && ! inMidiStack)) {
-                ++index;
-                continue;
-            }
-
-            if (trackIds != nullptr && ! trackIds->isEmpty()
-                && ! trackIds->contains(track->itemID.toString())) {
-                ++index;
-                continue;
-            }
-
-            BusMeasurement bus;
-            bus.id = track->itemID.toString();
-            bus.name = track->getName();
-
             SignalAnalyzer analyzer(kMeasureSampleRate, 2);
-            if (renderTrackInMemory(edit, { track }, false, *renderRange,
+            if (renderTrackInMemory(edit, juce::Array<te::EditItemID> { te::EditItemID::fromString(bus.id) }, false, *renderRange,
                                     [&](const juce::AudioBuffer<float>& block, int numSamples) {
                                         analyzer.processBlock(block.getArrayOfReadPointers(),
                                                               block.getNumChannels(),
@@ -1064,7 +1032,7 @@ MeasurementReport measureEdit(te::Edit& edit,
 
             if (progress)
                 progress(0.35f + 0.6f * static_cast<float>(index)
-                                      / static_cast<float>(juce::jmax(1, audioTracks.size())));
+                                      / static_cast<float>(juce::jmax(std::size_t { 1 }, buses.size())));
         }
     }
 
@@ -1075,7 +1043,7 @@ MeasurementReport measureEdit(te::Edit& edit,
 }
 
 bool renderRangeToCallback(te::Edit& edit,
-                           const juce::Array<te::Track*>& tracks,
+                           const RenderTracks& tracks,
                            bool useMasterPlugins,
                            te::TimeRange range,
                            const std::function<void(const juce::AudioBuffer<float>&, int numSamples)>& onBlock,
@@ -1095,7 +1063,7 @@ bool runOnMessageThread(std::function<void()> work, const std::atomic<bool>* can
 }
 
 bool renderRangeToWav(te::Edit& edit,
-                      const juce::Array<te::Track*>& tracks,
+                      const RenderTracks& tracks,
                       bool useMasterPlugins,
                       te::TimeRange range,
                       const juce::File& dest,

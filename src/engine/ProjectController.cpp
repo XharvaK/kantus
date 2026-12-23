@@ -3515,8 +3515,7 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
             break;
         }
     }
-    const auto tracksToDo = te::toBitSet(allTracks);
-    if (! hasRenderableTrack || tracksToDo.countNumberOfSetBits() == 0)
+    if (! hasRenderableTrack)
         return false;
 
     const juce::File parentDir = outWav.getParentDirectory();
@@ -3562,7 +3561,6 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
         params.sampleRateForAudio = (dmRate > 7000.0) ? dmRate : kDefaultFallbackSampleRate;
         params.blockSizeForAudio = (dmBlock > 0) ? dmBlock : kDefaultFallbackBlockSize;
         params.time = renderRange;
-        params.tracksToDo = tracksToDo;
         params.usePlugins = true;
         params.useMasterPlugins = true;
         params.canRenderInMono = false;
@@ -3572,7 +3570,11 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
         // the graph back, so the task is parked for releaseOrphans() on the message thread.
         std::unique_ptr<te::Renderer::RenderTask> task;
         try {
-            task = std::make_unique<te::Renderer::RenderTask>("Export WAV", params, nullptr, nullptr);
+            task = makeRenderTask("Export WAV", RenderTracks::wholeSong(), params);
+            if (task == nullptr) {
+                tempWav.deleteFile();
+                return false;
+            }
 
             // An async export can be cancelled from the message thread; the render job polls this
             // once per block and stops itself, leaving its graph for the message thread to release.
