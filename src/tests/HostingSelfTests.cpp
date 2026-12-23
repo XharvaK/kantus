@@ -726,6 +726,16 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
               + clearResult.status + "', label '" + undoManager.getUndoDescription()
               + "', steps " + juce::String(undoManager.getUndoDescriptions().size() - undoBeforeClear) + ")",
           clearApplied && cleared && clearOneStep);
+
+    const int stepsNow = undoManager.getUndoDescriptions().size();
+    const auto again = service.execute("plugin.sidechain.clear", clearArgs);
+    auto faderArgs = makePluginObject();
+    auto* fader = source->getVolumePlugin();
+    setProp(faderArgs, "pluginId", fader != nullptr ? fader->itemID.toString() : juce::String());
+    const auto withoutFader = service.execute("plugin.remove", faderArgs, {}, std::nullopt, false, true);
+    check("Nothing to clear and a track's own fader leave the song and its history alone (" + again.errorCode + ", " + withoutFader.errorCode + ")",
+          again.errorCode == "rejected.no_op" && withoutFader.errorCode == "rejected.unsafe" && source->getVolumePlugin() == fader
+              && undoManager.getUndoDescriptions().size() == stepsNow);
 }
 
 // G-05: the strip shows a Norma key row only for a Channel Dynamics strip, and the row, the

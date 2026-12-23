@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/BuiltInEffects.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "ui/CommandRegistry.h"
@@ -253,6 +254,25 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
             }
         }
         report("UX audit labels mixer: FX menu tick follows enabled and plugins that are off say (off)", ok);
+    }
+
+    // Kantus puts the place where Magenta plays back at once, so Remove would do nothing.
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Labels Player");
+        auto player = track != nullptr ? edit.getPluginCache().createNewPlugin(te::createValueTree(te::IDs::PLUGIN, te::IDs::type, komites::KomitesPlayerPlugin::xmlTypeName))
+                                       : te::Plugin::Ptr();
+        bool ok = player != nullptr;
+        if (ok) {
+            track->pluginList.insertPlugin(player, 0, nullptr);
+            ChannelStripComponent strip(edit, host, pc, laf, false);
+            strip.setTrack(track);
+            const auto menu = strip.buildFxContextMenuForTests(*player);
+            ok = findTopLevelItem(menu, 1) != nullptr && findTopLevelItem(menu, 2) != nullptr && findTopLevelItem(menu, 3) == nullptr;
+        }
+        report("UX audit labels mixer: the place where Magenta plays can be turned off but not removed", ok);
     }
 
     // 7. Replace offers the same categorized native audio/MIDI suite and VST3 list as Add, with Search FX

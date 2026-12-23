@@ -564,10 +564,25 @@ te::Clip* findAnyClipById(te::Edit& edit, const juce::String& id)
 te::Plugin* findPluginInList(te::PluginList& list, const te::EditItemID& wanted)
 {
     for (auto* plugin : list)
-        if (plugin != nullptr && plugin->itemID == wanted)
+        if (plugin != nullptr && plugin->itemID == wanted && ! komites::isListenerPlugin(plugin))
             return plugin;
 
     return nullptr;
+}
+
+/** Why a plugin can't be taken out: it is part of the track, not something somebody added. */
+juce::String partOfTheTrack(const te::Plugin& plugin)
+{
+    if (dynamic_cast<const komites::KomitesPlayerPlugin*>(&plugin) != nullptr)
+        return "This is where Magenta plays. Remove the track, or turn its part into audio with live.freeze.";
+    if (PluginHostManager::isSafetyLimiter(plugin))
+        return "The limiter on the master stays on.";
+    if (dynamic_cast<const te::VolumeAndPanPlugin*>(&plugin) != nullptr || dynamic_cast<const te::VCAPlugin*>(&plugin) != nullptr
+        || dynamic_cast<const te::LevelMeterPlugin*>(&plugin) != nullptr)
+        return "This is the track's fader or its meter. Use mixer.set for the volume.";
+    if (dynamic_cast<const te::AuxReturnPlugin*>(&plugin) != nullptr)
+        return "The bus gets its sound through this.";
+    return {};
 }
 
 te::Plugin* findPluginById(te::Edit& edit, const juce::String& id)
@@ -5735,6 +5750,9 @@ CommandResult handlePluginRemove(CommandService& service, const juce::var& args)
 
     if (plugin == nullptr)
         return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    if (const auto why = partOfTheTrack(*plugin); why.isNotEmpty())
+        return rejectedResult("rejected.unsafe", why);
 
     const auto pluginId = plugin->itemID.toString();
     const auto name = plugin->getDisplayName();

@@ -1,6 +1,7 @@
 #include "engine/commands/CommandModules.h"
 
 #include "engine/BuiltInEffects.h"
+#include "engine/KomitesPlugins.h"
 #include "engine/MultiOutRouting.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
@@ -171,7 +172,7 @@ te::Plugin* findHostedPluginById(te::Edit& edit, const juce::String& id)
         return nullptr;
 
     for (auto* plugin : edit.getPluginCache().getPlugins())
-        if (plugin != nullptr && plugin->itemID == wanted)
+        if (plugin != nullptr && plugin->itemID == wanted && ! komites::isListenerPlugin(plugin))
             return plugin;
 
     return nullptr;
@@ -359,6 +360,8 @@ CommandResult handlePluginSidechainClear(CommandService& service, const juce::va
 
     if (plugin == nullptr)
         return rejectedResult("rejected.not_found", "No plugin with that id.");
+    if (PluginHostManager::getPluginSidechainSourceId(*plugin).isEmpty())
+        return rejectedResult("rejected.no_op", "It listens to no other track.");
 
     PluginHostManager::clearPluginSidechainSource(edit, *plugin);
 

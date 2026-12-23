@@ -121,6 +121,7 @@ FinishSongWindow::FinishSongWindow(AudioSession& sessionToUse, NormaLookAndFeel&
 
     refresh();
     session.addBackgroundWork(this);
+    startTimerHz(4);
 }
 
 FinishSongWindow::~FinishSongWindow()
@@ -153,11 +154,28 @@ void FinishSongWindow::cancelAndWaitForEditWork()
     finishing = false;
 }
 
+juce::String FinishSongWindow::songNow() const
+{
+    return undo::makeHistoryPositionSignature(session.getEdit().getUndoManager());
+}
+
 void FinishSongWindow::timerCallback()
 {
-    if (! session.isPlaying() && ! session.isRecording()) {
-        stopTimer();
-        listen();
+    if (waiting) {
+        if (! session.isPlaying() && ! session.isRecording()) {
+            waiting = false;
+            listen();
+        }
+        return;
+    }
+
+    // What was measured was another song: somebody changed it, or took these steps back.
+    if (! listening && levelsKnown && songNow() != heardAt) {
+        moves.clear();
+        plan = {};
+        levelsKnown = levelsMoved = mastered = false;
+        songChanged = true;
+        refresh();
     }
 }
 
@@ -167,7 +185,7 @@ void FinishSongWindow::listen()
         return;
 
     if (session.isPlaying() || session.isRecording()) {
-        startTimerHz(4);
+        waiting = true;
         refresh();
         return;
     }
@@ -179,7 +197,7 @@ bool FinishSongWindow::start(Job job)
 {
     const bool goOn = finishing;
     cancelAndWaitForEditWork();
-    stopTimer();
+    waiting = false;
 
     if (! session.tryClaimRender()) {
         refresh();
@@ -203,6 +221,8 @@ bool FinishSongWindow::start(Job job)
     plan = {};
     mastered = false;
     listening = true;
+    songChanged = false;
+    heardAt = songNow();
     finishing = goOn;
     cancel = std::make_shared<std::atomic<bool>>(false);
     worker = std::make_unique<Worker>(*this, job, range, -static_cast<double>(loudness.getSelectedId()), cancel);
@@ -271,6 +291,7 @@ bool FinishSongWindow::applyPlan()
     }
 
     mastered = true;
+    heardAt = songNow();
     refresh();
     status.setText("Done. Undo takes it back.", juce::dontSendNotification);
     if (onChanged)
@@ -286,6 +307,7 @@ void FinishSongWindow::takeMasterOff()
     undo::beginTransaction(session.getEdit(), "Take the Master Off");
     const bool removed = MasteringAssistant::removePlan(session.getEdit());
     mastered = false;
+    heardAt = songNow();
     refresh();
     status.setText(removed ? "The master is off." : "There is no master to take off.", juce::dontSendNotification);
     if (removed && onChanged)
@@ -295,7 +317,6 @@ void FinishSongWindow::takeMasterOff()
 //==============================================================================
 void FinishSongWindow::refresh()
 {
-    const bool waiting = isTimerRunning();
     const bool empty = levelsKnown && moves.empty() && ! plan.valid && ! listening;
 
     juce::String levels, master, now;
@@ -304,7 +325,8 @@ void FinishSongWindow::refresh()
     } else if (listening && ! levelsKnown) {
         levels = "Kantus is listening to every track.";
     } else if (! levelsKnown) {
-        levels = "Kantus listens to every track and says which faders should move.";
+        levels = songChanged ? "The song has changed since Kantus listened to it."
+                             : "Kantus listens to every track and says which faders should move.";
     } else if (! moves.empty()) {
         levels = hasVoice ? "This puts the voice in front, drums and bass close behind it, and the rest around them."
                           : "This puts drums and bass in front, and the rest around them.";
@@ -332,7 +354,7 @@ void FinishSongWindow::refresh()
     masterText.setText(master, juce::dontSendNotification);
     status.setText(now, juce::dontSendNotification);
 
-    finishButton.setButtonText(mastered ? "Close" : ! levelsKnown || empty ? "Listen" : moves.empty() ? "Master it" : "Balance and master");
+    finishButton.setButtonText(mastered ? "Close" : songChanged ? "Listen again" : ! levelsKnown || empty ? "Listen" : moves.empty() ? "Master it" : "Balance and master");
     finishButton.setEnabled(! listening && ! waiting && (! levelsKnown || ! moves.empty() || plan.valid));
     levelsButton.setVisible(! moves.empty());
     levelsButton.setEnabled(! listening);

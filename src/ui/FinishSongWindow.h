@@ -38,7 +38,7 @@ public:
     void takeMasterOff();
 
     bool isListening() const noexcept { return listening; }
-    bool isWaitingToListen() const noexcept { return isTimerRunning(); }
+    bool isWaitingToListen() const noexcept { return waiting; }
     void waitForListeningForTest(int timeoutMs = 60000);
     int getNumMoves() const noexcept { return static_cast<int>(moves.size()); }
     bool hasPlan() const noexcept { return plan.valid; }
@@ -52,6 +52,8 @@ private:
 
     void cancelAndWaitForEditWork() override;
     void timerCallback() override;
+    /** Where the song's history is: another place means another song than the one that was heard. */
+    juce::String songNow() const;
     bool start(Job job);
     void heard(std::vector<TrackGainProposal> newMoves, MasteringPlan newPlan, bool levelsWereMeasured);
     bool applyPlan();
@@ -71,6 +73,9 @@ private:
     bool hasVoice = false;
     bool levelsMoved = false;             ///< by this window
     bool mastered = false;                ///< what the plan says is on the song
+    bool waiting = false;                 ///< for the song to stop
+    bool songChanged = false;             ///< since it was heard, so what was measured is gone
+    juce::String heardAt;
     bool finishing = false;               ///< the plan goes on the song as soon as it is measured
     int firstRow = 0;
 

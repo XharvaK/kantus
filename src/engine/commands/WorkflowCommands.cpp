@@ -482,10 +482,14 @@ CommandResult handlePatternSet(CommandService& service, const juce::var& args)
     if (const auto problem = applyPatternArgs(pattern, args, track, beatsPerBar); problem.isNotEmpty())
         return badArgsResult(problem, hasArg(args, "rows") ? "rows" : "beat");
 
+    const double needs = PatternKit::barsOf(pattern, beatsPerBar) * beatsPerBar;
+    if (PatternRegion::patternOf(*clip) == PatternRegion::normalised(pattern) && needs <= clip->getLengthInBeats().inBeats() + 1.0e-6)
+        return rejectedResult("rejected.no_op", "The pattern is like this already.");
+
     undo::beginTransaction(edit, "Edit Pattern");
     {
         undo::BatchScope batch;
-        PatternKit::makeRoom(*clip, PatternKit::barsOf(pattern, beatsPerBar) * beatsPerBar);
+        PatternKit::makeRoom(*clip, needs);
         PatternRegion::write(*clip, pattern, "Edit Pattern");
     }
 

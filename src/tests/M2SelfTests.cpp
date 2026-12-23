@@ -1199,6 +1199,24 @@ void runM2SelfTests(AudioSession& session,
                       && window.getTakeOffButtonForTest().isVisible() && window.getStatusForTest() == "Done. Undo takes it back."
                       && window.getFinishButtonForTest().getButtonText() == "Close");
 
+            // Undo is another song: nothing measured before may go on it.
+            song.getProjectController().undo();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(600);
+            check("Finish_AChangedSongIsHeardAgain (" + window.getFinishButtonForTest().getButtonText() + ")",
+                  window.getFinishButtonForTest().getButtonText() == "Listen again" && window.getNumMoves() == 0 && ! window.hasPlan());
+            const auto history = undo::makeHistoryPositionSignature(mix.getUndoManager());
+            window.listen();
+            window.waitForListeningForTest();
+            check("Finish_ListeningLeavesTheHistoryAlone",
+                  undo::makeHistoryPositionSignature(mix.getUndoManager()) == history && mix.getUndoManager().canRedo());
+            song.getProjectController().redo();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(600);
+            window.getFinishButtonForTest().onClick();
+            window.waitForListeningForTest();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(600);
+            check("Finish_AndSaysSoOnlyThen (" + window.getFinishButtonForTest().getButtonText() + ", " + window.getStatusForTest() + ", "
+                      + juce::String(window.getNumMoves()) + ", " + undo::makeHistoryPositionSignature(mix.getUndoManager()).replaceCharacter('\n', '/') + ")", window.getFinishButtonForTest().getButtonText() == "Master it" && window.hasPlan());
+
             window.listen();
             window.waitForListeningForTest();
             check("Finish_ABalancedSongGoesStraightToTheMaster (" + juce::String(window.getNumMoves()) + ")",

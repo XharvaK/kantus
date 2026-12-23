@@ -184,19 +184,7 @@ bool MixSnapshotController::save(const juce::String& name, std::optional<double>
     if (trimmed.isEmpty())
         return false;
 
-    undo::beginTransaction(edit, "Save Mix " + trimmed);
-    auto* um = &edit.getUndoManager();
-    auto snapshot = findOrCreateSnapshot(trimmed, um);
-
-    if (! snapshot.isValid())
-        return false;
-
-    snapshot.removeAllChildren(um);
-
-    if (lufs.has_value())
-        snapshot.setProperty(kLufsProperty, *lufs, um);
-    else
-        snapshot.removeProperty(kLufsProperty, um);
+    std::vector<juce::ValueTree> mix;
 
     for (auto* track : te::getAudioTracks(edit)) {
         if (track == nullptr)
@@ -226,7 +214,7 @@ bool MixSnapshotController::save(const juce::String& name, std::optional<double>
             capturePluginState(trackNode, *plugin, nullptr);
         }
 
-        snapshot.addChild(trackNode, -1, um);
+        mix.push_back(trackNode);
     }
 
     juce::ValueTree masterNode(kMasterNode);
@@ -245,7 +233,34 @@ bool MixSnapshotController::save(const juce::String& name, std::optional<double>
         masterNode.setProperty(kTrimProperty, static_cast<double>(trim->getTrimDb()), nullptr);
     }
 
-    snapshot.addChild(masterNode, -1, um);
+    mix.push_back(masterNode);
+
+    // Saving the same mix again is no step to undo.
+    if (const auto known = findSnapshot(trimmed);
+        known.isValid() && edit.state.getProperty(kActiveProperty).toString() == trimmed
+        && known.hasProperty(kLufsProperty) == lufs.has_value()
+        && (! lufs.has_value() || static_cast<double>(known.getProperty(kLufsProperty)) == *lufs)
+        && std::equal(known.begin(), known.end(), mix.begin(), mix.end(),
+                      [](const juce::ValueTree& a, const juce::ValueTree& b) { return a.isEquivalentTo(b); }))
+        return true;
+
+    undo::beginTransaction(edit, "Save Mix " + trimmed);
+    auto* um = &edit.getUndoManager();
+    auto snapshot = findOrCreateSnapshot(trimmed, um);
+
+    if (! snapshot.isValid())
+        return false;
+
+    snapshot.removeAllChildren(um);
+
+    if (lufs.has_value())
+        snapshot.setProperty(kLufsProperty, *lufs, um);
+    else
+        snapshot.removeProperty(kLufsProperty, um);
+
+    for (const auto& node : mix)
+        snapshot.addChild(node, -1, um);
+
     edit.state.setProperty(kActiveProperty, trimmed, um);
     return true;
 }

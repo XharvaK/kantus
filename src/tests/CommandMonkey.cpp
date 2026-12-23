@@ -302,6 +302,8 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
         const bool saved = random.nextInt(4) == 0;
         if (saved)
             edit.flushState();
+        // Now and then there is something to redo, which only a change may take away.
+        const bool tookBack = history.canUndo() && random.nextInt(4) == 0 && session.getProjectController().undo();
         const auto before = edit.state.createCopy();
         const auto wentTo = outputsOf(edit);
         const auto place = undo::makeHistoryPositionSignature(history);
@@ -316,12 +318,20 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
             result.problems.add(spec.id + " " + juce::JSON::toString(arguments, true).substring(0, 200) + ": " + what);
         };
 
+        const bool looksOnly = spec.safetyClass == "read" || outcome.errorCode.isNotEmpty();
+        if (looksOnly && tookBack && ! history.canRedo())
+            complain("forgot what could be redone");
+        if (changed && spec.safetyClass == "read")
+            complain("read but left an undo step \"" + history.getUndoDescription() + "\"");
+
         if (! changed) {
             const auto difference = differenceBetween(before, edit.state, {});
             if (outcome.errorCode.isNotEmpty() && difference.isNotEmpty())
                 complain("refused but changed " + difference);
             else if (spec.safetyClass == "read" && difference.isNotEmpty())
                 complain("read but changed " + difference);
+            if (tookBack)
+                session.getProjectController().redo();
             continue;
         }
 

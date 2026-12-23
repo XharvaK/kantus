@@ -203,10 +203,16 @@ MasteringPlan MasteringAssistant::buildPlan(te::Edit& edit,
     Chain chain;
     float faderDb = 0.0f;
     if (! analysis::runOnMessageThread([&] {
-            auto& cache = edit.getPluginCache();
-            chain.eq = cache.createNewPlugin(ChannelEqPlugin::xmlTypeName, {});
-            chain.dynamics = cache.createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
-            chain.limiter = cache.createNewPlugin(MasterLimiterPlugin::xmlTypeName, {});
+            // They never enter the song, so they mustn't enter its history either: that would be an Undo
+            // that does nothing, and nothing left to redo. A new plugin writes only what its state lacks.
+            const auto make = [&](const char* type) {
+                auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, type, te::IDs::enabled, true, te::IDs::remapOnTempoChange, true);
+                state.appendChild(juce::ValueTree(te::IDs::MODIFIERASSIGNMENTS), nullptr);
+                return edit.getPluginCache().createNewPlugin(state);
+            };
+            chain.eq = make(ChannelEqPlugin::xmlTypeName);
+            chain.dynamics = make(ChannelDynamicsPlugin::xmlTypeName);
+            chain.limiter = make(MasterLimiterPlugin::xmlTypeName);
             if (auto fader = edit.getMasterVolumePlugin())
                 faderDb = fader->getVolumeDb()
                           - static_cast<float>(static_cast<double>(edit.state.getProperty(kOldGainProperty, 0.0)));

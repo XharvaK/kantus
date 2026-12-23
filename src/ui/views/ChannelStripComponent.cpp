@@ -204,6 +204,13 @@ bool isInternalUtilityPlugin(const te::Plugin* plugin) noexcept
            || komites::isListenerPlugin(plugin);
 }
 
+/** Where a Magenta player plays in its track. Kantus puts it there and back again, so it can't be
+    replaced or removed, only turned off. */
+bool isPlaceOfMagenta(const te::Plugin& plugin) noexcept
+{
+    return dynamic_cast<const komites::KomitesPlayerPlugin*>(&plugin) != nullptr;
+}
+
 } // namespace
 
 //==============================================================================
@@ -4189,8 +4196,10 @@ juce::PopupMenu ChannelStripComponent::buildFxListMenu(const juce::Array<juce::P
             fxSub.addItem(baseId + 1, "Open");
             // Ticked means enabled everywhere; one that is off says "(off)" on its label instead.
             fxSub.addItem(baseId + 2, "On", true, p->isEnabled());
-            fxSub.addSeparator();
-            fxSub.addItem(baseId + 3, "Remove");
+            if (! isPlaceOfMagenta(*p)) {
+                fxSub.addSeparator();
+                fxSub.addItem(baseId + 3, "Remove");
+            }
             menu.addSubMenu(label, fxSub, true, nullptr, false, baseId + 1);
         }
         menu.addSeparator();
@@ -4497,6 +4506,8 @@ juce::PopupMenu ChannelStripComponent::buildFxContextMenu(te::Plugin& plugin,
     menu.addSectionHeader(plugin.getDisplayName() + (plugin.isEnabled() ? "" : " (off)"));
     menu.addItem(1, "Open");
     menu.addItem(2, "On", true, plugin.isEnabled());
+    if (isPlaceOfMagenta(plugin))
+        return menu;
 
     const auto xmlType = plugin.state.getProperty(te::IDs::type).toString();
     const auto presets = BuiltInPluginPresets::listPresetMeta(xmlType);
