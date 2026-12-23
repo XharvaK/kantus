@@ -346,6 +346,24 @@ void testHistoryUndoParameterSync(AudioSession& session, const CheckFn& check)
               && std::abs(paramAfterUndo - stateAfterUndo) < 0.001f
               && std::abs(setValue - stateAfterUndo) > 0.001f);
 
+    // The master is a channel with a fader and nothing else.
+    {
+        auto master = edit.getMasterVolumePlugin();
+        const float before = master->getVolumeDb();
+        auto args = makeObject();
+        setProp(args, "trackId", "master");
+        setProp(args, "volumeDb", -7.5);
+        const auto moved = service.execute("mixer.set", args);
+        const float after = master->getVolumeDb();
+        const auto back = service.execute("history.undo", makeObject());
+        const float again = master->getVolumeDb();
+        setProp(args, "pan", 0.5);
+        const auto refused = service.execute("mixer.set", args);
+        check("Audit32 4.5 mixer.set moves the master's fader, one Undo brings it back, and it has no pan",
+              moved.status == "applied_verified" && std::abs(after + 7.5f) < 0.05f && back.errorCode.isEmpty()
+                  && std::abs(again - before) < 0.01f && refused.status == "rejected" && std::abs(master->getVolumeDb() - before) < 0.01f);
+    }
+
     // A failed batch rollback must leave the same projection behind.
     auto batch = makeObject();
     juce::Array<juce::var> ops;

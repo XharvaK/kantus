@@ -14,6 +14,7 @@
 #include "engine/SongKey.h"
 #include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
+#include "engine/MixSnapshotController.h"
 #include "engine/VolumeShape.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
@@ -163,6 +164,24 @@ Request menuCommand(const juce::String& s, const SongFacts& facts)
         return action(on ? "Count me in before recording" : "Turn the count-in off", { { "kantus.record.toggleCountIn", {}, true } });
     }
 
+    if (const auto low = fits(s, "(?:turn |switch )?(?:(on|off) )?low latency(?: mode)?(?: (on|off))?")) {
+        const auto wanted = low[1] + low[2];
+        if (wanted == (facts.lowLatencyOn ? "on" : "off"))
+            return nothingToDo("Low Latency Mode is " + wanted + " already.");
+        return action(facts.lowLatencyOn ? "Turn Low Latency Mode off" : "Turn Low Latency Mode on", { { "kantus.transport.toggleLowLatency", {}, true } });
+    }
+
+    if (fits(s, "(?:save|keep|remember|store) (?:(?:this|current) )?mix(?: as it is)?|save mix as .+")) {
+        const bool b = facts.hasMixA && ! facts.hasMixB;
+        return action(b ? "Save as Mix B" : "Save as Mix A", { { b ? "kantus.mix.snapshotSaveB" : "kantus.mix.snapshotSaveA", {}, true } });
+    }
+    if (fits(s, "(?:compare|switch|swap) (?:(?:2|both|my|saved) )*mix(?:es)?|(?:hear|play) (?:other|mix a|mix b)(?: mix)?|other mix"))
+        return facts.hasMixA && facts.hasMixB
+                   ? Request(action("Switch between Mix A and Mix B", { { "kantus.mix.snapshotToggleAb", {}, true } }))
+                   : Request(nothingToDo("Save two mixes first: \"save this mix\", change something, and save it again."));
+    if (fits(s, "(?:(?:add|put) )?(?:master )?limiter(?: (?:on|to|in) (?:(?:master|stereo out|song|whole song|mix|output)))?"))
+        return action("Add a limiter to the Stereo Out", { { "kantus.mix.insertMasterLimiter", {}, true } });
+
     if (const auto click = fits(s, "(?:turn |switch )?(?:(on|off) )?(?:metronome|click|click track)(?: (on|off))?")) {
         const auto wanted = click[1] + click[2];
         if (wanted == "on" || wanted == "off")
@@ -298,6 +317,16 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
     facts.countInOn = session.isCountInEnabled();
     facts.masterTrimDb = session.getProjectController().getMasterTrimDb();
     facts.songFades = VolumeShape::isDrawn(edit, nullptr);
+    if (auto master = edit.getMasterVolumePlugin())
+        facts.masterVolumeDb = master->getVolumeDb();
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && ProjectController::isAuxBusTrack(*track))
+            if (auto* from = track->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>())
+                facts.buses.push_back({ track->getName(), from->busNumber.get() });
+    facts.lowLatencyOn = session.isLowLatencyEnabled();
+    const MixSnapshotController mixes(edit);
+    facts.hasMixA = mixes.has("A");
+    facts.hasMixB = mixes.has("B");
     if (const auto* writer = session.getPartWriter())
         facts.magentaWrites = writer->canWrite();
     facts.cycleOn = edit.getTransport().looping;

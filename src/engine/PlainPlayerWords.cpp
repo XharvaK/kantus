@@ -328,7 +328,15 @@ Request wholeTrack(const juce::String& s, const SongFacts& facts)
     }
 
     if (const auto gone = fits(s, "(?:delete|remove|erase|get rid of|throw away|throw out) (.+)")) {
-        const auto tracks = finder.tracksFor(gone[1]);
+        auto tracks = finder.tracksFor(gone[1]);
+        if (fits(gone[1], "(?:all |every )?(?:empty|unused) tracks?")) {
+            tracks.clear();
+            for (const auto& track : facts.tracks)
+                if (! track.player && ! track.hasNotes && ! track.hasAudio && track.endBeat <= track.startBeat)
+                    tracks.push_back(track);
+            if (tracks.empty())
+                return nothingToDo("No track is empty.");
+        }
         std::vector<PlainRequest::Step> steps;
         for (const auto& track : tracks)
             steps.push_back({ "track.delete", object({ { "trackId", track.id } }) });

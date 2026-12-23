@@ -55,6 +55,9 @@ SongFacts smallSong()
     facts.tracks[2].effects.add(StudioReverbPlugin::xmlTypeName);
     facts.tracks[4].volumeDrawn = true;
     facts.chords = { { "c1", "Am", 0.0, 4.0 }, { "c2", "F", 4.0, 4.0 }, { "c3", "C", 8.0, 4.0 }, { "c4", "G", 12.0, 4.0 } };
+    facts.buses = { { "Plate", 3 } };
+    facts.masterVolumeDb = -1.0;
+    facts.hasMixA = true;
     facts.keyRoot = 9;
     facts.keyIsMinor = true;
     facts.tempo = 100.0;
@@ -208,6 +211,16 @@ constexpr Example kUnderstood[] {
     { "The guitars are too loud.", "Make Guitar 1 and Guitar 2 3 dB quieter" },
     { "make it louder", "Make Funky Bass 3 dB louder" },
     { "set guitar 1 to minus six db", "Set Guitar 1 to -6 dB" },
+    { "master volume -3", "Set the master volume to -3 dB" },
+    { "set the master to minus 2.5 db", "Set the master volume to -2.5 dB" },
+    { "turn the master down", "Set the master volume to -4 dB" },
+    { "stereo out up 2 db", "Set the master volume to 1 dB" },
+    { "send the vocals to the plate", "Send Lead Vocals to Plate" },
+    { "send guitar 1 to the reverb", "Add reverb to Guitar 1" },
+    { "turn on low latency", "Turn Low Latency Mode on" },
+    { "low latency mode on", "Turn Low Latency Mode on" },
+    { "save this mix", "Save as Mix B" },
+    { "add a limiter to the master", "Add a limiter to the Stereo Out" },
     { "mute the drums", "Mute Drums" },
     { "unmute the vocals", "Unmute Lead Vocals" },
     { "solo guitar 2", "Solo Guitar 2" },
@@ -361,6 +374,25 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
         report("\"" + juce::String(example.words) + "\" reads as: " + example.says
                    + (got == example.says ? juce::String() : " (got " + got + ")"),
                got == example.says && ! request->steps.empty());
+    }
+
+    {
+        const auto says = [](const juce::String& words, const SongFacts& facts) {
+            const auto request = PlainRequest::understand(words, facts);
+            return request.has_value() ? request->says : juce::String("nothing");
+        };
+        report("what is so already says so", says("low latency off", song) == "Low Latency Mode is off already."
+                                                 && says("compare the mixes", song).startsWith("Save two mixes first")
+                                                 && says("delete the empty tracks", song) == "No track is empty.");
+        auto other = song;
+        other.hasMixB = other.songFades = other.lowLatencyOn = true;
+        other.tracks.push_back({ "8", "Take Ideas", false, false, false, 0.0f, 0.0f });
+        report("two saved mixes can be compared", says("compare the mixes", other) == "Switch between Mix A and Mix B");
+        report("a master volume that is drawn stays as drawn", says("master volume -3", other).startsWith("The song's volume is drawn"));
+        report("low latency can be turned off", says("turn low latency off", other) == "Turn Low Latency Mode off");
+        const auto gone = PlainRequest::understand("delete the empty tracks", other);
+        report("only the empty track is deleted, and Enter is asked for", gone.has_value() && gone->says == "Delete the track Take Ideas"
+                                                                              && gone->steps.size() == 1 && gone->asksFirst);
     }
 
     {

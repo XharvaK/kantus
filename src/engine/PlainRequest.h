@@ -86,6 +86,14 @@ struct SongFacts {
     bool countInOn = false;
     bool cycleOn = false;
     double masterTrimDb = 0.0;
+    double masterVolumeDb = 0.0; ///< the fader of the Stereo Out
+    struct Bus {
+        juce::String name;
+        int number = 0;
+    };
+    std::vector<Bus> buses;
+    bool lowLatencyOn = false;
+    bool hasMixA = false, hasMixB = false; ///< saved mixes
     bool songFades = false; ///< the volume of the Stereo Out moves along the song
     std::vector<Chord> chords; ///< in their order in time
     /** The key the chords are in, from C as 0. Below zero without chords. */

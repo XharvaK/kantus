@@ -63,8 +63,31 @@ juce::String louderText(double byDb) { return plainNumber(std::abs(byDb)) + " dB
 
 } // namespace
 
+/** The fader of the Stereo Out: "master volume -3", "turn the master down". */
+static Request masterVolume(const juce::String& s, const SongFacts& facts)
+{
+    const juce::String who = "(?:master|main|output|stereo out)(?: (?:volume|fader|level))?";
+    double to = 0.0;
+    if (const auto exact = fits(s, ("(?:set |put |turn )?" + who + "(?: to| at)? (minus |-)?(\\d+(?:\\.\\d+)?)(?: db)?").toRawUTF8()))
+        to = (exact.has(1) ? -1.0 : 1.0) * exact[2].getDoubleValue();
+    else if (const auto louder = louderWords(s); louder.has_value() && fits(louder->target, who.toRawUTF8()))
+        to = facts.masterVolumeDb + louder->byDb;
+    else
+        return {};
+
+    if (facts.songFades)
+        return nothingToDo("The song's volume is drawn along the song. Say \"make the whole song quieter\" to move all of it.");
+    to = juce::jlimit(-60.0, 6.0, to);
+    const auto text = plainNumber(to) + " dB";
+    return change("Set the master volume to " + text, "The master volume is at " + text + ".",
+                  { { "mixer.set", object({ { "trackId", "master" }, { "volumeDb", to } }) } });
+}
+
 Request loudness(const juce::String& s, const SongFacts& facts)
 {
+    if (auto master = masterVolume(s, facts))
+        return master;
+
     if (const auto to = fits(s, "(?:set |put )?(.+?)(?: volume| fader| level)?(?: to| at) (minus |-)?(\\d+(?:\\.\\d+)?) db")) {
         const auto tracks = Finder(facts).tracksFor(to[1]);
         const double level = (to.has(2) ? -1.0 : 1.0) * to[3].getDoubleValue();
@@ -601,6 +624,22 @@ Request effect(const juce::String& s, const SongFacts& facts)
         { "distortion|drive|overdrive|saturation|grit", "drive", StudioDrivePlugin::xmlTypeName },
         { "filter", "a filter", StudioFilterPlugin::xmlTypeName },
     };
+    // "Send the vocals to the reverb" goes to that bus. Without one the track gets its own.
+    if (const auto send = fits(s, "send (.+?) to (.+?)(?: bus)?")) {
+        const auto tracks = Finder(facts).tracksFor(send[1]);
+        if (tracks.empty())
+            return {};
+        for (const auto& bus : facts.buses)
+            if (containsAll(nameWords(bus.name), nameWords(send[2]))) {
+                std::vector<PlainRequest::Step> steps;
+                for (const auto& track : tracks)
+                    steps.push_back({ "mixer.set", object({ { "trackId", track.id }, { "sendIndex", bus.number }, { "sendDb", -12.0 } }) });
+                const auto names = listOf(namesOf(tracks));
+                return change("Send " + names + " to " + bus.name, names + (several(tracks) ? " go to " : " goes to ") + bus.name + " too.", std::move(steps));
+            }
+        return fits(send[2], "reverb|echo|delay") ? effect("add " + send[2] + " to " + send[1], facts) : Request();
+    }
+
     for (const auto& entry : effects) {
         const auto pattern = "(?:add |put |insert |give )(?:(?:bit|little|lot|more) )?(?:of )?(?:" + juce::String(entry.words)
                              + ")(?: (?:to|on) (.+))?";

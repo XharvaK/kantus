@@ -76,7 +76,7 @@ constexpr Note kNotes[] = {
     { "snapshot.save", "Remembers the mix under a name. Kantus already lets the user hear the song as it was before your request, so this is only for mixes they want to keep." },
     { "snapshot.toggleAb", "Switches between two saved mixes at matched loudness." },
 
-    { "mixer.set", "Volume, pan, mute, solo, record arm, monitoring and sends of one track. A track whose volume is automated keeps its fader: use mixer.setTrim there." },
+    { "mixer.set", "Volume, pan, mute, solo, record arm, monitoring and sends of one track, or with trackId \"master\" the volume of the whole song. A track whose volume is automated keeps its fader: use mixer.setTrim there." },
     { "mixer.setTrim", "Makes a track louder or softer before its fader, so its volume automation stays as it is." },
     { "level.change", "Makes a track louder or softer in one section (markerId) or between two beats, as points on its volume curve. Without trackId the whole song." },
     { "level.fade", "Fades a track in from silence or out to it, over a section or between two beats. Without trackId the whole song, such as the last four or eight bars." },

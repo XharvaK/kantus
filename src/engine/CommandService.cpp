@@ -46,6 +46,7 @@
 #include "engine/TempoMapController.h"
 #include "engine/ToolSettings.h"
 #include "engine/UndoScope.h"
+#include "engine/VolumeShape.h"
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
@@ -1581,6 +1582,32 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     auto& controller = session.getProjectController();
 
     const auto trackId = argValue(args, "trackId").toString();
+
+    // The fader of the Stereo Out. It has none of the others.
+    if (trackId == "master") {
+        auto master = edit.getMasterVolumePlugin();
+        if (master == nullptr || ! hasArg(args, "volumeDb") || args.getDynamicObject()->getProperties().size() != 2)
+            return badArgsResult("the master has only volumeDb", "volumeDb");
+        if (VolumeShape::isDrawn(edit, nullptr))
+            return rejectedResult("rejected.automated", "The master's volume is drawn along the song. Use mixer.setTrim with master: true to move all of it.");
+
+        const auto volumeDb = juce::jlimit(-60.0, 6.0, static_cast<double>(argValue(args, "volumeDb")));
+        undo::beginTransaction(edit, "Set Master Volume");
+        controller.setMasterVolumeNormalized(te::decibelsToVolumeFaderPosition(static_cast<float>(volumeDb)));
+
+        CommandResult result;
+        auto entry = appliedEntry("mixer.set");
+        setProp(entry, "id", "master");
+        setProp(entry, "volumeDb", volumeDb);
+        result.applied.add(entry);
+        auto readback = makeObject();
+        setProp(readback, "trackId", "master");
+        setProp(readback, "volumeDb", static_cast<double>(master->getVolumeDb()));
+        result.readback = readback;
+        result.status = std::abs(master->getVolumeDb() - volumeDb) < 0.05 ? "applied_verified" : "applied";
+        return result;
+    }
+
     auto* track = findTrackById(edit, trackId);
 
     if (track == nullptr)
