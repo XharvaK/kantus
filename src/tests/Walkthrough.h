@@ -44,7 +44,9 @@ namespace kantus::tests {
                                     is printed before it happens. It keeps away from what reaches
                                     outside the window: files, the web, devices and the real engine
       { "commands": 500, "seed": 1 }   so many random commands as Auris sends them, each undone and
-                                    done again; prints those that leave something behind
+                                    done again; prints those that leave something behind.
+                                    "playing": true keeps the song playing instead, with Cycle, jumps
+                                    and undo in between, and prints what breaks the sound
       { "ask": "file.txt" }         prints what the ask line offers first for each line of the file
       { "memory": true }            prints how much memory is in use
       { "wait": 500 }               milliseconds

@@ -17,7 +17,9 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <iostream>
 #include <mutex>
 #include <regex>
@@ -100,6 +102,9 @@ public:
     /** The loudest sample that came out since the last call. */
     float takePeak() { return peak.exchange(0.0f); }
 
+    /** How many blocks since the last call had samples that are no numbers. */
+    int takeBroken() { return broken.exchange(0); }
+
 private:
     void run() override
     {
@@ -128,6 +133,11 @@ private:
                     taped += n;
                 }
             }
+            for (int channel = 0; channel < 2; ++channel) {
+                const auto* samples = buffer.getReadPointer(channel);
+                if (! std::all_of(samples, samples + kBlock, [](float sample) { return std::isfinite(sample); }))
+                    ++broken;
+            }
             peak = juce::jmax(peak.load(), buffer.getMagnitude(0, kBlock));
 
             const auto due = begin + 1000.0 * static_cast<double>(block + 1) * kBlock / kRate;
@@ -146,6 +156,7 @@ private:
     juce::AudioBuffer<float> tape;
     int taped = 0;
     std::atomic<float> peak { 0.0f };
+    std::atomic<int> broken { 0 };
 };
 
 class WalkWindow final : public juce::DocumentWindow {
@@ -549,8 +560,20 @@ private:
             return step["magenta"].toString() == "real" ? startRealMagenta() : startMagenta();
 
         if (step.hasProperty("commands")) {
-            const auto result = runCommandMonkey(session, step["commands"], step["seed"], true);
+            float loudestOfAll = 0.0f;
+            const auto listen = [this, &loudestOfAll, turn = 0]() mutable {
+                pump(++turn % 10 == 0 ? 80 : 8);
+                const float loudest = card.takePeak();
+                loudestOfAll = juce::jmax(loudestOfAll, loudest);
+                return card.takeBroken() > 0 ? juce::String("the sound is no number")
+                       : loudest > 2.0f      ? "the sound is far too loud"
+                                             : juce::String();
+            };
+            const auto result = runCommandMonkey(session, step["commands"], step["seed"], true,
+                                                 step["playing"] ? std::function<juce::String()>(listen) : std::function<juce::String()>());
             say("      " + juce::String(result.ran) + " ran, " + juce::String(result.refused) + " were refused, " + juce::String(result.undone) + " were undone and done again");
+            if (step["playing"])
+                say("      the loudest it got was " + juce::Decibels::toString(juce::Decibels::gainToDecibels(loudestOfAll)));
             for (const auto& problem : result.problems)
                 say("      PROBLEM " + problem);
             return result.problems.isEmpty() ? juce::String() : juce::String(result.problems.size()) + " kinds left something behind";

@@ -271,7 +271,8 @@ void writeSomethingToWorkOn(AudioSession& session, CommandService& service)
 
 } // namespace
 
-CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed, bool printEach)
+CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed, bool printEach,
+                                     const std::function<juce::String()>& whilePlaying)
 {
     // Files, rendering, listening to audio, playing, plugins outside Kantus, and other people's work.
     static const juce::StringArray leftOut { "analysis.", "audio.", "render.", "ui.", "project.", "kantus.project.", "kantus.library.", "library.",
@@ -297,6 +298,37 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
         const auto arguments = values.argumentsFor(spec);
         if (printEach)
             std::cout << "      " << turn << "  " << spec.id << " " << juce::JSON::toString(arguments, true).substring(0, 240) << std::endl;
+
+        if (whilePlaying) {
+            const auto someBeat = [&random] { return static_cast<double>(random.nextInt(40)); };
+            if (! session.isPlaying() || random.nextInt(12) == 0)
+                session.togglePlay();
+            if (random.nextInt(6) == 0)
+                session.setCycleEnabled(random.nextBool());
+            if (random.nextInt(8) == 0)
+                session.setCycleRangeBeats(someBeat(), someBeat());
+            if (random.nextInt(8) == 0)
+                service.execute("transport.setPosition", juce::JSON::parse("{\"beat\": " + juce::String(someBeat()) + "}"));
+
+            const auto outcome = service.execute(spec.id, arguments, {}, std::nullopt, false, true);
+            (outcome.errorCode.isEmpty() ? result.ran : result.refused)++;
+            const auto listen = [&](const char* after) {
+                if (const auto wrong = whilePlaying(); wrong.isNotEmpty() && ! told.contains(spec.id + wrong)) {
+                    told.add(spec.id + wrong);
+                    result.problems.add(spec.id + " " + juce::JSON::toString(arguments, true).substring(0, 200) + after + ": " + wrong);
+                }
+            };
+            listen("");
+            if (random.nextInt(3) == 0 && session.getProjectController().undo()) {
+                ++result.undone;
+                listen(", undone");
+                if (random.nextBool()) {
+                    session.getProjectController().redo();
+                    listen(", done again");
+                }
+            }
+            continue;
+        }
 
         // Now and then the song is saved before and after, as it is while somebody works on it.
         const bool saved = random.nextInt(4) == 0;
@@ -361,6 +393,9 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
             complain("redo sent tracks elsewhere: \"" + goesTo + "\" became \"" + now + "\"");
         ++result.undone;
     }
+
+    if (whilePlaying)
+        return result;
 
     // Saved and opened again it is the same song.
     const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("KantusMonkey_" + juce::Uuid().toString());
