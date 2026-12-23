@@ -1037,6 +1037,26 @@ TestOutcome testInsertBeforeChorus(AudioSession& session, const CheckFn& check)
         cycleOk = ArrangementController::insertSection(song, cycled.project(), cycled.chorusId, 16.0).ok && cycleIs(16.0, 48.0)
                   && ArrangementController::moveSection(song, cycled.project(), cycled.verseId, cycled.introId).ok && cycleIs(0.0, 32.0);
     }
+    // One around the whole song stays around all of it.
+    bool wholeOk = false;
+    {
+        ArrangementFixture cycled(session.getEngine());
+        auto& song = cycled.edit();
+        const auto endOf = [&song] {
+            return std::max(ArrangementController::getSections(song).back().endBeat, beatOf(song, te::TimePosition() + song.getLength()));
+        };
+        const auto cycleEnd = [&song] { return beatOf(song, song.getTransport().getLoopRange().getEnd()); };
+        const double end = endOf();
+        song.getTransport().setLoopRange({ te::TimePosition(), song.tempoSequence.toTime(te::BeatPosition::fromBeats(end)) });
+        const auto isWhole = [&] { return beatOf(song, song.getTransport().getLoopRange().getStart()) < 0.01 && std::abs(cycleEnd() - endOf()) < 0.05; };
+        const bool copied = ArrangementController::copySection(song, cycled.project(), cycled.verseId, 0).ok && isWhole() && cycleEnd() > end + 16.0;
+        const bool opened = ArrangementController::insertBars(song, cycled.project(), 0.0, 16.0).ok && isWhole();
+        const bool shorter = ArrangementController::deleteBars(song, cycled.project(), 0.0, 16.0).ok && isWhole();
+        song.undo();
+        song.undo();
+        song.undo();
+        wholeOk = copied && opened && shorter && std::abs(cycleEnd() - end) < 0.05;
+    }
 
     const auto unknown = ArrangementController::insertSection(edit, pc, 999999, 0.0);
     const bool unknownOk = !unknown.ok && unknown.errorCode == "noSuchSection"
@@ -1084,6 +1104,7 @@ TestOutcome testInsertBeforeChorus(AudioSession& session, const CheckFn& check)
                            && std::abs(folder->endBeat - 32.0) <= 1.0e-3;
 
     check("A2-1b the cycle stays around its section when room opens after it or it moves", cycleOk);
+    check("A2-1c a cycle around the whole song stays around all of it as the song grows and shrinks, and undo brings it back", wholeOk);
     const bool allOk = unknownOk && contentOk;
     check("A2-1 insert before Chorus adds eight empty bars and shifts later music 32 beats",
           allOk);

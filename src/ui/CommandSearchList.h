@@ -91,6 +91,8 @@ public:
     int getVisibleRowCount() const;
     int getFirstVisibleRow() const noexcept { return firstVisibleRow; }
     const juce::String& getStatusText() const noexcept { return statusText; }
+    /** The words were a question, or change nothing: the answer is all there is. */
+    bool isOnlyAnswer() const noexcept { return reason.isNotEmpty() && filtered.empty(); }
 
     /** The line under the rows: how many there are, or why there are none. */
     juce::String footerText() const;

@@ -189,6 +189,22 @@ int runAskLineSelfTests(AudioSession& session, const std::function<void(const ju
         report("a command that needs a value is not offered", line.getList().filteredItems().size() == 1);
         line.pressKeyForTest(escape);
 
+        // An answer stays until it is read.
+        line.getList().understand = [](const juce::String& words) -> std::optional<PlainRequest> {
+            PlainRequest answer;
+            answer.says = "92 BPM.";
+            answer.nothingToDo = true;
+            return words == "how fast is it" ? std::optional(answer) : std::nullopt;
+        };
+        line.setAurisState({});
+        line.setTextForTest("how fast is it");
+        line.pressKeyForTest(enter);
+        const bool answered = line.isListOpen() && line.getText() == "how fast is it";
+        line.pressKeyForTest(enter);
+        report("a question keeps its answer on Enter, and Enter again puts it away", answered && ! line.isListOpen() && line.getText().isEmpty());
+        line.getList().understand = nullptr;
+        line.setAurisState(hereAndReady());
+
         // The empty line shows what can be said.
         const bool nothingToShow = ! line.isListOpen();
         line.getList().examples = [] {

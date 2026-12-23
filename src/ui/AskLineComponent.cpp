@@ -440,9 +440,17 @@ bool AskLineComponent::handleKey(const juce::KeyPress& key)
         if (list.isOpen())
             list.activateSelected();
 
-        // Nothing knew these words: the next ones typed replace them.
-        if (list.isOpen() && list.filteredItems().empty())
+        // There is nothing to do, or nothing knew these words: the next ones typed replace them.
+        // Once an answer is read, Enter puts it away.
+        if (list.isOpen() && list.filteredItems().empty()) {
+            if (list.isOnlyAnswer() && input->getHighlightedRegion().getLength() == getText().length()) {
+                lastWords = getText().trim();
+                leave();
+                return true;
+            }
+
             input->selectAll();
+        }
 
         placeList();
         return true;

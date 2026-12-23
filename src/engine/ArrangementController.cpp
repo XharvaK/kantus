@@ -559,7 +559,17 @@ private:
     te::TimePosition newPlay;
 };
 
-void mapTransport(te::Edit& edit, const std::vector<ArrangementController::Piece>& pieces)
+/** The cycle Kantus puts around a new band's bars is around the whole song. It stays that while the
+    song grows, or a song started with a groove would never play to its end. */
+bool cycleIsWholeSong(const te::Edit& edit)
+{
+    const auto loop = edit.getTransport().getLoopRange();
+    const auto sections = ArrangementController::getSections(edit);
+    const double end = std::max(sections.empty() ? 0.0 : sections.back().endBeat, beatOfTime(edit, te::TimePosition() + edit.getLength()));
+    return end > kBeatEps && beatOfTime(edit, loop.getStart()) <= kBeatEps && beatOfTime(edit, loop.getEnd()) >= end - 0.05;
+}
+
+void mapTransport(te::Edit& edit, const std::vector<ArrangementController::Piece>& pieces, bool wholeSong)
 {
     auto& tempoSequence = edit.tempoSequence;
     auto& transport = edit.getTransport();
@@ -588,10 +598,10 @@ void mapTransport(te::Edit& edit, const std::vector<ArrangementController::Piece
     const double oldPlayheadBeat = beatOfTime(edit, oldPlayhead);
 
     // The end goes with the music before it, not with what comes next.
-    const double newLoopStartBeat = mapBeat(oldLoopStartBeat);
+    const double newLoopStartBeat = wholeSong ? oldLoopStartBeat : mapBeat(oldLoopStartBeat);
     double newLoopEndBeat = mapBeat(oldLoopEndBeat);
     for (const auto& piece : pieces)
-        if (! piece.copy && oldLoopEndBeat > piece.oldStart + kBeatEps && oldLoopEndBeat <= piece.oldEnd + kBeatEps)
+        if (! wholeSong && ! piece.copy && oldLoopEndBeat > piece.oldStart + kBeatEps && oldLoopEndBeat <= piece.oldEnd + kBeatEps)
             newLoopEndBeat = piece.newStart + (oldLoopEndBeat - piece.oldStart);
     if (newLoopEndBeat <= newLoopStartBeat) // one of the two moved past the other
         newLoopEndBeat = newLoopStartBeat + std::max(0.0, oldLoopEndBeat - oldLoopStartBeat);
@@ -1638,6 +1648,8 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
     const auto oldTempoPoints = tempoMap.getTempoPoints();
     const auto oldSignaturePoints = tempoMap.getSignaturePoints();
 
+    const bool wholeSong = cycleIsWholeSong(edit);
+
     AutomationController automation(edit);
     const auto automationEntries = snapshotAutomation(edit, automation);
 
@@ -1752,7 +1764,7 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
             automation.setPoints(*entry.parameter, newPoints);
     }
 
-    mapTransport(edit, pieces);
+    mapTransport(edit, pieces, wholeSong);
 
     const auto mappedMap = mapTempoAndSignaturePoints(tempoMap, oldTempoPoints,
                                                       oldSignaturePoints, pieces);
