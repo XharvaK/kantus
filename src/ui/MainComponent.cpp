@@ -6920,11 +6920,14 @@ void MainComponent::openNewTracksSheet(NewTracksRequest::Kind initialKind)
         for (int channel = 0; channel + (stereo ? 1 : 0) < inputs; channel += stereo ? 2 : 1)
             options.inputs.push_back({ ProjectController::describeTrackInput({ channel, stereo }), channel + 1, stereo });
 
+    // The window goes a moment after this one when Kantus closes.
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+
     options.session = &session;
     if (auto* service = session.getKomitesService()) {
-        options.getKomitesStatus = [this]() -> KomitesSheetStatus {
+        options.getKomitesStatus = [this, safeThis]() -> KomitesSheetStatus {
             KomitesSheetStatus out;
-            if (auto* svc = session.getKomitesService()) {
+            if (auto* svc = safeThis != nullptr ? session.getKomitesService() : nullptr) {
                 out.engine = svc->getStatus();
                 out.maxVoices = std::max(1, svc->getSettings().voices);
                 if (auto* kc = session.getKomitesController()) {
@@ -6938,14 +6941,15 @@ void MainComponent::openNewTracksSheet(NewTracksRequest::Kind initialKind)
             }
             return out;
         };
-        options.onStartKomitesEngine = [this] {
-            if (auto* svc = session.getKomitesService())
+        options.onStartKomitesEngine = [this, safeThis] {
+            if (auto* svc = safeThis != nullptr ? session.getKomitesService() : nullptr)
                 svc->ensureStarted();
         };
-        options.onOpenKomitesSettings = [this] { openKomitesSettings(); };
+        options.onOpenKomitesSettings = [safeThis] {
+            if (safeThis != nullptr)
+                safeThis->openKomitesSettings();
+        };
     }
-
-    juce::Component::SafePointer<MainComponent> safeThis(this);
 
     NewTracksDialog::launch(this, laf, std::move(options),
                             [safeThis](const NewTracksRequest& request) {

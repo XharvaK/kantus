@@ -1,5 +1,6 @@
 #include "engine/AudioImitation.h"
 
+#include "dsp/PeakCeiling.h"
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
@@ -16,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <deque>
 #include <utility>
 #include <vector>
 
@@ -500,46 +500,27 @@ void AudioImitation::holdPeaks (juce::AudioBuffer<float>& audio, double sampleRa
     if (count == 0 || audio.getMagnitude (0, count) <= kPeakCeiling)
         return;
 
-    // The gain each sample needs, held from 1.5 ms before it, let go over 60 ms, then averaged
-    // over those 1.5 ms: smooth, and never above what any sample needs.
-    const int ahead = juce::jmax (1, (int) (0.0015 * sampleRate));
-    const auto release = (float) std::exp (-1.0 / (0.06 * sampleRate));
-    std::vector<float> need ((std::size_t) (count + ahead), 1.0f), gain ((std::size_t) count);
-
-    for (int i = 0; i < count; ++i)
-        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-            need[(std::size_t) i] = juce::jmin (need[(std::size_t) i],
-                                                kPeakCeiling / juce::jmax (kPeakCeiling, std::abs (audio.getSample (channel, i))));
-
-    std::deque<int> lowest; // the indices of a window's falling minima
-    float held = 1.0f;
-
-    for (int i = 0, next = 0; i < count; ++i)
+    PeakCeiling ceiling;
+    ceiling.prepare (sampleRate, kPeakCeiling);
+    const auto peakAt = [&] (int i)
     {
-        for (; next <= i + ahead && next < (int) need.size(); ++next)
-        {
-            while (! lowest.empty() && need[(std::size_t) lowest.back()] >= need[(std::size_t) next])
-                lowest.pop_back();
+        float peak = 0.0f;
 
-            lowest.push_back (next);
-        }
+        for (int channel = 0; i < count && channel < audio.getNumChannels(); ++channel)
+            peak = juce::jmax (peak, std::abs (audio.getSample (channel, i)));
 
-        while (lowest.front() < i)
-            lowest.pop_front();
+        return peak;
+    };
 
-        held = juce::jmin (need[(std::size_t) lowest.front()], 1.0f - (1.0f - held) * release);
-        gain[(std::size_t) i] = held;
-    }
-
-    double sum = (double) ahead;
+    for (int i = 0; i < ceiling.getLookahead(); ++i)
+        ceiling.look (peakAt (i));
 
     for (int i = 0; i < count; ++i)
     {
-        sum += (double) gain[(std::size_t) i] - (i >= ahead ? (double) gain[(std::size_t) (i - ahead)] : 1.0);
+        const float gain = ceiling.next (peakAt (i + ceiling.getLookahead()));
 
         for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-            audio.setSample (channel, i, juce::jlimit (-kPeakCeiling, kPeakCeiling,
-                                                       audio.getSample (channel, i) * (float) (sum / ahead)));
+            audio.setSample (channel, i, ceiling.hold (audio.getSample (channel, i), gain));
     }
 }
 

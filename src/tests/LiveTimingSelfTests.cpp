@@ -216,6 +216,7 @@ struct Rig
         core->setClient (&client, 0);
         core->setLive (live);
         core->setAutoLevel (false);
+        core->setHoldPeaks (false); // two full impulses at once prove that both were heard
 
         KomitesPlayerCore::Selection selection;
         selection.count = withMic ? 2 : 1;
@@ -456,6 +457,69 @@ void testPlacement48 (const CheckFn& check)
                    nonZero == 1 && found == expected
                    && rig.outL[(std::size_t) expected] == 1.0f);
         }
+    }
+}
+
+/** Magenta sometimes plays past full scale. */
+void testPeaksHeld (const CheckFn& check)
+{
+    for (const double rate : { 48000.0, 44100.0 })
+    {
+        const auto label = juce::String (rate / 1000.0, 1) + " kHz";
+        Rig rig;
+
+        if (! rig.start (check, ("peaks " + label).toRawUTF8(), rate, 128, {}, false))
+            return;
+
+        rig.core->setHoldPeaks (true);
+
+        // Quiet, then a hit of twice full scale every quarter of a second, then quiet again.
+        const auto level = [rate] (std::int64_t t)
+        {
+            const double seconds = (double) t / rate, since = std::fmod (seconds, 0.25);
+            return seconds < 1.0 || seconds >= 2.0 ? 0.3 : 0.3 + 1.7 * std::exp (-since * 80.0);
+        };
+        const Signal loud = [&] (std::int64_t start, float* left, float* right, int count)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                const auto t = start + i;
+                left[i] = (float) (level (t) * std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) t / rate));
+                right[i] = 0.5f * left[i];
+            }
+        };
+        rig.play (0, (std::int64_t) (3.0 * rate), 128, loud, {}, {});
+
+        const auto delay = (std::int64_t) kOutputLeadFrames * rig.fdev;
+        float highest = 0.0f;
+        double furthest = 0.0, steepest = 0.0, before = 0.0;
+        bool linked = true;
+
+        for (auto t = (std::int64_t) (0.5 * rate); t < rig.recordedEnd - delay; ++t)
+        {
+            float in[2] {};
+            loud (t, in, in + 1, 1);
+            const float left = rig.outL[(std::size_t) (t + delay)], right = rig.outR[(std::size_t) (t + delay)];
+            highest = std::max (highest, std::abs (left));
+
+            if (const double seconds = (double) t / rate; seconds < 0.99 || seconds > 2.75)
+                furthest = std::max (furthest, (double) std::abs (left - in[0]));
+
+            linked = linked && std::abs (right - 0.5f * left) < 0.01f;
+
+            const double gain = std::abs (in[0]) > 0.1f ? left / in[0] : 0.0;
+
+            if (gain > 0.0 && before > 0.0)
+                steepest = std::max (steepest, std::abs (gain - before));
+
+            before = gain;
+        }
+
+        check ("live-timing: peaks " + label + ": what is past full scale comes out at it (" + juce::String (highest, 3) + ")",
+               highest > 0.95f && highest <= 1.0f);
+        check ("live-timing: peaks " + label + ": what is quieter comes out as it was (" + juce::String (furthest, 5) + ")", furthest < 0.003);
+        check ("live-timing: peaks " + label + ": the gain glides, and both sides share it (" + juce::String (steepest, 3) + " at most in a step)",
+               steepest < 0.02 && linked);
     }
 }
 
@@ -3474,6 +3538,7 @@ void runLiveTimingSelfTests (const CheckFn& check)
 
     testPlacement48 (check);
     testPlacement44k (check);
+    testPeaksHeld (check);
     testTapAfterPlayer (check);
     testNoAllocation (check);
     testLateFrame (check);

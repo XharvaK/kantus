@@ -456,6 +456,7 @@ add_library(kantus_core STATIC
     src/ui/PlayPartsWindow.h
     src/ui/TimeLeft.h
     src/ui/AutomationDrag.h
+    src/dsp/PeakCeiling.h
     src/ui/PlayPartsWindow.cpp
     src/ui/RecordingDialog.h
     src/ui/RecordingDialog.cpp

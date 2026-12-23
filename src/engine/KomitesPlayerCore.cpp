@@ -1,5 +1,6 @@
 #include "engine/KomitesPlayerCore.h"
 
+#include "dsp/PeakCeiling.h"
 #include "engine/KomitesEngineClient.h"
 
 #include <algorithm>
@@ -584,6 +585,7 @@ struct KomitesPlayerCore::Impl
     std::atomic<bool> inProcess { false };
     std::atomic<std::int64_t> rtSamples { 0 };
     std::atomic<bool> autoLevelOn { false };
+    std::atomic<bool> holdsPeaks { true };
     std::atomic<std::uint32_t> engineEpoch { 0 };
     std::atomic<bool> freshStartPending { false };
     std::atomic<std::int64_t> timingOffsetSamples { 0 };
@@ -709,6 +711,9 @@ struct KomitesPlayerCore::Impl
     std::int64_t carryWrite = 0;
 
     std::vector<float> outputAudio;
+    PeakCeiling ceiling;
+    std::int64_t ceilingNext = -1; ///< the stream position it is ready for
+    std::uint32_t ceilingEpoch = 0;
     std::vector<std::atomic<std::uint32_t>> slotSeq;
     std::vector<std::atomic<std::uint32_t>> slotEpoch;
     std::vector<std::atomic<std::uint32_t>> slotFrame;
@@ -1281,6 +1286,57 @@ struct KomitesPlayerCore::Impl
         }
     }
 
+    /** Magenta sometimes plays past full scale. What sounds next is in the ring already, so its
+        peaks can be held there without a delay. Everything else comes out as it was. */
+    void holdPeaks (float* const* channels, bool stereo, int count, std::int64_t start,
+                    std::int64_t outputOrigin) noexcept
+    {
+        std::int64_t frameStart = 0, frameEnd = 0;
+        std::size_t base = 0;
+        bool present = false;
+
+        const auto peakAt = [&] (std::int64_t position)
+        {
+            if (position < frameStart || position >= frameEnd)
+            {
+                const auto relative = position - outputOrigin;
+                const auto frame = relative >= 0 ? relative / fdev : -1;
+                frameStart = relative >= 0 ? outputOrigin + frame * fdev : position;
+                frameEnd = relative >= 0 ? frameStart + fdev : outputOrigin;
+                base = (std::size_t) ((std::uint32_t) frame & slotMask) * (std::size_t) fdev;
+                present = frame >= kOutputLeadFrames && framePresent (frame);
+            }
+
+            if (! present)
+                return 0.0f;
+
+            const auto* sample = outputAudio.data() + (base + (std::size_t) (position - frameStart)) * 2u;
+            return std::max (std::abs (sample[0]), std::abs (sample[1]));
+        };
+
+        const int ahead = ceiling.getLookahead();
+
+        if (start != ceilingNext || audioEpoch != ceilingEpoch)
+        {
+            ceiling.reset();
+            ceilingEpoch = audioEpoch;
+
+            for (int i = 0; i < ahead; ++i)
+                ceiling.look (peakAt (start + i));
+        }
+
+        for (int i = 0; i < count; ++i)
+        {
+            const float gain = ceiling.next (peakAt (start + i + ahead));
+            channels[0][i] = ceiling.hold (channels[0][i], gain);
+
+            if (stereo)
+                channels[1][i] = ceiling.hold (channels[1][i], gain);
+        }
+
+        ceilingNext = start + count;
+    }
+
     bool framePresent (std::int64_t frame) const noexcept
     {
         if (frame < 0)
@@ -1439,6 +1495,9 @@ void KomitesPlayerCore::prepare (double deviceRate, int maxBlockSize)
     impl->slotSeq = std::vector<std::atomic<std::uint32_t>> ((std::size_t) slotCount);
     impl->slotEpoch = std::vector<std::atomic<std::uint32_t>> ((std::size_t) slotCount);
     impl->slotFrame = std::vector<std::atomic<std::uint32_t>> ((std::size_t) slotCount);
+
+    impl->ceiling.prepare (deviceRate, 1.0f);
+    impl->ceilingNext = -1;
 
     impl->outputResampler.prepare ((double) kSampleRate, deviceRate, frameSamples + 128);
     impl->outputWarmupRemaining = (int) std::ceil (impl->outputResampler.getLatencyOutputSamples());
@@ -1785,6 +1844,11 @@ void KomitesPlayerCore::setRtSamples (std::int64_t samples) noexcept
 std::int64_t KomitesPlayerCore::getRtSamplesForTesting() const noexcept
 {
     return impl->rtSamples.load (std::memory_order_acquire);
+}
+
+void KomitesPlayerCore::setHoldPeaks (bool on) noexcept
+{
+    impl->holdsPeaks.store (on, std::memory_order_release);
 }
 
 void KomitesPlayerCore::setAutoLevel (bool on) noexcept
@@ -2414,6 +2478,9 @@ void KomitesPlayerCore::process (float* const* channels, int numChannels, const 
             position = segmentEnd;
         }
     }
+
+    if (impl->holdsPeaks.load (std::memory_order_acquire))
+        impl->holdPeaks (channels, stereo, block.numSamples, blockStart, outputOrigin);
 
     if (impl->seekFadeRemaining > 0 && impl->seekFadeCount > 0)
     {

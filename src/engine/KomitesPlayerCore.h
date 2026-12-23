@@ -309,6 +309,8 @@ public:
     void setRtSamples (std::int64_t samples) noexcept;
     std::int64_t getRtSamplesForTesting() const noexcept;
     void setAutoLevel (bool on) noexcept;
+    /** Peaks past full scale are held at it. On, unless a test reads exact sums. */
+    void setHoldPeaks (bool on) noexcept;
     bool isAutoLevelOn() const noexcept;
     /** Details -> Timing: positive plays the output later by this many device samples. */
     void setTimingOffsetSamples (std::int64_t samples) noexcept;
