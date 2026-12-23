@@ -11,6 +11,7 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/PartFit.h"
 #include "engine/ProjectController.h"
+#include "engine/TickSoftener.h"
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
 
@@ -582,7 +583,9 @@ bool PartWriter::prepare (Job& work, const te::AudioTrack& player, juce::String&
 
     auto* controls = new juce::DynamicObject();
 
-    if (auto* all = KomitesController::buildSetMessage (*state, 0).getDynamicObject())
+    const auto settings = KomitesController::buildSetMessage (*state, 0);
+
+    if (auto* all = settings.getDynamicObject())
         for (const auto& property : all->getProperties())
             controls->setProperty (property.name, property.value);
 
@@ -999,6 +1002,16 @@ void PartWriter::finishAudio (const JobPtr& job)
         }
         else
         {
+            if (job->state.role != "drums")
+            {
+                std::vector<double> beats;
+
+                for (const auto& [seconds, kind] : job->beats)
+                    beats.push_back (seconds);
+
+                softenTicks (rendered, rate, beats);
+            }
+
             juce::AudioBuffer<float> part (2, (int) job->length);
             part.clear();
             const auto from = (int) (job->front - std::llround (job->state.timingOffsetMs * 0.001 * kRate));

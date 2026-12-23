@@ -704,6 +704,8 @@ void RegionInspectorComponent::applyLoop()
 {
     const auto result = RegionController::setLoop(resolveClips(), loopButton.getToggleState());
 
+    if (result.message.isNotEmpty() && onNotice)
+        onNotice(result.message);
     if (result.ok && onChanged)
         onChanged();
 

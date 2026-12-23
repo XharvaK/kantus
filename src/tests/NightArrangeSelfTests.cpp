@@ -95,11 +95,178 @@ bool writeToneWav(const juce::File& file, double sampleRate, int seconds)
     return true;
 }
 
+/** A recording of one level, a second for each two beats at 120. */
+te::WaveAudioClip* addLevel(te::AudioTrack& track, const juce::File& folder, const juce::String& name,
+                            double startBeat, double beats, float level)
+{
+    auto& edit = track.edit;
+    const auto file = folder.getChildFile(name + ".wav");
+    const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats));
+    juce::AudioBuffer<float> audio(1, static_cast<int>(std::lround((end - start).inSeconds() * 48000.0)));
+    juce::FloatVectorOperations::fill(audio.getWritePointer(0), level, audio.getNumSamples());
+
+    juce::WavAudioFormat wav;
+    file.deleteFile();
+    std::unique_ptr<juce::OutputStream> stream(file.createOutputStream());
+    if (auto writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions().withSampleRate(48000.0)
+                                                      .withNumChannels(1).withBitsPerSample(24)))
+        writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
+
+    return dynamic_cast<te::WaveAudioClip*>(track.insertWaveClip(name, file, te::ClipPosition { { start, end }, {} }, false).get());
+}
+
+void testJoinAndLoop(AudioSession& session, const std::function<void(const juce::String&, bool)>& check)
+{
+    const juce::TemporaryFile place;
+    const auto folder = place.getFile();
+    folder.createDirectory();
+
+    const auto endOf = [](const te::Clip& clip) { return clip.getStartBeat().inBeats() + clip.getLengthInBeats().inBeats(); };
+
+    // Two recordings with a gap become one file that sounds the same, whatever the track does to it.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* track = controller.addAudioTrack("Voice");
+        auto* first = addLevel(*track, folder, "One", 0.0, 4.0, 0.5f);
+        auto* second = addLevel(*track, folder, "Two", 6.0, 4.0, 0.5f);
+        second->setGainDB(-6.0206f);
+        controller.setTrackVolumeNormalized(*track, 0.2f);
+        edit->getUndoManager().clearUndoHistory();
+
+        const auto joined = controller.joinClips({ second, first });
+        auto* one = joined.regions.empty() ? nullptr : dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*edit, joined.regions.front()));
+        bool sounds = false;
+        int channels = 0;
+
+        if (one != nullptr) {
+            const te::AudioFile file(session.getEngine(), one->getOriginalFile());
+            channels = file.getNumChannels();
+            std::unique_ptr<juce::AudioFormatReader> reader(file.getFormat() != nullptr
+                ? file.getFormat()->createReaderFor(one->getOriginalFile().createInputStream().release(), true) : nullptr);
+            if (reader != nullptr) {
+                const auto at = [&reader](double seconds) {
+                    juce::AudioBuffer<float> sample(static_cast<int>(reader->numChannels), 1);
+                    reader->read(&sample, 0, 1, static_cast<juce::int64>(seconds * reader->sampleRate), true, true);
+                    return sample.getSample(0, 0);
+                };
+                sounds = std::abs(at(1.0) - 0.5f) < 0.01f && std::abs(at(2.5)) < 0.001f && std::abs(at(4.0) - 0.25f) < 0.01f
+                         && std::abs(reader->lengthInSamples / reader->sampleRate - 5.0) < 0.01;
+            }
+        }
+
+        check("Join makes one recording of two, with their gain and the gap between them", one != nullptr && sounds
+              && track->getClips().size() == 1 && one->getName() == "One" && nearBeat(one->getStartBeat().inBeats(), 0.0)
+              && nearBeat(endOf(*one), 10.0));
+        check("Join keeps a mono recording mono (" + juce::String(channels) + ")", channels == 1);
+
+        const auto undoName = edit->getUndoManager().getUndoDescription();
+        controller.undo();
+        const bool back = track->getClips().size() == 2;
+        controller.redo();
+        check("Join is one step to undo", undoName == "Join Regions" && back && track->getClips().size() == 1);
+    }
+
+    // What stands in the way is said, and nothing changes.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* track = controller.addAudioTrack("Voice");
+        auto* other = controller.addAudioTrack("Guitar");
+        auto* first = addLevel(*track, folder, "Three", 0.0, 4.0, 0.5f);
+        auto* second = addLevel(*track, folder, "Four", 4.0, 4.0, 0.5f);
+        auto* apart = addLevel(*other, folder, "Five", 0.0, 4.0, 0.5f);
+
+        const bool twoTracks = controller.joinClips({ first, apart }).problem == "Select two or more regions of one track to join them.";
+        second->setMuted(true);
+        const bool muted = controller.joinClips({ first, second }).problem == "Four is muted. Unmute it first, or leave it out.";
+        second->setMuted(false);
+        track->setMute(true);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        const bool silent = controller.joinClips({ first, second }).problem.startsWith("Voice is silent now.");
+        check("Join says why it can't: one region a track, a muted one, a silent track",
+              twoTracks && muted && silent && track->getClips().size() == 2);
+    }
+
+    // Notes are joined as they play: a loop's rounds, a transposed region.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* track = controller.addMidiTrack("Keys");
+        auto* loop = addMidiClip(*edit, *track, 0.0, 4.0, false);
+        loop->getSequence().addNote(60, te::BeatPosition::fromBeats(1.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+        auto* higher = addMidiClip(*edit, *track, 12.0, 4.0, false);
+        higher->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(8.0), 100, 0, nullptr);
+        RegionController::setTranspose({ higher }, 12);
+        const bool looped = RegionController::setLoop(*loop, true).ok && nearBeat(endOf(*loop), 12.0);
+
+        const auto joined = controller.joinClips({ loop, higher });
+        auto* one = joined.regions.empty() ? nullptr : dynamic_cast<te::MidiClip*>(te::findClipForID(*edit, joined.regions.front()));
+        juce::StringArray notes;
+        if (one != nullptr)
+            for (auto* note : one->getSequence().getNotes())
+                notes.add(juce::String(note->getNoteNumber()) + "@" + juce::String(note->getStartBeat().inBeats(), 1)
+                          + "+" + juce::String(note->getLengthBeats().inBeats(), 1));
+        check("Join keeps a loop's rounds and what the region's own settings do (" + notes.joinIntoString(" ") + ")",
+              looped && notes.joinIntoString(" ") == "60@1.0+1.0 60@5.0+1.0 60@9.0+1.0 72@12.0+4.0");
+    }
+
+    // A loop runs to the next region, else to the end of the song, else a second round.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* voice = controller.addAudioTrack("Voice");
+        auto* guitar = controller.addAudioTrack("Guitar");
+        auto* a = addLevel(*voice, folder, "A", 0.0, 4.0, 0.5f);
+        auto* b = addLevel(*voice, folder, "B", 4.0, 4.0, 0.5f);
+        auto* c = addLevel(*voice, folder, "C", 14.0, 4.0, 0.5f);
+
+        const auto none = RegionController::setLoop(*a, true);
+        check("A loop with another region right after it has no room, and says so",
+              ! none.ok && none.message == "A has no room to loop: another region follows at once." && ! a->isLooping());
+
+        const auto some = RegionController::setLoop({ a, b, c }, true);
+        check("Loops stop at the next region, and the last one plays a second round",
+              some.ok && some.message.contains("Join them first") && ! a->isLooping()
+                  && nearBeat(endOf(*b), 14.0) && nearBeat(endOf(*c), 22.0));
+
+        RegionController::setLoop({ b, c }, false);
+        check("Switched off, one round is left", nearBeat(endOf(*b), 8.0) && nearBeat(endOf(*c), 18.0));
+
+        auto* d = addLevel(*guitar, folder, "D", 0.0, 4.0, 0.5f);
+        RegionController::setLoop(*d, true);
+        check("With nothing after it a loop runs to the end of the song", nearBeat(endOf(*d), 18.0));
+    }
+
+    // Regions with a gap keep their place in the bar from a bar line on, and start at the playhead elsewhere.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* track = controller.addMidiTrack("Keys");
+        auto* a = addMidiClip(*edit, *track, 3.0, 1.0);
+        auto* b = addMidiClip(*edit, *track, 4.0, 4.0);
+        controller.copyClips({ a, b });
+        const auto startOf = [&](const std::vector<te::EditItemID>& ids) {
+            auto* clip = ids.empty() ? nullptr : te::findClipForID(*edit, ids.front());
+            return clip != nullptr ? clip->getStartBeat().inBeats() : -1.0;
+        };
+        const double atBar = startOf(controller.pasteClipsAtPlayhead(*track, 16.0));
+        const double inBar = startOf(controller.pasteClipsAtPlayhead(*track, 33.5));
+        check("Paste keeps the pickup before the bar line, or starts at a playhead inside a bar",
+              nearBeat(atBar, 19.0) && nearBeat(inBar, 33.5));
+    }
+
+    folder.deleteRecursively();
+}
+
 } // namespace
 
 void runNightArrangeSelfTests(AudioSession& session,
                        const std::function<void(const juce::String&, bool)>& check)
 {
+    testJoinAndLoop(session, check);
+
     // U2-01: Escape rolls back a live clip move and leaves no undo or redo step.
     {
         auto edit = te::Edit::createSingleTrackEdit(session.getEngine());

@@ -29,6 +29,9 @@ public:
                              std::function<void()> onChangedCallback);
     ~RegionInspectorComponent() override;
 
+    /** Something to tell the user. */
+    std::function<void(const juce::String& message)> onNotice;
+
     /** Points the card at the current arrange selection. */
     void setClips(const juce::Array<te::Clip*>& clips);
     void clearClips();

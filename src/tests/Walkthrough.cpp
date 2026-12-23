@@ -847,8 +847,13 @@ private:
             if (const double now = memoryInUse(); now > memory + 150.0) {
                 say("      MEMORY from " + juce::String(memory, 0) + " to " + juce::String(now, 0) + " MB");
                 memory = now;
-                if (now > 2500.0) // a sampled grand piano takes 1.3
-                    return "it took more than 2.5 GB of memory";
+#ifdef __SANITIZE_ADDRESS__
+                constexpr double most = 9000.0; // the memory checker keeps what was freed for a while
+#else
+                constexpr double most = 2500.0; // a sampled grand piano takes 1.3
+#endif
+                if (now > most)
+                    return "it took more than " + juce::String(most / 1000.0, 1) + " GB of memory";
             }
             auto windows = windowsFrontToBack();
             if (windows.empty())

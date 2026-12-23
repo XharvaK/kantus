@@ -315,6 +315,7 @@ add_library(kantus_core STATIC
     src/engine/KomitesPresets.cpp
     src/engine/SoundPreviews.h
     src/engine/SoundPreviews.cpp
+    src/engine/TickSoftener.cpp
     src/engine/KomitesEngineService.h
     src/engine/KomitesEngineService.cpp
     src/engine/KomitesController.h

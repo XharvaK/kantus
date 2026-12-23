@@ -9,6 +9,7 @@
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesShm.h"
 #include "engine/SketchPreviewPlayer.h"
+#include "engine/TickSoftener.h"
 #include "engine/WavFiles.h"
 
 #include <algorithm>
@@ -26,7 +27,7 @@ constexpr double kBeatSeconds = 0.6; // 100 BPM
 constexpr int kSeed = 7;             // the same phrase again when a file was thrown away
 constexpr float kLoudness = 0.12f;   // of every phrase's louder part
 constexpr float kMostHeld = 4.0f;    // peaks may be held down by 12 dB for it, no more
-constexpr const char* kVersion = "2"; // another one makes every phrase anew
+constexpr const char* kVersion = "3"; // another one makes every phrase anew
 
 std::int64_t samplesOf(double seconds)
 {
@@ -65,7 +66,7 @@ juce::AudioBuffer<float> phraseToPlayAlongWith(bool withChords)
 }
 
 /** Cuts the lead-in off, evens the loudness and keeps it. */
-juce::String keepPhrase(const juce::File& rendered, const juce::File& result)
+juce::String keepPhrase(const juce::File& rendered, const juce::File& result, bool softened)
 {
     juce::AudioBuffer<float> audio;
     double rate = 0.0;
@@ -80,6 +81,13 @@ juce::String keepPhrase(const juce::File& rendered, const juce::File& result)
     juce::AudioBuffer<float> phrase(2, count);
     for (int channel = 0; channel < 2; ++channel)
         phrase.copyFrom(channel, 0, audio, channel, from, count);
+
+    if (softened) {
+        std::vector<double> beats;
+        for (double beat = 0.0; beat < SoundPreviews::kPhraseSeconds; beat += kBeatSeconds)
+            beats.push_back(beat);
+        softenTicks(phrase, rate, beats);
+    }
 
     if (! SoundPreviews::evenLoudness(phrase, rate))
         return "It stayed silent. Try again.";
@@ -239,7 +247,7 @@ void SoundPreviews::make(const KomitesPreset& sound, std::function<void(juce::St
     temporary = { writing.heard, writing.result };
     renderId = service->startWriting(writing, {}, [this, writing, sound, done](juce::String problem) {
         if (problem.isEmpty())
-            problem = keepPhrase(writing.result, fileFor(sound));
+            problem = keepPhrase(writing.result, fileFor(sound), sound.role != "drums");
         renderId = 0;
         for (const auto& file : temporary)
             file.deleteFile();

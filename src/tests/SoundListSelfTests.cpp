@@ -10,6 +10,7 @@
 #include "engine/ProjectController.h"
 #include "engine/SketchPreviewPlayer.h"
 #include "engine/SoundPreviews.h"
+#include "engine/TickSoftener.h"
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
 #include "tests/FakeKomitesEngine.h"
@@ -158,6 +159,53 @@ void savedOnes (const std::function<void (const juce::String&, bool)>& check)
     check ("saved sounds: a broken file is an empty list", KomitesPresets::own().empty());
     AppPaths::roamingDir().getChildFile ("Magenta sounds.json").deleteFile();
     KomitesPresets::reloadOwn();
+}
+
+/** A quiet pad with ticks on the beats, as Magenta plays them, and plucks beside and on the beat. */
+void ticks (const std::function<void (const juce::String&, bool)>& check)
+{
+    for (const double rate : { 48000.0, 44100.0 })
+    {
+        juce::AudioBuffer<float> pad (2, (int) (4.0 * rate));
+
+        for (int i = 0; i < pad.getNumSamples(); ++i)
+            for (int channel = 0; channel < 2; ++channel)
+                pad.setSample (channel, i, 0.05f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / rate));
+
+        const auto add = [&pad, rate] (double seconds, double decay, float level)
+        {
+            for (int i = 0; i < (int) (0.3 * rate); ++i)
+                for (int channel = 0; channel < 2; ++channel)
+                    pad.addSample (channel, (int) (seconds * rate) + i,
+                                   level * (float) (std::exp (-i / (decay * rate)) * std::sin (juce::MathConstants<double>::twoPi * 2400.0 * i / rate)));
+        };
+
+        add (1.0, 0.0005, 0.9f);  // a tick on a beat
+        add (1.503, 0.0005, 0.9f); // and a little late
+        add (2.25, 0.0005, 0.9f); // between the beats: not ours to touch
+        add (3.0, 0.05, 0.6f);    // a plucked string on a beat
+        const juce::AudioBuffer<float> before (pad);
+        const int held = softenTicks (pad, rate, { 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5 });
+
+        const auto peak = [&pad, rate] (double seconds) { return pad.getMagnitude ((int) ((seconds - 0.005) * rate), (int) (0.02 * rate)); };
+        const auto same = [&] (double from, double to)
+        {
+            for (int i = (int) (from * rate); i < (int) (to * rate); ++i)
+                if (pad.getSample (0, i) != before.getSample (0, i))
+                    return false;
+
+            return true;
+        };
+
+        check ("ticks: held down on the beat at " + juce::String (rate, 0) + " (" + juce::String (held) + ", " + juce::String (peak (1.0), 3) + ")",
+               held == 2 && peak (1.0) < 0.12f && peak (1.503) < 0.12f);
+        check ("ticks: plucks and everything else are left alone at " + juce::String (rate, 0),
+               same (0.0, 0.99) && same (1.02, 1.49) && same (1.52, 4.0) && peak (2.25) > 0.5f);
+    }
+
+    juce::AudioBuffer<float> silence (2, 48000), nothing;
+    silence.clear();
+    check ("ticks: silence and no audio at all are fine", softenTicks (silence, 48000.0, { 0.5 }) == 0 && softenTicks (nothing, 48000.0, { 0.5 }) == 0);
 }
 
 void listening (const std::function<void (const juce::String&, bool)>& check)
@@ -360,6 +408,7 @@ void runSoundListSelfTests (const std::function<void (const juce::String&, bool)
     theList (check);
     theState (check);
     savedOnes (check);
+    ticks (check);
     listening (check);
     theWindows (check);
 }

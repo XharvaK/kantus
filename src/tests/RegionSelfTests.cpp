@@ -266,7 +266,7 @@ void runRegionSelfTests(AudioSession& session,
         if (clip != nullptr) {
             const auto enabled = RegionController::setLoop(*clip, true);
             enableOk = enabled.ok;
-            labelOk = edit.getUndoManager().getUndoDescription() == "Enable Region Looping";
+            labelOk = edit.getUndoManager().getUndoDescription() == "Loop Regions";
             loopOn = RegionController::read(*clip).loopEnabled;
 
             const auto disabled = RegionController::setLoop(*clip, false);

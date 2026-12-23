@@ -5506,6 +5506,7 @@ void MainComponent::setupSubViews()
         if (arrangeView != nullptr)
             arrangeView->repaint();
     });
+    regionInspector->onNotice = [this](const juce::String& message) { showNotice(message); };
     addChildComponent(*regionInspector);
 
     // Docked / Pop-out Mixer View

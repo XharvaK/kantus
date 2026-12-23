@@ -15,6 +15,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
 #include "engine/DrumMachineKitController.h"
@@ -4119,7 +4120,7 @@ void ProjectController::setClipLooping(te::Clip& clip, bool enabled, te::TimeDur
     if (edit == nullptr)
         return;
 
-    undo::beginTransaction(*edit, enabled ? "Enable Clip Looping" : "Disable Clip Looping");
+    undo::beginTransaction(*edit, enabled ? "Loop Region" : "Stop Looping");
 
     if (!enabled) {
         clip.disableLooping();
@@ -4258,8 +4259,18 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
     if (edit == nullptr || clipClipboard.empty())
         return pastedIds;
 
-    const double baseBeat = std::max(0.0, playheadBeat);
+    double baseBeat = std::max(0.0, playheadBeat);
     const auto allTracks = te::getAudioTracks(*edit);
+
+    // From a bar line on, a section keeps its place in the bar. From anywhere else it has no bar to
+    // keep to, and starts where the playhead is.
+    const auto inBar = edit->tempoSequence.toBarsAndBeats(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(baseBeat))).beats.inBeats();
+    if (inBar > 0.01 && inBar < edit->tempoSequence.getTimeSigAt(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(baseBeat))).numerator - 0.01) {
+        double first = std::numeric_limits<double>::max();
+        for (const auto& entry : clipClipboard)
+            first = std::min(first, entry.relativeStartBeats);
+        baseBeat -= first;
+    }
 
     auto isCompatible = [](const te::AudioTrack& track, bool clipIsMidi) {
         if (isAuxBusTrack(track))
@@ -4284,7 +4295,7 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
 
     const bool isMultiTrackSection = distinctSourceIds.size() >= 2;
 
-    undo::beginTransaction(*edit, isMultiTrackSection ? "Paste Section" : "Paste Clips");
+    undo::beginTransaction(*edit, isMultiTrackSection ? "Paste Section" : "Paste Regions");
 
     for (const auto& entry : clipClipboard) {
         te::AudioTrack* destTrack = nullptr;
@@ -4399,65 +4410,6 @@ std::vector<te::EditItemID> ProjectController::repeatClips(const juce::Array<te:
     return createdIds;
 }
 
-void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
-{
-    if (edit == nullptr || clips.isEmpty())
-        return;
-
-    juce::Array<te::Clip::Ptr> targets;
-    bool anyUnlooped = false;
-    for (auto* clip : clips) {
-        if (clip != nullptr && &clip->edit == edit && clip->canLoop()) {
-            targets.add(te::Clip::Ptr(clip));
-            if (!clip->isLooping())
-                anyUnlooped = true;
-        }
-    }
-
-    if (targets.isEmpty())
-        return;
-
-    undo::beginTransaction(*edit, "Toggle Loop");
-
-    for (auto& clipPtr : targets) {
-        if (clipPtr == nullptr)
-            continue;
-
-        const double oldS = clipBeatStart(*edit, *clipPtr);
-        const double oldE = clipBeatEnd(*edit, *clipPtr);
-        auto* ownerTrack = clipPtr->getTrack();
-
-        if (!anyUnlooped) {
-            clipPtr->disableLooping();
-            continue;
-        }
-
-        const auto pos = clipPtr->getPosition();
-        if (!clipPtr->isLooping()) {
-            if (auto* midiClip = dynamic_cast<te::MidiClip*>(clipPtr.get())) {
-                const auto lenBeats = midiClip->getLengthInBeats();
-                if (lenBeats > te::BeatDuration::fromBeats(0.0001)) {
-                    const auto startBeat = te::BeatPosition::fromBeats(
-                        pos.getOffset().inSeconds() * edit->tempoSequence.getBeatsPerSecondAt(pos.getStart()));
-                    midiClip->setLoopRangeBeats({ startBeat, startBeat + lenBeats });
-                    midiClip->setLength(pos.getLength() * 2.0, true);
-                }
-            } else if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(clipPtr.get())) {
-                const auto srcLen = audioClip->getSourceLength();
-                const double speed = std::max(0.01, audioClip->getSpeedRatio());
-                const auto singleLen = (srcLen > te::TimeDuration::fromSeconds(0.0))
-                                           ? std::min(srcLen / speed, pos.getLength())
-                                           : pos.getLength();
-                if (singleLen > te::Clip::minimumLength) {
-                    const auto loopStart = te::TimePosition::fromSeconds(pos.getOffset().inSeconds());
-                    audioClip->setLoopRange({ loopStart, loopStart + singleLen });
-                    audioClip->setLength(pos.getLength() * 2.0, true);
-                }
-            }
-        }
-    }
-}
-
 void ProjectController::toggleClipMute(const juce::Array<te::Clip*>& clips)
 {
     if (edit == nullptr || clips.isEmpty())
@@ -4483,167 +4435,213 @@ void ProjectController::toggleClipMute(const juce::Array<te::Clip*>& clips)
     }
 }
 
-te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& clips)
+namespace {
+
+/** The regions of one track that become one, first to last. */
+struct RegionsToJoin {
+    te::AudioTrack* track = nullptr;
+    std::vector<te::Clip*> regions;
+    juce::File audio; // the recordings played into one file
+
+    te::TimeRange range() const
+    {
+        auto whole = regions.front()->getPosition().time;
+        for (const auto* region : regions)
+            whole = whole.getUnionWith(region->getPosition().time);
+        return whole;
+    }
+};
+
+juce::String whyNotJoined(const ProjectController& controller, const RegionsToJoin& join)
 {
-    if (edit == nullptr || clips.size() < 2)
-        return nullptr;
+    const auto trackName = join.track->getName();
+    if (FreezeController::isFrozen(*join.track))
+        return trackName + " is frozen. Unfreeze it first.";
 
-    te::AudioTrack* ownerTrack = nullptr;
-    std::vector<te::MidiClip*> midiClips;
-    midiClips.reserve(static_cast<std::size_t>(clips.size()));
-
-    for (auto* clip : clips) {
-        auto* midiClip = dynamic_cast<te::MidiClip*>(clip);
-        if (midiClip == nullptr || &midiClip->edit != edit)
-            continue;
-
-        auto* track = midiClip->getAudioTrack();
-        if (track == nullptr)
-            continue;
-
-        if (ownerTrack == nullptr)
-            ownerTrack = track;
-        if (track == ownerTrack)
-            midiClips.push_back(midiClip);
+    for (auto* region : join.regions) {
+        const auto name = region->getName();
+        if (controller.takesPlayedBy(*region).second.isNotEmpty())
+            return name + " still has its takes. Choose Flatten Takes into Regions first.";
+        if (region->isMuted())
+            return name + " is muted. Unmute it first, or leave it out.";
+        if (const auto* recording = dynamic_cast<te::WaveAudioClip*>(region);
+            recording != nullptr && ! recording->getOriginalFile().existsAsFile())
+            return "The recording of " + name + " is missing.";
     }
 
-    if (ownerTrack == nullptr || midiClips.size() < 2)
-        return nullptr;
+    if (! join.regions.front()->isMidi() && ! join.track->shouldBePlayed())
+        return trackName + " is silent now. Let it sound first, so that Kantus can join its recordings.";
+    return {};
+}
 
-    std::sort(midiClips.begin(), midiClips.end(), [](const te::MidiClip* a, const te::MidiClip* b) {
-        return a->getPosition().getStart() < b->getPosition().getStart();
-    });
+/** Plays recordings into one file, as the regions sound before the track's effects and fader. */
+bool renderJoined(te::Edit& edit, RegionsToJoin& join)
+{
+    join.audio = edit.engine.getEngineBehaviour().getFileForNewAudioRecording(*join.track, ".wav");
+    const auto deviceRate = edit.engine.getDeviceManager().getSampleRate();
 
-    te::TimePosition minStart = midiClips.front()->getPosition().getStart();
-    te::TimePosition maxEnd = midiClips.front()->getPosition().getEnd();
-    for (const auto* mc : midiClips) {
-        minStart = std::min(minStart, mc->getPosition().getStart());
-        maxEnd = std::max(maxEnd, mc->getPosition().getEnd());
+    te::Renderer::Parameters params(edit);
+    params.destFile = join.audio;
+    params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
+    params.bitDepth = 32; // a region may go over 0 dB
+    params.sampleRateForAudio = std::isfinite(deviceRate) && deviceRate >= 8000.0 ? deviceRate : 48000.0;
+    params.blockSizeForAudio = 512;
+    params.time = join.range();
+    params.usePlugins = false;
+    params.useMasterPlugins = false;
+    params.canRenderInMono = true;
+    params.checkNodesForAudio = false;
+    for (auto* region : join.regions)
+        params.allowedClips.add(region);
+
+    bool rendered = false;
+    try {
+        const MessageThreadRenderStatus status(edit);
+        const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
+        if (const auto task = status.isHeld() ? makeRenderTask("Join Regions", { join.track }, params) : nullptr) {
+            while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            }
+            rendered = task->errorMessage.isEmpty();
+        }
+    } catch (const std::exception&) {
     }
 
-    if (maxEnd <= minStart + te::Clip::minimumLength)
-        return nullptr;
+    if (rendered && te::AudioFile(edit.engine, join.audio).isValid())
+        return true;
+    join.audio.deleteFile();
+    return false;
+}
 
-    const juce::String mergedName = midiClips.front()->getName();
-    const auto midiChannel = midiClips.front()->getMidiChannel();
-    const double mergedStartBeat = edit->tempoSequence.toBeats(minStart).inBeats();
+te::Clip::Ptr insertJoinedNotes(const RegionsToJoin& join)
+{
+    auto& edit = join.track->edit;
+    const auto range = join.range();
+    const double origin = edit.tempoSequence.toBeats(range.getStart()).inBeats();
+    std::vector<MidiBatchNote> notes;
+    std::vector<MidiBatchController> controllers;
 
-    struct MergedNote {
-        int pitch = 60;
-        double startBeat = 0.0;
-        double lengthBeats = 0.25;
-        int velocity = 100;
-        int colour = 0;
-        bool muted = false;
-    };
+    for (auto* region : join.regions) {
+        auto& midi = static_cast<te::MidiClip&>(*region);
+        te::MidiList played(playedSequence(midi), nullptr);
+        const double at = midi.getStartBeat().inBeats() - origin;
+        const double length = midi.getLengthInBeats().inBeats();
 
-    struct MergedCc {
-        int type = 0;
-        double beat = 0.0;
-        int value = 0;
-        int metadata = 0;
-    };
-
-    std::vector<MergedNote> notes;
-    std::vector<MergedCc> ccs;
-    for (auto* mc : midiClips) {
-        const auto clipPos = mc->getPosition();
-        const double mcOffsetB = mc->getOffsetInBeats().inBeats();
-        const double mcStartB = edit->tempoSequence.toBeats(clipPos.getStart()).inBeats();
-        const double mcEndB = edit->tempoSequence.toBeats(clipPos.getEnd()).inBeats();
-
-        for (auto* note : mc->getSequence().getNotes()) {
-            if (note == nullptr)
+        for (auto* note : played.getNotes()) {
+            const double start = note->getStartBeat().inBeats();
+            if (start >= length - kBeatEpsilon)
                 continue;
-
-            const auto editStart = std::max(clipPos.getStart(), note->getEditStartTime(*mc));
-            const auto editEnd = std::min(clipPos.getEnd(), note->getEditEndTime(*mc));
-            if (editEnd <= editStart)
-                continue;
-
-            const double sBeat = edit->tempoSequence.toBeats(editStart).inBeats() - mergedStartBeat;
-            const double eBeat = edit->tempoSequence.toBeats(editEnd).inBeats() - mergedStartBeat;
-            const double lenBeats = eBeat - sBeat;
-            if (lenBeats <= kBeatEpsilon)
-                continue;
-
-            notes.push_back({
-                note->getNoteNumber(),
-                std::max(0.0, sBeat),
-                lenBeats,
-                note->getVelocity(),
-                note->getColour(),
-                note->isMute()
-            });
+            MidiBatchNote out;
+            out.pitch = note->getNoteNumber();
+            out.startBeat = at + start;
+            out.lengthBeats = std::min(note->getLengthBeats().inBeats(), length - start);
+            out.velocity = note->getVelocity();
+            out.colour = note->getColour();
+            out.muted = note->isMute();
+            notes.push_back(out);
         }
 
-        for (auto* cc : mc->getSequence().getControllerEvents()) {
-            if (cc == nullptr)
+        for (auto* event : played.getControllerEvents()) {
+            if (event->getBeatPosition().inBeats() >= length - kBeatEpsilon)
                 continue;
-
-            const double absBeat = mcStartB - mcOffsetB + cc->getBeatPosition().inBeats();
-            if (absBeat < mcStartB - kBeatEpsilon || absBeat > mcEndB + kBeatEpsilon)
-                continue;
-
-            ccs.push_back({
-                cc->getType(),
-                std::max(0.0, absBeat - mergedStartBeat),
-                cc->getControllerValue(),
-                cc->getMetadata()
-            });
+            MidiBatchController out;
+            out.beat = at + event->getBeatPosition().inBeats();
+            out.type = event->getType();
+            out.value = event->getControllerValue();
+            out.metadata = event->getMetadata();
+            out.hasMetadata = true;
+            controllers.push_back(out);
         }
     }
 
-    // Snapshot Ptr array before mutating track clips.
-    juce::Array<te::MidiClip::Ptr> toRemove;
-    for (auto* mc : midiClips)
-        toRemove.add(te::MidiClip::Ptr(mc));
-
-    auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Join Regions");
-
-    auto merged = ownerTrack->insertMIDIClip(mergedName, te::TimeRange(minStart, maxEnd), nullptr);
+    auto merged = join.track->insertMIDIClip(join.regions.front()->getName(), range, nullptr);
     if (merged == nullptr)
-        return nullptr;
+        return {};
 
-    std::vector<MidiBatchNote> batchNotes;
-    batchNotes.reserve(notes.size());
-    for (const auto& n : notes) {
-        MidiBatchNote bn;
-        bn.pitch = n.pitch;
-        bn.startBeat = n.startBeat;
-        bn.lengthBeats = n.lengthBeats;
-        bn.velocity = n.velocity;
-        bn.colour = n.colour;
-        bn.muted = n.muted;
-        batchNotes.push_back(bn);
+    MidiBatchWriteOptions options;
+    options.replaceNotes = true;
+    options.replaceControllers = true;
+    options.keepSysex = true;
+    options.midiChannel = static_cast<te::MidiClip*>(join.regions.front())->getMidiChannel();
+    writeMidiBatchToClip(*merged, notes, controllers, options, &edit.getUndoManager());
+    return merged;
+}
+
+} // namespace
+
+ProjectController::JoinResult ProjectController::joinClips(const juce::Array<te::Clip*>& clips)
+{
+    JoinResult result;
+    if (edit == nullptr)
+        return result;
+
+    std::vector<RegionsToJoin> joins;
+    for (auto* track : te::getAudioTracks(*edit)) {
+        RegionsToJoin notes { track, {}, {} }, recordings { track, {}, {} };
+        for (auto* clip : track->getClips()) {
+            if (! clips.contains(clip))
+                continue;
+            if (clip->isMidi())
+                notes.regions.push_back(clip);
+            else if (dynamic_cast<te::WaveAudioClip*>(clip) != nullptr)
+                recordings.regions.push_back(clip);
+        }
+
+        for (auto* join : { &notes, &recordings }) {
+            if (join->regions.size() < 2)
+                continue;
+            std::stable_sort(join->regions.begin(), join->regions.end(), [](const te::Clip* a, const te::Clip* b) {
+                return a->getPosition().getStart() < b->getPosition().getStart();
+            });
+            if (result.problem = whyNotJoined(*this, *join); result.problem.isNotEmpty())
+                return result;
+            joins.push_back(std::move(*join));
+        }
     }
 
-    std::vector<MidiBatchController> batchControllers;
-    batchControllers.reserve(ccs.size());
-    for (const auto& c : ccs) {
-        MidiBatchController bc;
-        bc.beat = c.beat;
-        bc.type = c.type;
-        bc.value = c.value;
-        bc.metadata = c.metadata;
-        bc.hasMetadata = true;
-        batchControllers.push_back(bc);
+    if (joins.empty()) {
+        result.problem = "Select two or more regions of one track to join them.";
+        return result;
     }
 
-    MidiBatchWriteOptions opts;
-    opts.replaceNotes = true;
-    opts.replaceControllers = true;
-    opts.keepSysex = true;
-    opts.midiChannel = midiChannel;
-    writeMidiBatchToClip(*merged, batchNotes, batchControllers, opts, &um);
-
-    for (auto& oldClip : toRemove) {
-        if (oldClip != nullptr)
-            oldClip->removeFromParent();
+    const auto isAudio = [](const RegionsToJoin& join) { return ! join.regions.front()->isMidi(); };
+    if (std::any_of(joins.begin(), joins.end(), isAudio)) {
+        auto& transport = edit->getTransport();
+        if (transport.isRecording()) {
+            result.problem = "Stop recording first.";
+            return result;
+        }
+        if (transport.isPlaying())
+            transport.stop(false, false);
     }
 
-    return merged.get();
+    for (auto& join : joins)
+        if (isAudio(join) && ! renderJoined(*edit, join)) {
+            for (auto& made : joins)
+                if (made.audio != juce::File())
+                    made.audio.deleteFile();
+            result.problem = "The recordings of " + join.track->getName() + " could not be joined.";
+            return result;
+        }
+
+    undo::beginTransaction(*edit, "Join Regions");
+    undo::BatchScope batch;
+
+    for (auto& join : joins) {
+        auto* first = join.regions.front();
+        const te::Clip::Ptr made = isAudio(join)
+                                       ? te::Clip::Ptr(join.track->insertWaveClip(first->getName(), join.audio,
+                                                                                te::ClipPosition { join.range(), {} }, false))
+                                       : insertJoinedNotes(join);
+        if (made == nullptr)
+            continue;
+        if (first->state.hasProperty(te::IDs::colour))
+            made->setColour(first->getColour());
+        for (auto* region : join.regions)
+            region->removeFromParent();
+        result.regions.push_back(made->itemID);
+    }
+
+    return result;
 }
 
 void ProjectController::nudgeClips(const juce::Array<te::Clip*>& clips, double beatDelta)

@@ -787,7 +787,8 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
         c2->getSequence().addControllerEvent(te::BeatPosition::fromBeats(1.0), 64, 127 << 7, nullptr);
         um.clearUndoHistory();
 
-        auto joined = p2.getProjectController().joinMidiClips({ c1.get(), c2.get() });
+        const auto joinResult = p2.getProjectController().joinClips({ c1.get(), c2.get() });
+        auto* joined = joinResult.regions.empty() ? nullptr : dynamic_cast<te::MidiClip*>(te::findClipForID(e, joinResult.regions.front()));
         const auto joinedSig = joined != nullptr ? clipSig(*joined) : juce::String();
         const int joinedCount = joined != nullptr ? joined->getSequence().getNumNotes() : 0;
         const bool firstMuted = joined != nullptr && joinedCount >= 2 && joined->getSequence().getNotes()[0]->isMute();
@@ -795,7 +796,7 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
         const bool undoRestoredClips = track->getClips().size() == 2;
         um.redo();
         auto* redoneJoined = track->getClips().size() == 1 ? dynamic_cast<te::MidiClip*>(track->getClips()[0]) : nullptr;
-        check("P2 E4-04 joinMidiClips batched undo/redo preserves mute & CCs",
+        check("P2 E4-04 joinClips batched undo/redo preserves mute & CCs",
               joined != nullptr && joinedCount == 2 && firstMuted && undoRestoredClips
                   && redoneJoined != nullptr && clipSig(*redoneJoined) == joinedSig);
     }

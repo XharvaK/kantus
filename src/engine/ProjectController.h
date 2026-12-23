@@ -465,9 +465,14 @@ public:
     std::vector<te::EditItemID> repeatClips(const juce::Array<te::Clip*>& clips, const juce::String& undoName = "Repeat Regions");
     /** The takes a clip plays, as track and folder; the folder's id is empty for a region of its own. */
     std::pair<te::AudioTrack*, juce::String> takesPlayedBy(const te::Clip& clip) const;
-    void toggleClipLooping(const juce::Array<te::Clip*>& clips);
     void toggleClipMute(const juce::Array<te::Clip*>& clips);
-    te::MidiClip* joinMidiClips(const juce::Array<te::Clip*>& clips);
+    struct JoinResult {
+        std::vector<te::EditItemID> regions; // one for each track where regions became one
+        juce::String problem;                // why nothing was joined, for the user
+    };
+    /** Makes one region of these on every track with two or more: notes as they play, with their
+        loops, and recordings as one new file, without the track's effects and fader. */
+    JoinResult joinClips(const juce::Array<te::Clip*>& clips);
     void nudgeClips(const juce::Array<te::Clip*>& clips, double beatDelta);
 
     // Headless MIDI clipboard helpers

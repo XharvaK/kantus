@@ -104,7 +104,8 @@ public:
                                 std::optional<int> delayTicks,
                                 bool startTransaction = true);
 
-    /** Turns region looping on or off, keeping the current content as one loop. */
+    /** Turns region looping on or off. A loop runs until the next region of its track, or to the end
+        of the song; off leaves one round. A message says when one of several had no room. */
     static Result setLoop(te::Clip& clip, bool enabled);
     static Result setLoop(const std::vector<te::Clip*>& clips, bool enabled);
 

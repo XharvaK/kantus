@@ -60,6 +60,30 @@ te::Clip* firstClip(const std::vector<te::Clip*>& clips)
     return nullptr;
 }
 
+/** Where a loop of this region ends: at the next region of its track, else with the song, but not
+    before a second round. Nothing when the next region follows at once. */
+std::optional<te::TimePosition> loopEnd(te::Clip& clip)
+{
+    const auto hair = te::TimeDuration::fromSeconds(0.001);
+    const auto end = clip.getPosition().getEnd();
+    std::optional<te::TimePosition> next;
+    auto songEnd = end;
+
+    for (auto* track : te::getAudioTracks(clip.edit))
+        for (auto* other : track->getClips()) {
+            if (other == &clip)
+                continue;
+            const auto position = other->getPosition();
+            songEnd = std::max(songEnd, position.getEnd());
+            if (track == clip.getTrack() && position.getStart() > end - hair)
+                next = next.has_value() ? std::min(*next, position.getStart()) : position.getStart();
+        }
+
+    if (! next.has_value())
+        return std::max(songEnd, end + clip.getPosition().getLength());
+    return *next > end + hair ? next : std::nullopt;
+}
+
 void applyLoop(te::Clip& clip, bool enabled)
 {
     if (!clip.canLoop())
@@ -427,14 +451,46 @@ RegionController::Result RegionController::setLoop(const std::vector<te::Clip*>&
     if (first == nullptr || loopableCount == 0)
         return Result::failure("no_loop", "This region cannot loop.");
 
-    undo::beginTransaction(first->edit, enabled ? "Enable Region Looping"
-                                               : "Disable Region Looping");
+    struct Loop {
+        te::Clip* clip;
+        std::optional<te::TimePosition> end;
+    };
+    std::vector<Loop> loops; // measured before the first one changes the song's length
+    te::Clip* noRoom = nullptr;
 
-    for (auto* clip : clips)
-        if (clip != nullptr)
-            applyLoop(*clip, enabled);
+    if (enabled) {
+        for (auto* clip : clips) {
+            if (clip == nullptr || ! clip->canLoop() || clip->isLooping())
+                continue;
+            if (const auto end = loopEnd(*clip); end.has_value())
+                loops.push_back({ clip, end });
+            else
+                noRoom = clip;
+        }
 
-    return Result::success();
+        if (loops.empty())
+            return noRoom == nullptr ? Result::success()
+                                     : Result::failure("no_room", noRoom->getName() + " has no room to loop: another region follows at once.");
+    }
+
+    undo::beginTransaction(first->edit, enabled ? "Loop Regions" : "Stop Looping");
+
+    if (! enabled) {
+        for (auto* clip : clips)
+            if (clip != nullptr)
+                applyLoop(*clip, false);
+        return Result::success();
+    }
+
+    for (const auto& loop : loops) {
+        applyLoop(*loop.clip, true);
+        if (loop.clip->isLooping())
+            loop.clip->setLength(*loop.end - loop.clip->getPosition().getStart(), true);
+    }
+
+    return Result::success(noRoom != nullptr && clips.size() > 1
+                               ? "A region that another one follows at once has no room to loop. Join them first to loop them together."
+                               : juce::String());
 }
 
 RegionController::Result RegionController::rename(te::Clip& clip, const juce::String& name)

@@ -27,6 +27,7 @@
 #include "engine/PunchController.h"
 #include "engine/SongSketch.h"
 #include "engine/TempoGrid.h"
+#include "engine/RegionController.h"
 #include "engine/TempoMapController.h"
 #include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
@@ -2416,7 +2417,17 @@ void ArrangeTimelineComponent::toggleLoopSelection()
     if (clips.isEmpty())
         return;
 
-    controller->toggleClipLooping(clips);
+    std::vector<te::Clip*> loopable;
+    bool anyUnlooped = false;
+    for (auto* clip : clips)
+        if (clip->canLoop()) {
+            loopable.push_back(clip);
+            anyUnlooped = anyUnlooped || ! clip->isLooping();
+        }
+
+    const auto result = RegionController::setLoop(loopable, anyUnlooped);
+    if (result.message.isNotEmpty() && onNotice)
+        onNotice(result.message);
     if (onEditChanged)
         onEditChanged();
     repaint();
@@ -2442,12 +2453,13 @@ void ArrangeTimelineComponent::joinSelection()
     if (edit == nullptr || controller == nullptr)
         return;
 
-    const auto clips = getSelectedClips();
-    if (clips.size() < 2)
-        return;
+    const auto result = controller->joinClips(getSelectedClips());
+    if (result.problem.isNotEmpty() && onNotice)
+        onNotice(result.problem);
 
-    if (auto* joined = controller->joinMidiClips(clips)) {
-        setSingleClipSelection(joined->itemID);
+    if (! result.regions.empty()) {
+        setSingleClipSelection(result.regions.front());
+        selectedClipIds = result.regions;
         clearMarqueeRange();
         if (onEditChanged)
             onEditChanged();
@@ -4936,17 +4948,9 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     const auto flexMode = waveClip != nullptr ? FlexController::getMode(*waveClip)
                                               : FlexController::Mode::off;
 
-    // Check if >= 2 MIDI clips on same track are selected for Join
-    int midiCountOnSameTrack = 0;
-    te::Track* firstMidiTrack = nullptr;
-    for (auto* c : getSelectedClips()) {
-        if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
-            if (firstMidiTrack == nullptr)
-                firstMidiTrack = mc->getTrack();
-            if (mc->getTrack() == firstMidiTrack)
-                ++midiCountOnSameTrack;
-        }
-    }
+    const auto selection = getSelectedClips();
+    const auto onThisTrack = std::count_if(selection.begin(), selection.end(),
+                                           [&clip](const te::Clip* other) { return other->getTrack() == clip.getTrack(); });
 
     juce::PopupMenu menu;
     menu.addItem(1, withShortcutHint("Cut", "kantus.edit.cut"));
@@ -4959,8 +4963,7 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     menu.addSeparator();
     menu.addItem(7, withShortcutHint("Loop", "kantus.edit.toggleLoopRegions"), clip.canLoop(), isLooping);
     menu.addItem(8, withShortcutHint("Mute", "kantus.edit.toggleMuteRegions"), true, isMuted);
-    if (isMidi)
-        menu.addItem(9, withShortcutHint("Join Regions", "kantus.edit.joinRegions"), midiCountOnSameTrack >= 2);
+    menu.addItem(9, withShortcutHint("Join Regions", "kantus.edit.joinRegions"), onThisTrack >= 2);
     menu.addItem(10, withShortcutHint("Cycle the Selection", "kantus.edit.cycleToSelection"));
     if (isMidi) {
         menu.addItem(11, "Open in Piano Roll");
@@ -11317,7 +11320,15 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             }
             const auto& st = initialClipStates.front();
             if (auto* clip = te::findClipForID(*edit, st.clipId)) {
-                const double newEndB = std::max(st.startBeat + kMinClipBeats, snappedBeat);
+                double newEndB = std::max(st.startBeat + kMinClipBeats, snappedBeat);
+                // A loop stops where the next region of the track begins.
+                if (const auto* owner = clip->getClipTrack()) {
+                    const double oneRound = st.startBeat + (st.wasLooping ? st.loopLengthBeats : st.lengthBeats);
+                    for (const auto* other : owner->getClips())
+                        if (const double next = other->getStartBeat().inBeats();
+                            other != clip && next > oneRound - kBeatEpsilon)
+                            newEndB = std::min(newEndB, next);
+                }
                 const auto startT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(st.startBeat));
                 const auto endT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newEndB));
                 const auto newLen = endT - startT;

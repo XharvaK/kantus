@@ -523,13 +523,13 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.edit.selectAll", "Select All", "Edit",
                     "Select every region in the song.", { ctrlKey('A') }));
     add(makeCommand("kantus.edit.joinRegions", "Join Regions", "Edit",
-                    "Join the selected MIDI regions into one region.", { ctrlKey('J') }));
+                    "Make one region of the selected ones on a track: notes, or recordings.", { ctrlKey('J') }));
     add(makeCommand("kantus.edit.repeatRegions", "Repeat...", "Edit",
                     "Repeat the selected regions after themselves.", { ctrlKey('R') }));
     add(makeCommand("kantus.edit.toggleMuteRegions", "Mute Regions", "Edit",
                     "Mute or unmute the selected regions.", { ctrlKey('M') }));
     add(makeCommand("kantus.edit.toggleLoopRegions", "Loop Regions", "Edit",
-                    "Repeat the selected regions until the next region.", { key('L') }));
+                    "Repeat the selected regions until the next region, or to the end of the song.", { key('L') }));
     add(makeCommand("kantus.edit.cycleToSelection", "Cycle the Selection", "Edit",
                     "Set the cycle to the selected regions.", { ctrlKey('U') }));
     add(makeCommand("kantus.edit.quantize", "Quantize", "Edit",
