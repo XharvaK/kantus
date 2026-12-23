@@ -147,10 +147,10 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
     }
 
     if (playersIn(now).isEmpty()) {
-        if (aurisHere)
-            steps.push_back(askStep("Add bass and drums",
-                                    "Add a bass player and a drummer that fit what I just recorded on \"" + track + "\"" + where
-                                        + ", and have them write their parts there."));
+        NextStep band;
+        band.label = "Add bass and drums";
+        band.what = NextStep::Do::band;
+        steps.push_back(std::move(band));
     } else if (const auto silent = playersWithout(now, region.startBeat, region.endBeat); ! silent.isEmpty()) {
         steps.push_back(writeStep(silent.size() == 1 ? "Let " + nameOf(now, silent[0]) + " play along"
                                                      : juce::String("Let the players play along"),
@@ -240,7 +240,10 @@ std::vector<NextStep> nextStepsAfter(const SongPicture& before, const SongPictur
                 const bool isNew = std::none_of(before.sections.begin(), before.sections.end(), [&section](const auto& old) {
                     return old.text == section.text;
                 });
-                const auto silent = playersWithout(now, section.beat, section.endBeat);
+                auto silent = playersIn(now);
+                for (const auto& [id, region] : now.regions)
+                    if (overlap(region.startBeat, region.endBeat, section.beat, section.endBeat) > 0.0)
+                        silent.removeString(region.trackId);
 
                 if (isNew && ! silent.isEmpty()) {
                     steps.push_back(writeStep("Write the parts for " + section.text, silent, section.beat, section.endBeat,
@@ -266,10 +269,19 @@ void NextSteps::setEnabled(bool shouldSuggest)
     clear();
 }
 
+void NextSteps::choose(const NextStep& step)
+{
+    offerAgain = step.what == NextStep::Do::tempo;
+    clear();
+}
+
 void NextSteps::songReplaced()
 {
     started = false;
+    offerAgain = false;
     update.clear();
+    tempo.clear();
+    loneRecording.clear();
     clear();
 }
 
@@ -284,14 +296,17 @@ void NextSteps::show(bool quiet)
     const bool wasShown = ! shown.empty();
     auto wanted = steps;
 
-    // What no longer fits comes first, for as long as it doesn't.
-    if (update.isNotEmpty()) {
-        NextStep step;
-        step.label = update;
-        step.what = NextStep::Do::update;
-        wanted.insert(wanted.begin(), std::move(step));
-        wanted.resize(std::min(wanted.size(), static_cast<std::size_t>(maxSteps)));
-    }
+    // What no longer fits comes first, for as long as it doesn't. The tempo comes before anyone
+    // else plays, because their bars depend on it.
+    for (const auto& [label, what] : { std::pair { tempo, NextStep::Do::tempo }, std::pair { update, NextStep::Do::update } })
+        if (label.isNotEmpty()) {
+            NextStep step;
+            step.label = label;
+            step.what = what;
+            step.regionId = what == NextStep::Do::tempo ? loneRecording : juce::String();
+            wanted.insert(wanted.begin(), std::move(step));
+        }
+    wanted.resize(std::min(wanted.size(), static_cast<std::size_t>(maxSteps)));
 
     const bool replaced = quiet && ! wanted.empty()
                           && (shown.size() != wanted.size()
@@ -328,7 +343,15 @@ void NextSteps::tick()
         aurisHere = studio.isAurisHere();
 
         // What Auris did has a card of its own, with its own buttons.
-        steps = started && ! talking ? nextStepsAfter(last, now, aurisHere, studio.barsFor) : std::vector<NextStep> {};
+        if (! offerAgain)
+            before = std::move(last);
+        offerAgain = false;
+        steps = started && ! talking ? nextStepsAfter(before, now, aurisHere, studio.barsFor) : std::vector<NextStep> {};
+
+        const auto alone = now.regions.size() == 1 && now.regions.begin()->second.recording && now.regions.begin()->second.takes == 0
+                               ? now.regions.begin()->first : juce::String();
+        if (alone != loneRecording)
+            loneRecording = started && before.regions.empty() ? alone : juce::String();
         last = std::move(now);
         signature = current;
         started = true;
@@ -339,6 +362,7 @@ void NextSteps::tick()
     }
 
     update = studio.partsToUpdate ? studio.partsToUpdate() : juce::String();
+    tempo = studio.tempoLabel && loneRecording.isNotEmpty() ? studio.tempoLabel(loneRecording) : juce::String();
     show(! talking);
 }
 

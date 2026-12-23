@@ -102,6 +102,8 @@ constexpr Example kUnderstood[] {
     { "add an echo", "Add echo to Funky Bass" },
     { "the chorus starts here", "Start the section \"Chorus\" at bar 9" },
     { "start the chorus here", "Start the section \"Chorus\" at bar 9" },
+    { "chorus from bar 5", "Start the section \"Chorus\" at bar 5" },
+    { "verse 2 at bar 17", "Start the section \"Verse 2\" at bar 17" },
     { "new bridge at bar 29", "Start the section \"Bridge\" at bar 29" },
     { "put an outro after the last verse", "Start the section \"Outro\" at bar 29" },
     { "rename the drums to Big Kit", "Rename Drums to Big Kit" },

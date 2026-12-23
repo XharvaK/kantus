@@ -5,6 +5,7 @@
 #include "engine/LibraryManifest.h"
 #include "engine/PatchLibrary.h"
 #include "engine/SessionSafety.h"
+#include "ui/RecordingTempo.h"
 #include "ui/AppearanceSettings.h"
 #include "ui/CommandRegistry.h"
 #include "ui/ControlBarModel.h"
@@ -927,6 +928,7 @@ private:
     std::unique_ptr<RightPaneHost> rightPane;
     std::unique_ptr<AskLineComponent> askLine;
     std::unique_ptr<SpokenRequest> spokenRequest;
+    RecordingTempo recordingTempo;
     std::unique_ptr<NextSteps> nextSteps;
     std::unique_ptr<MagentaParts> magentaParts;
     std::unique_ptr<AurisCard> aurisCard;

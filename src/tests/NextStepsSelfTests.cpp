@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/ProjectController.h"
+#include "engine/HeardTempo.h"
 #include "ui/AskLineComponent.h"
 #include "ui/AurisSettings.h"
 #include "ui/CommandRegistry.h"
@@ -100,16 +101,17 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         const auto steps = after(before, now);
         report("a first recording offers a band, another sound and notes",
                labelsOf(steps) == juce::StringArray("Add bass and drums", "Play it on another instrument", "Turn it into notes"), labelsOf(steps));
-        report("the request names the track and the bars",
-               steps.size() == 3 && steps[0].what == Do::ask && steps[0].words.contains("\"Guitar\" in bars 5 to 12")
+        report("the band needs no Auris, and the others open that recording",
+               steps.size() == 3 && steps[0].what == Do::band
                    && steps[1].what == Do::otherSound && steps[1].regionId == "10"
                    && steps[2].what == Do::toNotes && steps[2].regionId == "10");
         auto oneTake = before;
         oneTake.addRegion("1/a", "1", 16.0, 48.0, 1);
-        report("a single take has no region to open, so nothing offers to", after(before, oneTake, false).empty());
+        report("a single take has no region to open, so nothing offers to",
+               labelsOf(after(before, oneTake, false)) == juce::StringArray("Add bass and drums"));
         const auto alone = after(before, now, false);
         report("without Auris only what works without Auris is offered",
-               labelsOf(alone) == juce::StringArray("Play it on another instrument", "Turn it into notes"), labelsOf(alone));
+               labelsOf(alone) == labelsOf(steps), labelsOf(alone));
     }
 
     {
@@ -235,10 +237,14 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         next.tick();
         report("Play hides them and Stop brings them back", gone && next.getShown().size() == 3 && changes == 3);
 
+        song.addRegion("16", "1", 200.0, 232.0, 0, true);
+        signature = "b2";
+        next.tick();
+        const bool both = labelsOf(next.getShown()) == juce::StringArray("Add bass and drums", "Tighten the timing");
         here = false;
         next.tick();
         report("when Auris leaves, only what works without Auris stays",
-               labelsOf(next.getShown()) == juce::StringArray("Play it on another instrument", "Turn it into notes"), labelsOf(next.getShown()));
+               both && labelsOf(next.getShown()) == juce::StringArray("Add bass and drums"), labelsOf(next.getShown()));
 
         here = true;
         talking = true;
@@ -252,7 +258,7 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         song.addRegion("13", "1", 96.0, 128.0);
         signature = "d";
         next.tick();
-        next.clear();
+        next.choose(next.getShown().front());
         next.tick();
         report("a chosen step takes the others away", next.getShown().empty());
 
@@ -275,13 +281,99 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         signature = "f";
         next.tick();
         const bool first = next.getShown().size() == 3 && next.getShown()[0].label == "Update Bass";
-        next.clear();
+        next.choose(next.getShown()[1]);
         next.tick();
         report("a part that no longer fits is offered first, until it fits",
                offered && first && labelsOf(next.getShown()) == juce::StringArray("Update Bass"), labelsOf(next.getShown()));
         update.clear();
         next.tick();
         report("and not after that", next.getShown().empty());
+    }
+
+    {
+        // The only recording in a song may bring its own tempo.
+        Song song;
+        juce::String signature = "a", tempo;
+        NextSteps::Studio studio;
+        studio.signature = [&signature] { return signature; };
+        studio.picture = [&song] { return song.picture; };
+        studio.isBusy = [] { return false; };
+        studio.isAurisTalking = [] { return false; };
+        studio.isAurisHere = [] { return false; };
+        studio.barsFor = bars;
+        studio.tempoLabel = [&tempo](const juce::String& id) { return id == "10" ? tempo : juce::String(); };
+        NextSteps next(std::move(studio));
+        next.tick();
+        song.addRegion("10", "1", 0.0, 40.0);
+        signature = "b";
+        next.tick();
+        const bool before = next.getShown().size() == 3 && next.getShown()[0].what == Do::band;
+        tempo = "Set the song to its tempo, 96";
+        next.tick();
+        report("a lone recording's tempo is offered first, once it is known",
+               before && labelsOf(next.getShown()) == juce::StringArray(tempo, "Add bass and drums", "Play it on another instrument")
+                   && next.getShown()[0].what == Do::tempo && next.getShown()[0].regionId == "10", labelsOf(next.getShown()));
+
+        next.choose(next.getShown().front());
+        tempo.clear();
+        song.picture.regions["10"].endBeat = 32.0;
+        signature = "c";
+        next.tick();
+        report("after the tempo the rest is offered again", next.getShown().size() == 3 && next.getShown()[0].what == Do::band,
+               labelsOf(next.getShown()));
+
+        tempo = "Set the song to its tempo, 96";
+        song.addRegion("11", "1", 32.0, 64.0);
+        signature = "d";
+        next.tick();
+        report("with something else in the song it isn't", next.getShown().empty() || next.getShown()[0].what != Do::tempo,
+               labelsOf(next.getShown()));
+    }
+
+    {
+        // Five seconds of nothing, a pickup beat, and then clicks at 96 with a strong first beat.
+        juce::AudioBuffer<float> audio(2, 48000 * 45);
+        audio.clear();
+        const double beat = 60.0 / 96.0;
+        for (int i = -1; 5.0 + beat * (i + 2) < 45.0; ++i)
+            for (int s = 0; s < 4800; ++s) {
+                const float level = (i % 4 == 0 ? 0.8f : 0.35f) * std::exp(-static_cast<float>(s) / 900.0f);
+                const float wave = level * std::sin(static_cast<float>(s) * (i % 4 == 0 ? 0.02f : 0.12f));
+                for (int ch = 0; ch < 2; ++ch)
+                    audio.setSample(ch, static_cast<int>(48000.0 * (5.0 + beat * (i + 1))) + s, wave);
+            }
+
+        AudioSession own(false);
+        auto& project = own.getProjectController();
+        project.resetToEmptyProject(own.getPluginHostManager());
+        auto& edit = own.getEdit();
+        auto* guitar = project.addAudioTrack("Guitar");
+        const juce::TemporaryFile file(".wav");
+        juce::WavAudioFormat wav;
+        if (auto stream = file.getFile().createOutputStream())
+            if (std::unique_ptr<juce::AudioFormatWriter> writer { wav.createWriterFor(stream.release(), 48000.0, 2, 24, {}, 0) })
+                writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
+        auto* clip = guitar != nullptr ? dynamic_cast<te::WaveAudioClip*>(project.importAudioFile(*guitar, file.getFile(), 0.0)) : nullptr;
+        const auto tempo = findHeardTempo(audio, 48000.0, 4, false);
+        report("the tempo of a recording is heard", tempo.has_value() && std::abs(tempo->bpm - 96.0) < 0.5 && tempo->beatsPerBar == 4,
+               { tempo.has_value() ? juce::String(tempo->bpm, 2) + ", first bar " + juce::String(tempo->firstBarSeconds, 3) : juce::String("none") });
+
+        if (clip != nullptr && tempo.has_value()) {
+            const auto end = clip->getPosition().getEnd();
+            const bool fitted = fitSongToRecording(*clip, *tempo);
+            const auto place = clip->getPosition();
+            // Where the clicks are now, in beats.
+            const double click = edit.tempoSequence.toBeats(place.getStart() + te::TimeDuration::fromSeconds(5.0 + beat - place.getOffset().inSeconds())).inBeats();
+            report("the song takes its tempo, its beats fall on the song's, and the silence before it is gone",
+                   fitted && std::abs(edit.tempoSequence.getBpmAt(te::TimePosition()) - tempo->bpm) < 0.01
+                       && std::abs(click - std::round(click)) < 0.08 && place.getStart().inSeconds() < 2.6 && place.getEnd() < end
+                       && place.getOffset().inSeconds() > 2.0,
+                   { "click at beat " + juce::String(click, 3) + ", start " + juce::String(place.getStart().inSeconds(), 3) + ", offset "
+                     + juce::String(place.getOffset().inSeconds(), 3) });
+            edit.getUndoManager().undo();
+            report("one Undo takes it back", std::abs(edit.tempoSequence.getBpmAt(te::TimePosition()) - 120.0) < 0.01
+                                                 && clip->getPosition().getOffset().inSeconds() < 0.001);
+        }
     }
 
     {
@@ -322,12 +414,12 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         next.tick();
         auto& line = view.getAskLine();
         report("in the window, a new recording puts its buttons beside the line",
-               clip != nullptr && line.getNumNextStepsShown() == 2
-                   && line.getNextStepButton(0).getButtonText() == "Play it on another instrument",
+               clip != nullptr && line.getNumNextStepsShown() == 3
+                   && line.getNextStepButton(1).getButtonText() == "Play it on another instrument",
                labelsOf(next.getShown()));
 
-        if (line.getNumNextStepsShown() == 2 && line.onNextStep) {
-            line.onNextStep(0);
+        if (line.getNumNextStepsShown() == 3 && line.onNextStep) {
+            line.onNextStep(1);
             const auto* dialog = view.getRecordingDialogForTest();
             report("pressing it opens Convert Audio, and the buttons go",
                    dialog != nullptr && dialog->getSection() == RecordingDialog::Section::generatedAudio

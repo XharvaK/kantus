@@ -3,7 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiWorkflow.h"
 #include "engine/FreezeController.h"
-#include "engine/JamTempo.h"
+#include "engine/HeardTempo.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPlugins.h"
@@ -3081,7 +3081,7 @@ bool KomitesController::keepJam (const juce::Array<te::AudioTrack*>& players, do
     return true;
 }
 
-bool KomitesController::placeJam (JamFiles& files, const JamTempo* tempo, KeptJam& result)
+bool KomitesController::placeJam (JamFiles& files, const HeardTempo* tempo, KeptJam& result)
 {
     auto& edit = *impl->edit;
     undo::beginTransaction (edit, "Keep Jam");
@@ -3093,31 +3093,13 @@ bool KomitesController::placeJam (JamFiles& files, const JamTempo* tempo, KeptJa
 
         if (tempo != nullptr)
         {
-            TempoMapController map (edit);
-            const auto tracks = te::getAudioTracks (edit);
-            const bool startsSong = map.getNumTempoPoints() == 1 && map.getNumSignaturePoints() == 1
-                                    && std::all_of (tracks.begin(), tracks.end(), [] (auto* track) { return track->getClips().isEmpty(); });
-            const auto meter = map.getSignatureAtBeat (0.0);
-
-            if (startsSong && meter.numerator != tempo->beatsPerBar)
-                map.setSignatureAtBeat (0.0, tempo->beatsPerBar, 4);
-
-            ok = map.setTempoAtBeat (0.0, tempo->bpm).ok;
-
             // The jam's first bar goes on a bar line, and nothing before it is lost.
-            const auto timeOfBar = [&] (int bar)
-            {
-                return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (map.getBeatForBarNumber (bar))).inSeconds();
-            };
-
+            const auto tracks = te::getAudioTracks (edit);
+            const bool startsSong = std::all_of (tracks.begin(), tracks.end(), [] (auto* track) { return track->getClips().isEmpty(); });
             const double before = tempo->firstBarSeconds < 0.03 ? 0.0 : tempo->firstBarSeconds;
-            const double earliest = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (files.startBeat)).inSeconds();
-            int bar = map.getBarNumberForBeat (files.startBeat);
-
-            while (timeOfBar (bar) < earliest + before - 0.001)
-                ++bar;
-
-            start = te::TimePosition::fromSeconds (timeOfBar (bar) - before);
+            const auto bar = giveSongTempo (edit, *tempo, files.startBeat, before, startsSong);
+            ok = bar.has_value();
+            start = te::TimePosition::fromSeconds (bar.value_or (before) - before);
         }
 
         const te::TimeRange range { start, start + te::TimeDuration::fromSeconds (files.seconds) };
@@ -3249,18 +3231,19 @@ void KomitesController::giveSongTempoOf (const KeptJam& kept, std::function<void
         for (const auto& [id, file] : files->outputs)
             add (file);
 
-        const auto tempo = findJamTempo (mix, rate, beatsPerBar, [listening] { return ! listening->load(); });
+        const bool several = files->outputs.size() + (files->input != juce::File() ? 1u : 0u) > 1;
+        const auto tempo = findHeardTempo (mix, rate, beatsPerBar, several, [listening] { return ! listening->load(); });
 
         juce::MessageManager::callAsync ([this, files, listening, weak, tempo, done]
         {
             if (auto aliveFlag = weak.lock(); aliveFlag != nullptr && *aliveFlag)
-                finishJamTempo (files, listening, tempo.has_value() ? std::make_shared<JamTempo> (*tempo) : nullptr, done);
+                finishJamTempo (files, listening, tempo.has_value() ? std::make_shared<HeardTempo> (*tempo) : nullptr, done);
         });
     });
 }
 
 void KomitesController::finishJamTempo (std::shared_ptr<JamFiles> files, std::shared_ptr<std::atomic<bool>> listening,
-                                        std::shared_ptr<JamTempo> tempo, std::function<void (double, int)> done)
+                                        std::shared_ptr<HeardTempo> tempo, std::function<void (double, int)> done)
 {
     if (! listening->load())
         return; // a newer jam was kept

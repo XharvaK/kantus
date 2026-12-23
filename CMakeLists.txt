@@ -396,6 +396,7 @@ add_library(kantus_core STATIC
     src/ui/NextSteps.h
     src/ui/MagentaParts.cpp
     src/ui/NextSteps.cpp
+    src/ui/RecordingTempo.cpp
     src/ui/AurisCard.h
     src/ui/AurisCard.cpp
     src/ui/AurisWork.cpp
@@ -526,7 +527,7 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiBenchmark.cpp
     src/engine/HumHarmonizer.h
     src/engine/HumHarmonizer.cpp
-    src/engine/JamTempo.cpp
+    src/engine/HeardTempo.cpp
     src/engine/SungRhythm.cpp
 )
 

@@ -70,7 +70,7 @@
 namespace kantus {
 class AudioSession;
 class ProjectController;
-struct JamTempo;
+struct HeardTempo;
 }
 
 namespace kantus::komites {
@@ -405,11 +405,11 @@ private:
     void timerCallback() override;
 
     /** Puts a kept jam into the song in one step, at the song's tempo or at its own. */
-    bool placeJam (JamFiles& files, const JamTempo* tempo, KeptJam& result);
+    bool placeJam (JamFiles& files, const HeardTempo* tempo, KeptJam& result);
     /** Nothing was changed since it was kept. */
     bool isJamUntouched (const JamFiles& files) const;
     void finishJamTempo (std::shared_ptr<JamFiles> files, std::shared_ptr<std::atomic<bool>> listening,
-                         std::shared_ptr<JamTempo> tempo, std::function<void (double, int)> done);
+                         std::shared_ptr<HeardTempo> tempo, std::function<void (double, int)> done);
 
     struct Impl;
     std::unique_ptr<Impl> impl;

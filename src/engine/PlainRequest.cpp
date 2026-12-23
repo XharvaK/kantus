@@ -732,6 +732,9 @@ Request section(const juce::String& s, const SongFacts& facts)
     if (! caught)
         caught = fits(s, "(intro|verse|pre chorus|prechorus|chorus|hook|bridge|break|breakdown|build|build up|drop|solo|interlude|outro|ending)"
                          "(?: (\\d+))? (?:starts|begins|goes)(?: here)?(?: (?:at|from|in) bar (\\d+))?");
+    if (! caught)
+        caught = fits(s, "(intro|verse|pre chorus|prechorus|chorus|hook|bridge|break|breakdown|build|build up|drop|solo|interlude|outro|ending)"
+                         "(?: (\\d+))? (?:at|from) bar (\\d+)");
     std::optional<Section> after;
     if (! caught) {
         caught = fits(s, "(?:put|add|start|insert|make)(?: new)? "

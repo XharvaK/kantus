@@ -7062,6 +7062,7 @@ void MainComponent::setUpNextSteps()
     };
     studio.barsFor = [this](double startBeat, double endBeat) { return barsFor(session.getEdit(), startBeat, endBeat); };
     studio.partsToUpdate = [this] { return magentaParts->getUpdateLabel(magentaParts->getMisfits()); };
+    studio.tempoLabel = [this](const juce::String& regionId) { return recordingTempo.labelFor(session.getEdit(), regionId); };
     studio.changed = [this] {
         juce::StringArray labels;
 
@@ -7079,7 +7080,7 @@ void MainComponent::setUpNextSteps()
         if (! juce::isPositiveAndBelow(index, static_cast<int>(shown.size())))
             return;
 
-        nextSteps->clear();
+        nextSteps->choose(shown[static_cast<std::size_t>(index)]);
         doNextStep(shown[static_cast<std::size_t>(index)]);
     };
 }
@@ -7088,6 +7089,20 @@ void MainComponent::doNextStep(const NextStep& step)
 {
     if (step.what == NextStep::Do::ask) {
         sendToAuris(step.words, {});
+        return;
+    }
+
+    if (step.what == NextStep::Do::band) {
+        if (const auto band = PlainRequest::understand("add drums and bass", SongFacts::of(session, {})))
+            doPlainRequest(*band);
+        return;
+    }
+
+    if (step.what == NextStep::Do::tempo) {
+        if (recordingTempo.apply(session.getEdit(), step.regionId)) {
+            refreshAfterCommand();
+            showNotice("The song follows your recording now.");
+        }
         return;
     }
 
@@ -9512,6 +9527,8 @@ void MainComponent::onEditReplaced(te::Edit&)
 
     if (nextSteps != nullptr)
         nextSteps->songReplaced();
+
+    recordingTempo.forget();
 
     lastRegionInspectorClipIds.clear();
     hasControlBarTimerState = false;
