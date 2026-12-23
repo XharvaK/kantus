@@ -1,17 +1,20 @@
 # Kantus
 
-An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x64, built on [Tracktion Engine](https://github.com/Tracktion/tracktion_engine) and [JUCE 9](https://juce.com/) (Direct2D backend) with ASIO support, live model-driven session players (**Komites Live**), and an integrated AI studio assistant (**Auris**).
+An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x64, built on [Tracktion Engine](https://github.com/Tracktion/tracktion_engine) and [JUCE 9](https://juce.com/) (Direct2D backend) with ASIO support, session players that an AI model plays (**Magenta**), a line you type or speak plain words into, and an integrated AI studio assistant (**Auris**).
 
 ## Architecture Overview
 
 - **DAW & Audio Engine (`src/engine/`):** C++20 engine built around Tracktion Engine, JUCE 9.0.5 Direct2D, and the Steinberg ASIO SDK. Supports ASIO and WASAPI audio hardware, VST3 plugin hosting, SFZ/SF2 sample playback, clip editing, chord/marker tracks, and offline rendering (`MIDI C3 = 60`).
-- **Komites Live (`src/engine/Komites*`, `engine/komites_live/`):** session players that play audio live. Each player is an audio track with a role (bass, drums or other) and a style (a preset or free text). A headless engine runs Magenta RealTime 3 on the GPU and answers what the player hears about 240 ms ahead of the beat, through shared-memory audio rings and a JSON control pipe (`docs/komites-live-protocol.md`).
+- **From an idea to a song (`src/ui/views/StartScreen*`, `src/engine/SongSketch*`):** hum or beatbox, describe it in words, record first, or jam. Kantus finds the tempo, the bar lines and the chords, and a band writes its parts around them.
+- **Plain words (`src/engine/Plain*`):** the line at the bottom understands everyday requests by itself, such as "make the bass louder in the chorus", "12 bar blues in A", "add claps in the chorus" or "fade out at the end", and does each as one Undo. What it can't do goes to Auris.
+- **Magenta players (`src/engine/Komites*`, `engine/komites_live/`; "Komites" in the code):** each player is an audio track with a role (bass, drums or other) and a sound (one from the list, one of your own, or free text). It writes its part into the song, or plays along live. A headless engine runs Magenta RealTime 3 on the GPU. Live, it answers what the player hears about 240 ms ahead of the beat, through shared-memory audio rings and a JSON control pipe (`docs/komites-live-protocol.md`).
+  - A band writes in order: drums, then a bass that hears them, then the rest. When chords, sections or styles change, the bars that no longer fit are marked, and one button writes just those again.
   - Players hear the rest of the song (or named tracks), and with the transport stopped they jam with live input.
   - Every pass can become a take: arm and record for one take per pass or per cycle lap, or keep the last pass afterwards. A jam's last minutes can be kept as an input track and a take.
   - Up to two players live at once, run together as one batched step.
-  - The engine and its model are installed separately; Kantus finds them through its Komites Live settings page.
+  - The engine and its model are installed separately; Kantus finds them through Magenta > Magenta Settings.
 - **Curated Soundbank (`resources/patches/`):** 90 curated `.kpatch` instrument strips, backed by 23 locally fetched open SFZ/SF2 sample libraries and free VST3 instruments (`Surge XT`, `OB-Xf`, `Dexed`, `Shortcircuit XT`).
-- **Auris Studio Assistant (`resources/capabilities/`):** Built-in command and MCP control surface (`CommandService`, `McpToolCatalog`) that inspects project state, creates and steers Komites players (`live.*`), builds chord progressions, and arranges songs.
+- **Auris Studio Assistant (`resources/capabilities/`):** Built-in command and MCP control surface (`CommandService`, `McpToolCatalog`) that inspects project state, creates and steers Magenta players (`live.*`), builds chord progressions, and arranges songs.
 - **UI & Design System (`src/ui/`):** JUCE Direct2D interface driven by tokens synced from `Norma` (`src/ui/tokens/norma_core.hpp`, `src/ui/tokens/kantus.hpp`).
 
 ## Repository Layout
@@ -19,8 +22,8 @@ An offline-first, native C++20 Digital Audio Workstation (DAW) for Windows 11 x6
 ```text
 Kantus/
 |- src/
-|  |- engine/                 # DAW session, Komites Live host, patch/DSP layer
-|  |- ui/                     # JUCE 9 Direct2D views, Komites player tab, Inspector, Norma tokens
+|  |- engine/                 # DAW session, Magenta host, plain words, patch/DSP layer
+|  |- ui/                     # JUCE 9 Direct2D views, Magenta player tab, Inspector, Norma tokens
 |  |- tests/                  # Automated self-test suites (--self-test --self-test-suite=<names>)
 |- resources/
 |  |- patches/                # 90 curated .kpatch mixer + instrument strips
@@ -67,8 +70,8 @@ After building, run hardware, UI, and self-test checks from the repository root:
 # Scan installed VST3 plugins
 .\build\Kantus_artefacts\RelWithDebInfo\Kantus.exe --scan-vst3
 
-# Run the Komites Live self-test suites
-.\build\KantusTests_artefacts\RelWithDebInfo\KantusTests.exe --self-test --self-test-suite=live-protocol,live-timing,live-service,live-capture,live-jam,live-ui
+# Run some of the self-test suites
+.\build\KantusTests_artefacts\RelWithDebInfo\KantusTests.exe --self-test --self-test-suite=live-protocol,live-service,live-ui,plain-request,said-and-heard
 
 # Play a backing through the real engine for a minute and report frame times (needs the GPU)
 .\build\KantusTests_artefacts\RelWithDebInfo\KantusTests.exe --live-gpu-check --input backing.wav --preset bass_slap --seconds 60
@@ -79,7 +82,7 @@ After building, run hardware, UI, and self-test checks from the repository root:
 
 ## Roadmap Focus
 
-- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, open SFZ/SF2 + VST3 soundbank, audio to MIDI, and Komites Live: live players with takes, Jam, two players at once, section styles, Auris steering, converting takes to MIDI, and Song Sketch: a hum becomes a song with a live band.
+- **Completed:** Tracktion Engine + ASIO + JUCE 9 Direct2D foundation, open SFZ/SF2 + VST3 soundbank, audio to MIDI, and Magenta: players that write their parts or play live, takes, Jam, a style for each section, converting takes to MIDI, and a hum that becomes a song with a band. Everyday requests in plain words, and Auris for the rest.
 - **Up Next:** hands-on testing in real sessions, and the fixes it brings.
 
 ## Licensing

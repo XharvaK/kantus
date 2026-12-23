@@ -7,6 +7,8 @@
 1. **Measure:** `analysis.measureEdit` for loudness and peaks, `analysis.masking` for the pairs that may clash (kick and bass, voice and keys, voice and guitars), `analysis.renderEvidence` for harshness or squashed drums.
 2. **Check for automation:** `automation.getTrackMode`. A track with volume automation keeps its fader: use `mixer.setTrim`.
 3. **Change little, in this order:** level, then EQ, then dynamics, then space. One reverb or delay on a send for several tracks beats one on each track.
+   - For a plain wish, take the plain command: `tone.change` for brighter, warmer or less muddy, `effect.amount` for more or less of an effect, `mix.duck` when a track should make room for another one.
+   - Louder in one section only is `level.change`. The fader stays where Doc put it.
 4. **Do it as one `batch.apply`.**
 5. **Measure again:** no clipped samples, true peak at -1.0 dBTP or lower, and the clash is gone. If not, correct it before you answer.
 6. **Answer** with what is different to the ear. Doc can compare with "Hear it before", so don't call it better: say what to listen for.

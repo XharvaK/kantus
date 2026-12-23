@@ -78,8 +78,8 @@ struct Example {
 
 /** The song is like that already. */
 constexpr Example kAlready[] {
-    { "make the chorus feel bigger", "The players are as full as they get in the Chorus already." },
-    { "make the intro calmer", "The players are as calm as they get in the Intro already." },
+    { "make the chorus feel bigger", "The players are as full as they get in the Chorus already. Try \"add claps in the Chorus\"." },
+    { "make the intro calmer", "The players are as calm as they get in the Intro already. Try \"no Night Rhodes in the Intro\"." },
     { "no drums in the intro", "Drums are silent in the Intro already." },
     { "guitar 1 plays in the verse", "Guitar 1 plays in the Verse (bar 5) already." },
     { "copy bars 1 to 4 to bar 3", "A copy of bars 1 to 4 can't start in bar 3, in the middle of it." },
@@ -368,6 +368,12 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
         const auto got = request.has_value() ? request->says : juce::String("nothing");
         report("\"" + juce::String(example.words) + "\" is answered: " + example.says + (got == example.says ? juce::String() : " (got " + got + ")"),
                got == example.says && request->nothingToDo && request->steps.empty());
+        // What it tells the user to try has to work.
+        if (const auto hint = got.fromFirstOccurrenceOf("Try \"", false, false).upToFirstOccurrenceOf("\"", false, false); hint.isNotEmpty()) {
+            const auto next = PlainRequest::understand(hint, song);
+            report("and \"" + hint + "\" does something: " + (next.has_value() ? next->says : juce::String("nothing")),
+                   next.has_value() && ! next->nothingToDo && ! next->steps.empty());
+        }
     }
 
     for (const auto* words : kLeftAlone) {

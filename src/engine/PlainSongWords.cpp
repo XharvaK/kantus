@@ -945,10 +945,22 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
         const bool everyone = who.isEmpty() || isEveryone(who);
         const auto players = everyone ? juce::String("The players") : listOf(namesOf(tracks));
         const bool many = everyone || several(tracks);
-        if (steps.empty())
-            return anyone ? Request(nothingToDo(players + (many ? " are" : " is") + " as " + (up ? "full" : "calm") + " as " + (many ? "they get" : "it gets")
-                                                + " in " + the(places) + " already."))
-                          : Request();
+        if (steps.empty()) {
+            if (! anyone)
+                return {};
+            // What would make it bigger or calmer still: one more player there, or one less.
+            juce::String hint;
+            juce::StringArray playing;
+            for (const auto& track : facts.tracks)
+                if (std::any_of(places.begin(), places.end(), [&](std::size_t place) { return at(track, place).sounds; }))
+                    playing.add(track.name);
+            if (up)
+                hint = juce::String("add ") + (playing.joinIntoString(" ").containsIgnoreCase("clap") ? "a tambourine" : "claps") + " in " + the(places);
+            else if (playing.size() > 1)
+                hint = "no " + playing[playing.size() - 1] + " in " + the(places);
+            return nothingToDo(players + (many ? " are" : " is") + " as " + (up ? "full" : "calm") + " as " + (many ? "they get" : "it gets")
+                               + " in " + the(places) + " already." + (hint.isNotEmpty() ? " Try \"" + hint + "\"." : juce::String()));
+        }
         const auto how = juce::String(up ? "fuller" : "calmer");
         return change(everyone ? "Make " + listed(places) + (up ? " bigger" : " calmer") : "Let " + players + " play " + how + " in " + listed(places),
                       players + (many ? " play " : " plays ") + how + " in " + the(places) + " now."

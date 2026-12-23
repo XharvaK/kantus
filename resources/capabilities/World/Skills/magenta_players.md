@@ -20,12 +20,13 @@ Every part is a take on the player's track. A new one goes beside the old ones a
    - `variation`: how much it strays.
 4. Choose whom it hears with `listensTo`. An empty list is the whole song and nearly always right. A bass that hears only the drums locks tighter.
 5. For another style in one section, or a rest, use `live.sectionStyle`, or `live.arrange` for many at once.
-6. `live.write` the parts that changed.
+6. `live.write` with `changed: true` writes just the bars that no longer fit, for one player or for all of them. A player that `live.band` made has written its part already.
 
 ## Good to know
 
 - **Two versions to compare:** two `live.write` calls for the same place, each with its own `style`. The player's own style stays as it is.
 - **A part that is not right:** change one thing in the style and write it again. The same words give a new idea too.
+- **Who plays where:** `track.rest` silences any track in a section, recordings included, and a player then rests there too.
 - **Notes from a part:** `live.toMidi`, for another instrument or to edit single notes.
 - **A part that must stay exactly like this:** `live.freeze`.
 - A player that is frozen, or rests in a section, writes nothing there.
