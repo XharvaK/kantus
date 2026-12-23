@@ -1072,6 +1072,30 @@ void runInstrumentSoundSelfTests(AudioSession& session,
                   + juce::String(pluginOffset52, 4) + ")",
               pluginOffset52 == 0.0f);
 
+        // The big libraries have ten thousand regions and a megabyte of text. Reading that took 45 seconds, twice.
+        juce::MemoryOutputStream big;
+        big << "#define $KEY lokey\n#define $LEVEL hivel\n";
+        for (int i = 0; i < 9000; ++i)
+            big << "<region> sample=gone_" << i << ".wav $KEY=40 hikey=41 lovel=" << (1 + i % 100) << " $LEVEL=127 volume=-6 // tuned later\n";
+        big << "<region> sample=tone.wav lokey=72 hikey=73";
+        const auto many = writeSfzText(folder, "many_regions.sfz", big.toString());
+        const auto from = juce::Time::getMillisecondCounterHiRes();
+        const auto keys = StarterInstrumentPlugin::sfzFileKeyLayout(many);
+        const auto took = juce::Time::getMillisecondCounterHiRes() - from;
+        check("Sfz_ReadsAMegabyteOfRegionsQuickly (" + juce::String(took, 0) + " ms, keys " + juce::String(keys.lowKey) + " to "
+                  + juce::String(keys.highKey) + ")",
+              keys.lowKey == 72 && keys.highKey == 73 && took < 6000.0);
+
+        // The bank file beside the folder says where the samples are.
+        const auto programs = folder.getChildFile("Programs");
+        programs.createDirectory();
+        folder.getChildFile("Shiny.bank.xml").replaceWithText("<Key>12</Key>\n<AriaBank name=\"Shiny\">\n <Define name=\"$from\" value=\"..\"/>\n"
+                                                              " <Define name=\"$own\" value=\"bank\"/>\n</AriaBank>");
+        const auto shiny = writeSfzText(programs, "main.sfz", "#define $own tone\n<control> default_path=$from/\n<region> sample=$own.wav lokey=50 hikey=51");
+        const auto shinyKeys = StarterInstrumentPlugin::sfzFileKeyLayout(shiny);
+        check("Sfz_BankFileNamesTheSampleFolder (keys " + juce::String(shinyKeys.lowKey) + " to " + juce::String(shinyKeys.highKey) + ")",
+              shinyKeys.valid && shinyKeys.lowKey == 50 && shinyKeys.highKey == 51);
+
         // A Black And Blue shaped bank: sample keys 35 to 84, keyswitches 27 to 31 in a global section.
         const auto blackAndBlue = writeSfzText(folder, "black_and_blue_shape.sfz",
             "<global> sw_lokey=27 sw_hikey=31 sw_default=31\n<group>\n"

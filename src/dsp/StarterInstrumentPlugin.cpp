@@ -12,6 +12,8 @@
 #include <chrono>
 #include <cmath>
 #include <map>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -605,40 +607,44 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
     }
 }
 
+/** The `opcode=value` pairs of one section, in order. A value lasts until the next opcode: file names have spaces. */
+std::vector<std::pair<juce::String, juce::String>> readSfzOpcodes(const juce::String& text)
+{
+    // In bytes: a juce::String counts its characters from the start each time one is asked for.
+    const std::string_view chars(text.toRawUTF8(), text.getNumBytesAsUTF8());
+    const auto part = [&chars](std::size_t from, std::size_t to) {
+        return juce::String::fromUTF8(chars.data() + from, static_cast<int>(to - from));
+    };
+    const auto at = [&chars](std::size_t i) { return static_cast<juce::juce_wchar>(static_cast<unsigned char>(chars[i])); };
+
+    std::vector<std::pair<juce::String, juce::String>> opcodes;
+    std::size_t valueStart = 0;
+    for (std::size_t i = 0; i < chars.size(); ++i) {
+        if (chars[i] != '=')
+            continue;
+        auto start = i;
+        while (start > 0 && isValidOpcodeChar(at(start - 1)))
+            --start;
+        // Must be at start of string or preceded by whitespace
+        if (start == i || (start > 0 && ! juce::CharacterFunctions::isWhitespace(at(start - 1))))
+            continue;
+        if (! opcodes.empty())
+            opcodes.back().second = part(valueStart, start).trim();
+        opcodes.emplace_back(part(start, i).toLowerCase(), juce::String());
+        valueStart = i + 1;
+    }
+    if (! opcodes.empty())
+        opcodes.back().second = part(valueStart, chars.size()).trim();
+    return opcodes;
+}
+
 void parseOpcodesFromText(const juce::String& text,
                           SfzOpcodeScope& scope,
                           SfzControlState& control,
                           bool inControlSection)
 {
-    struct TokenPos {
-        int keyStart = 0;
-        int eqPos = 0;
-        juce::String keyLower;
-    };
-
-    std::vector<TokenPos> opcodes;
-    const int len = text.length();
-    for (int i = 0; i < len; ++i) {
-        if (text[i] != '=')
-            continue;
-        int start = i - 1;
-        while (start >= 0 && isValidOpcodeChar(text[start]))
-            --start;
-        ++start;
-        if (start >= i)
-            continue;
-        // Must be at start of string or preceded by whitespace
-        if (start > 0 && !juce::CharacterFunctions::isWhitespace(text[start - 1]))
-            continue;
-        opcodes.push_back({ start, i, text.substring(start, i).toLowerCase() });
-    }
-
-    for (std::size_t idx = 0; idx < opcodes.size(); ++idx) {
-        const int valStart = opcodes[idx].eqPos + 1;
-        const int valEnd = (idx + 1 < opcodes.size()) ? opcodes[idx + 1].keyStart : len;
-        const auto val = text.substring(valStart, valEnd).trim();
-        applyOpcodeToScope(scope, control, inControlSection, opcodes[idx].keyLower, val);
-    }
+    for (const auto& [opcode, value] : readSfzOpcodes(text))
+        applyOpcodeToScope(scope, control, inControlSection, opcode, value);
 }
 
 struct ScopedAudioFlight {
@@ -1222,33 +1228,34 @@ juce::String expandSfzMacros (const juce::String& text, const SfzMacroTable& mac
 
     juce::String result = text;
 
-    std::vector<std::pair<juce::String, juce::String>> ordered;
-    ordered.reserve (macros.values.size());
-
-    for (const auto& entry : macros.values)
-        ordered.push_back (entry);
-
-    // Longest names first so $OFF01 is not clipped by a shorter prefix.
-    std::sort (ordered.begin(), ordered.end(),
-               [] (const auto& a, const auto& b) { return a.first.length() > b.first.length(); });
-
     for (int pass = 0; pass < 8; ++pass)
     {
-        bool changed = false;
+        // Only the names that are written here: a library has hundreds, and thousands of lines.
+        std::vector<std::pair<juce::String, juce::String>> used;
+        const std::string_view chars (result.toRawUTF8(), result.getNumBytesAsUTF8());
 
-        for (const auto& entry : ordered)
+        for (auto dollar = chars.find ('$'); dollar != std::string_view::npos; dollar = chars.find ('$', dollar + 1))
         {
-            const auto token = "$" + entry.first;
+            auto end = dollar + 1;
 
-            if (result.contains (token))
-            {
-                result = result.replace (token, entry.second, false);
-                changed = true;
-            }
+            while (end < chars.size() && isValidOpcodeChar (static_cast<juce::juce_wchar> (static_cast<unsigned char> (chars[end]))))
+                ++end;
+
+            for (; end > dollar + 1; --end)
+                if (const auto found = macros.values.find (juce::String::fromUTF8 (chars.data() + dollar + 1, static_cast<int> (end - dollar - 1)));
+                    found != macros.values.end())
+                    used.emplace_back ("$" + found->first, found->second);
         }
 
-        if (! changed)
+        if (used.empty())
             break;
+
+        // Longest names first so $OFF01 is not clipped by a shorter prefix.
+        std::sort (used.begin(), used.end(),
+                   [] (const auto& a, const auto& b) { return a.first.length() > b.first.length(); });
+
+        for (const auto& [token, value] : used)
+            result = result.replace (token, value, false);
     }
 
     return result;
@@ -1321,12 +1328,14 @@ bool consumeSfzDefine (juce::String& line, SfzMacroTable& macros)
     return true;
 }
 
+/** `out` grows to megabytes in the big libraries. A std::string knows its length, while a juce::String
+    looks for its own end each time something is added. */
 bool preprocessSfzFile (const juce::File& file,
                         const juce::File& root,
                         SfzMacroTable& macros,
                         juce::StringArray& includeStack,
                         int depth,
-                        juce::String& out,
+                        std::string& out,
                         juce::String& error,
                         const std::function<bool()>& shouldCancel)
 {
@@ -1361,7 +1370,7 @@ bool preprocessSfzFile (const juce::File& file,
     if (text.isEmpty())
         return true;
 
-    out.preallocateBytes (static_cast<std::size_t> (text.length() + 256));
+    const auto add = [&out] (const juce::String& more) { out.append (more.toRawUTF8(), more.getNumBytesAsUTF8()); };
 
     includeStack.add (path);
 
@@ -1388,7 +1397,6 @@ bool preprocessSfzFile (const juce::File& file,
         if (comment >= 0)
             line = line.substring (0, comment);
 
-        juce::String built;
         int guard = 0;
 
         while (guard++ < 128)
@@ -1422,11 +1430,11 @@ bool preprocessSfzFile (const juce::File& file,
 
             if (first < 0)
             {
-                built << expandSfzMacros (line, macros);
+                add (expandSfzMacros (line, macros));
                 break;
             }
 
-            built << expandSfzMacros (line.substring (0, first), macros);
+            add (expandSfzMacros (line.substring (0, first), macros));
 
             if (isInclude)
             {
@@ -1448,13 +1456,10 @@ bool preprocessSfzFile (const juce::File& file,
                     return false;
                 }
 
-                juce::String included;
-
                 if (! preprocessSfzFile (root.getChildFile (includePath), root, macros,
-                                         includeStack, depth + 1, included, error, shouldCancel))
+                                         includeStack, depth + 1, out, error, shouldCancel))
                     return false;
 
-                built << included;
                 line = line.substring (quote2 + 1);
             }
             else
@@ -1464,10 +1469,53 @@ bool preprocessSfzFile (const juce::File& file,
             }
         }
 
-        out << built << "\n";
+        out += '\n';
     }
 
     return true;
+}
+
+/** One header of an SFZ file with the opcodes that follow it. */
+struct SfzSection
+{
+    juce::String header, body;
+};
+
+/** Takes the comments out and cuts the text up at its <headers>, in one go from start to end. */
+std::vector<SfzSection> splitSfzSections (const std::string& text)
+{
+    std::string cleaned;
+    cleaned.reserve (text.size() + 16);
+
+    for (std::size_t start = 0; start < text.size();)
+    {
+        const auto end = std::min (text.find_first_of ("\r\n", start), text.size());
+        const auto line = std::string_view (text).substr (start, end - start);
+        cleaned += line.substr (0, line.find ("//"));
+        cleaned += '\n';
+        start = end + (text.compare (end, 2, "\r\n") == 0 ? 2 : 1);
+    }
+
+    const auto part = [&cleaned] (std::size_t from, std::size_t to) {
+        return juce::String::fromUTF8 (cleaned.data() + from, static_cast<int> (to - from));
+    };
+
+    std::vector<SfzSection> sections;
+
+    for (auto open = cleaned.find ('<'); open != std::string::npos;)
+    {
+        const auto close = cleaned.find ('>', open + 1);
+
+        if (close == std::string::npos)
+            break;
+
+        const auto next = cleaned.find ('<', close + 1);
+        sections.push_back ({ part (open + 1, close).trim().toLowerCase(),
+                              part (close + 1, std::min (next, cleaned.size())) });
+        open = next;
+    }
+
+    return sections;
 }
 
 /** Velocity tables of one region. A region with no amp_velcurve_N and no crossfade keeps the shared
@@ -1538,6 +1586,30 @@ std::shared_ptr<const SfzVelocityTables> buildSfzVelocityTables(const SfzOpcodeS
     }
 
     return tables;
+}
+
+/** Some libraries give their names, such as where the samples are, in a bank file beside the folder with
+    the sounds, for the player they were made for: <Define name="$sample_dir" value="../Samples"/>.
+    Read as text, as these files are often no valid XML. */
+static SfzMacroTable readBankDefines(const juce::File& sfzFile)
+{
+    SfzMacroTable macros;
+    const auto folder = sfzFile.getParentDirectory();
+
+    for (const auto& place : { folder.getParentDirectory(), folder })
+        for (const auto& bank : place.findChildFiles(juce::File::findFiles, false, "*.bank.xml")) {
+            const auto text = bank.loadFileAsString();
+            for (int at = text.indexOf("<Define "); at >= 0; at = text.indexOf(at + 8, "<Define ")) {
+                const auto define = text.substring(at, text.indexOfChar(at, '>') + 1);
+                const auto valueOf = [&define](const char* name) {
+                    return define.fromFirstOccurrenceOf(juce::String(name) + "=\"", false, false).upToFirstOccurrenceOf("\"", false, false);
+                };
+                if (const auto name = valueOf("name"); name.length() > 1 && name.startsWithChar('$'))
+                    macros.values[name.substring(1)] = valueOf("value");
+            }
+        }
+
+    return macros;
 }
 
 /** Path of a region's sample on disk, with the control section's default_path applied. */
@@ -1640,56 +1712,22 @@ static bool readSfzRegionScopes(const juce::File& sfzFile,
                                 const std::function<bool()>& shouldCancel,
                                 bool stopAtFirstExistingSample = false)
 {
-    SfzMacroTable macros;
+    auto macros = readBankDefines(sfzFile); // the file's own come later and win
     juce::StringArray includeStack;
-    juce::String preprocessed;
+    std::string text;
     juce::String preprocessError;
 
     if (! preprocessSfzFile (sfzFile, sfzFile.getParentDirectory(), macros,
-                             includeStack, 0, preprocessed, preprocessError, shouldCancel))
+                             includeStack, 0, text, preprocessError, shouldCancel))
     {
         error = preprocessError.isNotEmpty() ? preprocessError
                                              : ("Could not preprocess SFZ: " + sfzFile.getFullPathName());
         return false;
     }
 
-    const juce::String rawContent = preprocessed;
-    if (rawContent.isEmpty()) {
+    if (text.empty()) {
         error = "SFZ file is empty: " + sfzFile.getFullPathName();
         return false;
-    }
-
-    juce::StringArray lines;
-    lines.addLines(rawContent);
-    juce::String cleaned;
-    cleaned.preallocateBytes(static_cast<std::size_t>(rawContent.length() + 16));
-    for (const auto& line : lines) {
-        const int commentIdx = line.indexOf("//");
-        if (commentIdx >= 0)
-            cleaned << line.substring(0, commentIdx) << "\n";
-        else
-            cleaned << line << "\n";
-    }
-
-    struct SectionSlice {
-        juce::String header;
-        juce::String body;
-    };
-    std::vector<SectionSlice> sections;
-    int pos = 0;
-    const int len = cleaned.length();
-    while (pos < len) {
-        const int openBracket = cleaned.indexOfChar(pos, '<');
-        if (openBracket < 0)
-            break;
-        const int closeBracket = cleaned.indexOfChar(openBracket + 1, '>');
-        if (closeBracket < 0)
-            break;
-        const auto headerName = cleaned.substring(openBracket + 1, closeBracket).trim().toLowerCase();
-        const int nextOpen = cleaned.indexOfChar(closeBracket + 1, '<');
-        const int bodyEnd = (nextOpen >= 0) ? nextOpen : len;
-        sections.push_back({ headerName, cleaned.substring(closeBracket + 1, bodyEnd) });
-        pos = bodyEnd;
     }
 
     SfzOpcodeScope globalScope;
@@ -1697,7 +1735,7 @@ static bool readSfzRegionScopes(const juce::File& sfzFile,
     SfzOpcodeScope groupScope;
 
     // Scope chain: global, then master, then group, then region. Each level inherits the one above.
-    for (const auto& sec : sections) {
+    for (const auto& sec : splitSfzSections(text)) {
         if (sec.header == "control") {
             SfzOpcodeScope unused;
             parseOpcodesFromText(sec.body, unused, control, true);
