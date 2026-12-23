@@ -218,6 +218,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-undone-input-track.patch"
         Why = "undoing a track that other tracks listen to frees the playback graph first, so clearing that graph cannot wait for itself"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-arm-before-record.patch"
+        Why = "arming a track and recording at once no longer starts the recording again inside the count-in, and a graph rebuilt while recording lets nothing of a silenced track through"
     }
 )
 

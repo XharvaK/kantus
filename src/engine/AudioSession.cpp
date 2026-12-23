@@ -2301,6 +2301,13 @@ bool AudioSession::retryRecording()
     return isDiscardableRecordActive();
 }
 
+void AudioSession::settleArming()
+{
+    for (auto* instance : edit->getAllInputDevices())
+        if (instance != nullptr)
+            instance->applyPendingRecordingStatus();
+}
+
 void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 {
     if (edit == nullptr)
@@ -2343,6 +2350,7 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
     autopunchPassTrim = punch.enabled && !quickPunch;
     autopunchPassStartBeat = punch.startBeat;
     autopunchPassEndBeat = punch.endBeat;
+    settleArming();
     transport.record(false, false);
 
     if (quickPunch && PunchController::getAllowQuickPunchIn(*edit))
@@ -2442,6 +2450,7 @@ void AudioSession::timerCallback()
         autopunchPassStartBeat = punch.startBeat;
         autopunchPassEndBeat = punch.endBeat;
         applyRecordingOverlapPolicyToDevices();
+        settleArming();
         transport.record(false, false);
     } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
         transport.stopRecording(false);

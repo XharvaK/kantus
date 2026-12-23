@@ -364,6 +364,58 @@ private:
         return press(*window, place(step["at"]), to, step);
     }
 
+    /** A MIDI keyboard that is plugged in the first time it is played. */
+    juce::String playKeyboard(const juce::Array<juce::var>& notes)
+    {
+        constexpr const char* name = "Walk Keyboard";
+        auto& devices = session.getEngine().getDeviceManager();
+        const auto find = [&]() -> te::MidiInputDevice* {
+            for (const auto& device : devices.getMidiInDevices())
+                if (device != nullptr && device->getName() == name)
+                    return device.get();
+            return nullptr;
+        };
+        if (find() == nullptr) {
+            session.getProjectController().setPreferredMidiInputNameForTest(name);
+            [[maybe_unused]] const auto made = devices.createVirtualMidiDevice(name);
+            for (int i = 0; i < 100 && find() == nullptr; ++i)
+                pump(10);
+            pump(200);
+            // Without a sound card the session doesn't hear of new devices by itself.
+            session.getProjectController().reapplyTrackInputs();
+        }
+        auto* keyboard = find();
+        if (keyboard == nullptr)
+            return "no keyboard";
+        if (! keyboard->isEnabled())
+            keyboard->setEnabled(true);
+
+        struct Event { double at; juce::MidiMessage message; };
+        std::vector<Event> events;
+        double at = 0.0;
+        for (const auto& note : notes) {
+            const int pitch = note[0], velocity = note[1];
+            if (pitch < 0) // the pedal: -64 with 127 or 0
+                events.push_back({ at, juce::MidiMessage::controllerEvent(1, -pitch, velocity) });
+            else {
+                events.push_back({ at, juce::MidiMessage::noteOn(1, pitch, static_cast<juce::uint8>(velocity)) });
+                events.push_back({ at + static_cast<double>(note[2]), juce::MidiMessage::noteOff(1, pitch) });
+            }
+            at += static_cast<double>(note[3]);
+        }
+        std::stable_sort(events.begin(), events.end(), [](const Event& a, const Event& b) { return a.at < b.at; });
+
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        for (const auto& event : events) {
+            while (juce::Time::getMillisecondCounterHiRes() - start < event.at)
+                pump(1);
+            auto message = event.message;
+            session.simulateMidiMessageForTest(message);
+            keyboard->handleIncomingMidiMessage(message, keyboard->getMPESourceID());
+        }
+        return {};
+    }
+
     juce::String key(const juce::String& description) const
     {
         const auto keyPress = juce::KeyPress::createFromDescription(description);
@@ -525,6 +577,9 @@ private:
             }
             return {};
         }
+
+        if (step.hasProperty("play"))
+            return playKeyboard(*step["play"].getArray());
 
         if (step.hasProperty("drop")) {
             juce::StringArray files;

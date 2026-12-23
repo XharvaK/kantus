@@ -1004,6 +1004,33 @@ void runNightEngineSelfTests (AudioSession& session,
         }
 
         {
+            // Switched on after the track was selected and another one was armed.
+            MidiFixture fixture (session);
+            auto& controller = fixture.controller;
+            auto* selected = controller.addMidiTrack ("H1 Late Selected");
+            auto* armed = controller.addMidiTrack ("H1 Late Armed");
+            bool before = false, after = false;
+
+            if (fixture.keyboard != nullptr && selected != nullptr && armed != nullptr)
+            {
+                controller.setPreferredMidiInputNameForTest ("A keyboard that is off");
+                controller.setTrackArmed (*armed, true);
+                controller.followSelectedTrackWithKeyboard (selected);
+                auto* keyboard = fixture.findKeyboard();
+                before = keyboard != nullptr && keyboard->getTargets().isEmpty();
+
+                controller.setPreferredMidiInputNameForTest ("Kantus H1 Keyboard");
+                controller.reapplyTrackInputs();
+                keyboard = fixture.findKeyboard();
+                after = keyboard != nullptr && keyboard->isLivePlayEnabled (*selected)
+                        && keyboard->getTargets().contains (armed->itemID)
+                        && keyboard->isRecordingEnabled (armed->itemID)
+                        && ! keyboard->isRecordingEnabled (selected->itemID);
+            }
+            check ("H1 a keyboard that is switched on later plays the selected track and records the armed one", before && after);
+        }
+
+        {
             MidiFixture fixture (session);
             auto& edit = *fixture.edit;
             auto& controller = fixture.controller;

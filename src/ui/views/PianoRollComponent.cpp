@@ -10,6 +10,7 @@
 #include "ui/NoteNames.h"
 
 #include <algorithm>
+#include <map>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -319,6 +320,7 @@ void PianoRollComponent::setupToolbarControls()
         button.onClick = [this] {
             if (ccLaneBtn.getToggleState() != showCcLane) {
                 showCcLane = ccLaneBtn.getToggleState();
+                showRecordedController();
             }
             if (autoLaneBtn.getToggleState() != showAutomationLane) {
                 showAutomationLane = autoLaneBtn.getToggleState();
@@ -552,6 +554,7 @@ void PianoRollComponent::setTargetClip(te::MidiClip* clip)
         if (auto* ownerTrack = clip->getAudioTrack())
             targetTrack = ownerTrack;
         attachClipListener();
+        showRecordedController();
     }
 
     pendingClipScroll = (clip != nullptr);
@@ -1983,7 +1986,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
                    px(norma::core::border::width), gutter.getHeight());
     };
 
-    paintLaneGutter(ccGutterBounds, "CC " + juce::String(ccLaneType));
+    paintLaneGutter(ccGutterBounds, ccLaneLabel(ccLaneType));
     paintLaneGutter(automationGutterBounds,
                     automationParameterLabelFor(targetTrack.get()));
 
@@ -3888,8 +3891,39 @@ void PianoRollComponent::setCcLaneVisible(bool visible)
 {
     showCcLane = visible;
     ccLaneBtn.setToggleState(visible, juce::dontSendNotification);
+    showRecordedController();
     resized();
     repaint();
+}
+
+juce::String PianoRollComponent::ccLaneLabel(int type)
+{
+    switch (type) {
+        case 1: return "Wheel";
+        case 7: return "Volume";
+        case 10: return "Pan";
+        case 11: return "Expr.";
+        case 64: return "Pedal";
+        case 74: return "Filter";
+        default: return "CC " + juce::String(type);
+    }
+}
+
+void PianoRollComponent::showRecordedController()
+{
+    auto* clip = targetClip.get();
+    if (! showCcLane || ccLaneChosen || clip == nullptr || ! clip->hasValidSequence())
+        return;
+
+    // The one the region has most of: a pedal it was played with, or a wheel.
+    std::map<int, int> counts;
+    for (const auto* event : clip->getSequence().getControllerEvents())
+        if (event != nullptr && event->getType() >= 0 && event->getType() < 128)
+            ++counts[event->getType()];
+    if (counts.empty() || counts.contains(ccLaneType))
+        return;
+    ccLaneType = std::max_element(counts.begin(), counts.end(), [](const auto& a, const auto& b) { return a.second < b.second; })->first;
+    invalidateCcEventCache();
 }
 
 void PianoRollComponent::setAutomationLaneVisible(bool visible)
@@ -4015,6 +4049,7 @@ void PianoRollComponent::showCcTypeMenu(juce::Point<int> screenPos)
         [safeThis](int result) {
             if (safeThis == nullptr || result <= 0)
                 return;
+            safeThis->ccLaneChosen = true;
             safeThis->setCcLaneTypeForTest(result - 1);
         });
 }
@@ -4238,10 +4273,12 @@ void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> are
                               * static_cast<float>(controller_value::toShown(*event))
                               / 127.0f;
 
+        // A controller stays where it is until the next one comes.
         if (first) {
             path.startNewSubPath(x, y);
             first = false;
         } else {
+            path.lineTo(x, path.getCurrentPosition().y);
             path.lineTo(x, y);
         }
 
@@ -4251,6 +4288,9 @@ void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> are
             g.fillEllipse(x - dotRadius, y - dotRadius, dotSize, dotSize);
         }
     }
+
+    if (const auto* clip = targetClip.get(); clip != nullptr && ! first && lastIndex + 1 == static_cast<std::ptrdiff_t>(events.size()))
+        path.lineTo(std::max(path.getCurrentPosition().x, beatToX(clip->getLengthInBeats().inBeats())), path.getCurrentPosition().y);
 
     g.setColour(NormaLookAndFeel::colour(theme.accent_fill));
     g.strokePath(path, juce::PathStrokeType(static_cast<float>(norma::core::border::width * 2)));

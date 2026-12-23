@@ -645,6 +645,7 @@ void ProjectController::setEdit(te::Edit& newEdit)
     ++editStateRevision;
     takeFolderCacheRevision = editStateRevision;
 
+    keyboardTrack = {};
     followedMidiTrack = {};
     followedMidiTrackAddedByFollow = false;
     followedMidiMonitorSuppressed = false;
@@ -1063,6 +1064,7 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host, FirstTracks
     if (edit == nullptr)
         return;
 
+    keyboardTrack = {};
     followedMidiTrack = {};
     followedMidiTrackAddedByFollow = false;
     followedMidiMonitorSuppressed = false;
@@ -1218,10 +1220,12 @@ te::InputDeviceInstance* ProjectController::findPreferredInputDeviceForTrack(con
         return nullptr;
 
     const bool wantMidi = isMidiTrack(track);
-    if (wantMidi && preferredMidiInputForTestName.isNotEmpty())
+    if (wantMidi && preferredMidiInputForTestName.isNotEmpty()) {
         for (auto* instance : edit->getAllInputDevices())
             if (instance != nullptr && instance->getInputDevice().getName() == preferredMidiInputForTestName)
                 return instance;
+        return nullptr;
+    }
 
     te::InputDeviceInstance* fallback = nullptr;
 
@@ -1684,6 +1688,23 @@ void ProjectController::reapplyTrackInputs()
             && ! komites::KomitesController::isPlayerTrack(*track)
             && track->state.hasProperty(kTrackInputChannelProp))
             applyTrackInput(*track, nullptr);
+
+    // A MIDI keyboard that is switched on later plays and records what one that was there all along would.
+    if (! edit->getTransport().isRecording()) {
+        for (auto* track : te::getAudioTracks(*edit)) {
+            if (track == nullptr || isAuxBusTrack(*track) || ! isMidiTrack(*track)
+                || komites::KomitesController::isPlayerTrack(*track)
+                || ! static_cast<bool>(track->state.getProperty(kTrackArmedProp))
+                || findMidiInputCarrying(track->itemID) != nullptr)
+                continue;
+            if (auto* keyboard = findPreferredInputDeviceForTrack(*track)) {
+                [[maybe_unused]] auto bound = keyboard->setTarget(track->itemID, false, nullptr, 0);
+                keyboard->setRecordingEnabled(track->itemID, true);
+            }
+        }
+        if (keyboardTrack.isValid())
+            followSelectedTrackWithKeyboard(te::findAudioTrackForID(*edit, keyboardTrack));
+    }
     recalculatePlayInStopEnabled();
 }
 
@@ -1841,6 +1862,8 @@ void ProjectController::followSelectedTrackWithKeyboard(te::AudioTrack* selected
 {
     if (edit == nullptr)
         return;
+
+    keyboardTrack = selected != nullptr ? selected->itemID : te::EditItemID();
 
     const bool wantFollow = selected != nullptr
                             && isMidiTrack(*selected)
@@ -4913,6 +4936,33 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         return { startBeat, std::max(startBeat + 0.25, endBeat) };
     };
 
+    // A recording ends a hair after Stop, and MIDI 10 ms after that. One that goes on where the last one
+    // stopped, or fills the room up to the next region, touches its neighbour: that makes no take.
+    constexpr double kHair = 0.06;
+    const auto hairAt = [&](double beat) {
+        const auto time = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(beat));
+        return edit->tempoSequence.toBeats(time + te::TimeDuration::fromSeconds(kHair)).inBeats() - beat;
+    };
+    const auto parkBesideNeighbours = [&](te::Clip& recorded) {
+        if (recorded.getEditTimeRange().getLength().inSeconds() < 4.0 * kHair)
+            return;
+        for (const auto& folder : getTakeFolders(track)) {
+            const auto start = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(folder.startBeat));
+            const auto end = recorded.getEditTimeRange().getEnd();
+            if (start > recorded.getEditTimeRange().getStart() && end > start && (end - start).inSeconds() < kHair)
+                recorded.setEnd(start, true);
+        }
+        for (auto* clip : track.getClips()) {
+            if (clip == nullptr || recordedClips.contains(clip) || static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false)))
+                continue;
+            const auto here = recorded.getEditTimeRange(), other = clip->getEditTimeRange();
+            if (other.getStart() < here.getStart() && other.getEnd() > here.getStart() && (other.getEnd() - here.getStart()).inSeconds() < kHair)
+                clip->setEnd(here.getStart(), true);
+            else if (other.getStart() > here.getStart() && here.getEnd() > other.getStart() && (here.getEnd() - other.getStart()).inSeconds() < kHair)
+                recorded.setEnd(other.getStart(), true);
+        }
+    };
+
     const auto cutRegionsUnder = [&](double startBeat, double endBeat) {
         const te::TimeRange range(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat)),
                                   edit->tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat)));
@@ -5027,6 +5077,8 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
 
         if (singleMidi.empty())
             return false;
+        for (auto* mc : singleMidi)
+            parkBesideNeighbours(*mc);
 
         double minNewStart = std::numeric_limits<double>::max();
         double maxNewEnd = 0.0;
@@ -5057,7 +5109,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             return getBeatRange(*a).first < getBeatRange(*b).first;
         });
 
-        const auto folderUnder = findOverlappingTakeFolderId(track, minNewStart, maxNewEnd, TakeFolderKind::midi);
+        const auto folderUnder = findOverlappingTakeFolderId(track, minNewStart + hairAt(minNewStart), maxNewEnd, TakeFolderKind::midi);
         if (midiMode == OverlapRecordingMode::takeFolder
             || (midiMode == OverlapRecordingMode::replace && folderUnder.isNotEmpty())) {
             juce::String targetFolderId = folderUnder;
@@ -5293,6 +5345,8 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
 
     if (singleWaveClips.empty())
         return false;
+    for (auto* wc : singleWaveClips)
+        parkBesideNeighbours(*wc);
 
     double minNewStart = std::numeric_limits<double>::max();
     double maxNewEnd = 0.0;
@@ -5324,7 +5378,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
     });
 
     // Replacing where takes lie, the recording joins them: they stay, silent under it.
-    const auto folderUnder = findOverlappingTakeFolderId(track, minNewStart, maxNewEnd, TakeFolderKind::audio);
+    const auto folderUnder = findOverlappingTakeFolderId(track, minNewStart + hairAt(minNewStart), maxNewEnd, TakeFolderKind::audio);
     if (audioMode == OverlapRecordingMode::takeFolder
         || (audioMode == OverlapRecordingMode::replace && folderUnder.isNotEmpty())) {
         juce::String targetFolderId = folderUnder;

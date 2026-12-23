@@ -1,0 +1,31 @@
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+index b10abc6..e5142dd 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+@@ -108,6 +108,12 @@ public:
+     /** Removes the destination with the given targetID. */
+     [[ nodiscard ]] juce::Result removeTarget (EditItemID targetID, juce::UndoManager*);
+ 
++    /** Arming and routing take effect a moment later, and while recording they end the recording of the
++        target and start another one where the playhead is. Call this before recording starts, so that they
++        have been dealt with by then.
++    */
++    void applyPendingRecordingStatus()          { recordStatusUpdater.handleUpdateNowIfNeeded(); }
++
+     /** Whether the track should monitor the input or not. */
+     virtual bool isLivePlayEnabled (const Track&) const;
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp
+index fbcfefb..453b7e6 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_TrackMutingNode.cpp
+@@ -23,7 +23,8 @@ TrackMuteState::TrackMuteState (Track& t, bool muteForInputsWhenRecording, bool
+                 if (in->isRecordingActive (t.itemID) && in->getTargets().contains (at->itemID))
+                     inputDevicesToMuteFor.add (in);
+ 
+-    wasBeingPlayedFlag = t.shouldBePlayed();
++    // A graph that is rebuilt while a recording silences the track must not let its first block through.
++    wasBeingPlayedFlag = isBeingPlayed();
+ }
+ 
+ TrackMuteState::TrackMuteState (Edit& e)

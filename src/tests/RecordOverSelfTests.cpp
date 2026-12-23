@@ -157,6 +157,36 @@ void testTakesFromRegions(const TempDir& temp, const CheckFn& check)
             "old@1.25g-6.0 | old@1.75g-6.0+new@0.50, 0");
     }
 
+    // Recording on where the last one stopped, and up to the next region: they touch, and stay regions.
+    {
+        Song song;
+        auto before = addWave(*song.track, old, 0.0, 4.02);
+        auto behind = addWave(*song.track, other, 8.0, 12.0);
+        auto recorded = addWave(*song.track, fresh, 4.0, 8.02);
+        song.project().ingestRecordedClips(*song.track, { recorded.get() }, false);
+        const auto touch = [](const te::Clip& a, const te::Clip& b) {
+            return std::abs((a.getPosition().getEnd() - b.getPosition().getStart()).inSeconds()) < 1.0e-4;
+        };
+        check("record-over: a recording that touches its neighbours makes no takes",
+              song.project().getTakeFolders(*song.track).empty() && touch(*before, *recorded) && touch(*recorded, *behind));
+
+        auto third = addWave(*song.track, lap1, 3.0, 5.0);
+        song.project().ingestRecordedClips(*song.track, { third.get() }, false);
+        check("record-over: and one that really lies over them does", song.project().getTakeFolders(*song.track).size() == 1);
+    }
+
+    // Right after a take folder it stays a region too.
+    {
+        Song song;
+        addWave(*song.track, old, 0.0, 4.02);
+        auto over = addWave(*song.track, lap1, 0.0, 4.02);
+        song.project().ingestRecordedClips(*song.track, { over.get() }, false);
+        auto recorded = addWave(*song.track, fresh, 4.0, 8.0);
+        song.project().ingestRecordedClips(*song.track, { recorded.get() }, false);
+        const auto folders = song.project().getTakeFolders(*song.track);
+        check("record-over: a recording right after a take folder isn't one of its takes", folders.size() == 1 && folders[0].takes.size() == 2);
+    }
+
     // A recording across a take folder and a region behind it.
     {
         Song song;
@@ -369,7 +399,7 @@ void testLoopedAndTrimmedNotes(const TempDir& temp, const CheckFn& check)
         say("is exported as it plays", eventsLine(exported, 1.0 / juce::jmax(1, static_cast<int>(midi.getTimeFormat())), 0.0));
 
         auto recorded = keys->insertMIDIClip("new", { beatTime(8.0), beatTime(12.0) }, nullptr);
-        recorded->setStart(beatTime(7.99), false, true);
+        recorded->setStart(beatTime(7.5), false, true);
         song.project().ingestRecordedClips(*keys, { recorded.get() }, false);
         const auto folders = song.project().getTakeFolders(*keys);
         juce::MidiMessageSequence taken;
@@ -508,6 +538,38 @@ void testSilentWhileRecording(const TempDir& temp, const CheckFn& check)
     }
 }
 
+/** The region starts where the playhead was, whether the track was armed before or Record armed it. */
+void testStartsAfterTheCountIn(const CheckFn& check)
+{
+    for (const bool armed : { false, true })
+        for (const double from : { 0.0, 8.0 }) {
+            Song song;
+            auto& session = song.session;
+            auto& edit = song.edit();
+            session.setCountInMode(RecordController::CountInMode::barCount(1));
+            juce::String error;
+            const juce::String name = juce::String("record-over: ") + (armed ? "armed before" : "armed by Record") + ", from beat " + juce::String(from);
+            if (! session.startHostedAudio(kRate, kBlock, &error)) {
+                check(name + ": hosted audio (" + error + ")", false);
+                continue;
+            }
+            Player player(session);
+            if (armed) {
+                song.project().setTrackArmed(*song.track, true);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+            }
+            edit.getTransport().setPosition(beatTime(from));
+            session.toggleRecord(te::getAudioTracks(edit).indexOf(song.track));
+            player.playTo(from + 4.0);
+            session.stop();
+            const auto& clips = song.track->getClips();
+            const double start = clips.size() == 1 ? edit.tempoSequence.toBeats(clips.getFirst()->getPosition().getStart()).inBeats() : -100.0;
+            session.stopHostedAudio();
+            check(name + ": the count-in isn't in the region (" + juce::String(clips.size()) + ", " + juce::String(start, 3) + ")",
+                  clips.size() == 1 && std::abs(start - from) < 0.01);
+        }
+}
+
 /** A rehearsal over a section in which the selected track already has a part, such as the hum a
     song was made from: the band must hear it, and silence must never take its place. */
 void testRehearsalOverAPart(const TempDir& temp, const CheckFn& check)
@@ -604,6 +666,7 @@ void runRecordOverSelfTests(const CheckFn& check)
     testLoopedAndTrimmedNotes(temp, check);
     testNewTrackKeepsTheInstrument(check);
     testSilentWhileRecording(temp, check);
+    testStartsAfterTheCountIn(check);
     testRehearsalOverAPart(temp, check);
 }
 

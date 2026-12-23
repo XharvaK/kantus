@@ -322,6 +322,9 @@ private:
     bool showAutomationLane = false;
     bool stepInputEnabled = false;
     int ccLaneType = 1;
+    bool ccLaneChosen = false; ///< picked in the menu, so the lane stays with it
+    void showRecordedController();
+    static juce::String ccLaneLabel(int type);
     double stepInputBeat = 0.0;
     bool stepInputCursorValid = false;
     double swingPercent = 0.0;

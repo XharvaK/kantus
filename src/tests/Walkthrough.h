@@ -29,6 +29,8 @@ namespace kantus::tests {
       { "do": "clip.move", "with": { }, "show": false }  a command of the command service, and what it says
       { "mic": "file.wav" }         the microphone hears this from now on, once
       { "cc": [28, 64, 90] }        controller 28 from a MIDI keyboard, with these values
+      { "play": [[60, 90, 400, 500], [-64, 127, 0, 0]] }   notes on a MIDI keyboard: pitch, velocity, how
+                                    long it is held, and milliseconds until the next; -64 is the pedal
       { "drop": ["file"], "on": [x, y] }   files dropped on the window
       { "save": "name" }            the song into the output folder, without asking where
       { "open": "name" }            a song saved there

@@ -578,6 +578,8 @@ public:
         preferredMidiInputForTestName = instance != nullptr ? instance->getInputDevice().getName()
                                                             : juce::String{};
     }
+    /** The same for a keyboard that isn't there yet. */
+    void setPreferredMidiInputNameForTest(const juce::String& name) { preferredMidiInputForTestName = name; }
 
 private:
     struct CopiedClipEntry {
@@ -652,7 +654,8 @@ private:
     te::InputDeviceInstance* findMidiInputCarrying(te::EditItemID trackId) const;
     bool liveHardwareOpen = false;
     juce::String preferredMidiInputForTestName;
-    te::EditItemID followedMidiTrack;
+    te::EditItemID keyboardTrack;     ///< the track the keyboard is to follow, with or without a keyboard
+    te::EditItemID followedMidiTrack; ///< the one it plays now
     bool followedMidiTrackAddedByFollow = false;
     bool followedMidiMonitorSuppressed = false;
     juce::File resolveTakeFilePath(const juce::String& storedPath) const;

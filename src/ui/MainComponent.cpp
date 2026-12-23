@@ -9782,6 +9782,32 @@ void MainComponent::toggleMixerPane()
     repaint();
 }
 
+void MainComponent::selectNewRecording()
+{
+    // What was just recorded is what the next step is about: its name, Quantize, its notes.
+    const bool recording = session.isRecording();
+    if (recording == wasRecordingForSelection)
+        return;
+    wasRecordingForSelection = recording;
+
+    std::vector<te::EditItemID> regions, fresh;
+    for (auto* track : te::getAudioTracks(session.getEdit())) {
+        if (track == nullptr || komites::KomitesController::isPlayerTrack(*track))
+            continue;
+        for (const auto* clip : track->getClips())
+            if (clip != nullptr && ! ProjectController::isTakeCompClip(*clip)) {
+                regions.push_back(clip->itemID);
+                if (std::find(regionsBeforeRecording.begin(), regionsBeforeRecording.end(), clip->itemID) == regionsBeforeRecording.end())
+                    fresh.push_back(clip->itemID);
+            }
+    }
+
+    if (recording)
+        regionsBeforeRecording = std::move(regions);
+    else if (fresh.size() == 1 && arrangeView != nullptr)
+        arrangeView->selectSingleClip(fresh.front());
+}
+
 void MainComponent::aimPianoRoll(const juce::Array<te::Clip*>& selected)
 {
     if (pianoRollView == nullptr)
@@ -12670,6 +12696,7 @@ void MainComponent::timerCallback(){
             if (track != nullptr && track->state.getChildWithName(SmartControls::stateType()).isValid())
                 SmartControls::followNativeMacros(edit, *track);
 
+        selectNewRecording();
         if (regionInspector != nullptr && arrangeView != nullptr) {
             auto selected = arrangeView->getSelectedClipsSnapshot();
             juce::Array<te::EditItemID> ids;

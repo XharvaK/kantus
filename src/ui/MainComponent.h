@@ -189,6 +189,9 @@ public:
     void toggleEditorPane();
     /** Gives the Piano Roll the selected MIDI region, or one on the selected track when it shows none. */
     void aimPianoRoll(const juce::Array<te::Clip*>& selected);
+    void selectNewRecording();
+    bool wasRecordingForSelection = false;
+    std::vector<te::EditItemID> regionsBeforeRecording;
     void toggleRightPane();
     void showScreensetsMenu();
     void showUndoHistoryWindow();

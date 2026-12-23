@@ -594,6 +594,8 @@ private:
     void detachMasterLevelClient();
     void finishActiveRecording(bool stopPlayback);
     void beginRecordAtPlayhead(bool quickPunch = false);
+    /** Lets the engine deal with tracks that were armed just now, before recording starts. */
+    void settleArming();
     void cancelRecordGates();
     void timerCallback() override;
 
