@@ -414,16 +414,19 @@ void runStudioPolishSelfTests(AudioSession& session,
         check("Polish_StudioEffectDedicatedEditorsConstruct", ok);
     }
 
-    // 10. Quick Studio Aux Send helper creates Bus 1/2/3 idempotently at 100% wet.
+    // 10. A new bus has its effect, takes the next free number, and is found again by its effect.
     {
         SectionFixture fixture(session.getEngine());
         auto& localEdit = fixture.get();
         auto& controller = fixture.getController();
-        auto* b0 = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 0);
-        auto* b0Again = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 0);
-        auto* b1 = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 1);
-        auto* b2 = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 2);
-        const bool ok = b0 != nullptr && b0 == b0Again && b1 != nullptr && b2 != nullptr
+        auto* b0 = ChannelStripComponent::addBus(localEdit, controller, 0);
+        auto* b1 = ChannelStripComponent::addBus(localEdit, controller, 1);
+        auto* b2 = ChannelStripComponent::addBus(localEdit, controller, 2);
+        const bool ok = b0 != nullptr && b1 != nullptr && b2 != nullptr
+                        && b0 == ChannelStripComponent::findEffectBus(localEdit, 0)
+                        && b1 == ChannelStripComponent::findEffectBus(localEdit, 1)
+                        && b2 == ChannelStripComponent::findEffectBus(localEdit, 2)
+                        && ChannelStripComponent::busNumberOf(*b2) == ChannelStripComponent::busNumberOf(*b0) + 2
                         && b0->pluginList.findFirstPluginOfType<StudioReverbPlugin>() != nullptr
                         && b1->pluginList.findFirstPluginOfType<StudioReverbPlugin>() != nullptr
                         && b2->pluginList.findFirstPluginOfType<TapeDelayPlugin>() != nullptr;

@@ -5392,6 +5392,7 @@ void MainComponent::setupSubViews()
 
     inspectorMasterStrip = std::make_unique<ChannelStripComponent>(edit, host, controller, laf, true);
     inspectorMasterStrip->onNotice = [this](const juce::String& message) { showNotice(message); };
+    inspectorMasterStrip->onOpenMaster = [this] { commandRegistry.invoke("kantus.mix.finishSong"); };
     inspectorMasterStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
         openPluginEditor(plugin);
     };
@@ -5419,6 +5420,7 @@ void MainComponent::setupSubViews()
     // Docked / Pop-out Mixer View
     mixerView = std::make_unique<MixerViewComponent>(edit, host, controller, laf);
     mixerView->onNotice = [this](const juce::String& message) { showNotice(message); };
+    mixerView->onOpenMaster = [this] { commandRegistry.invoke("kantus.mix.finishSong"); };
     mixerView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     mixerView->setTrackSelectedCallback([this](int trackIdx) {
         selectTrack(trackIdx);
@@ -7013,19 +7015,15 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
 
         case NewTracksRequest::Kind::bus: {
             static const juce::StringArray effectIds { "room", "plate", "delay" };
-            static const juce::StringArray effectNames { "Room", "Plate", "Tape Delay" };
             const int effect = effectIds.indexOf(request.busEffect);
 
             undo::beginBatchTransaction(edit, "New Bus");
             undo::BatchScope batch;
             auto* selected = getSelectedTrack();
-            const int number = controller.allocateNextAuxBusNumber();
-            const auto name = effect >= 0 ? effectNames[effect] : "Bus " + juce::String(number + 1);
-            auto* bus = controller.addAuxBusTrack(controller.freeTrackName(name), number);
+            auto* bus = ChannelStripComponent::addBus(edit, controller, effect);
             if (bus == nullptr)
                 break;
-
-            ChannelStripComponent::addBusEffect(edit, *bus, effect);
+            const int number = ChannelStripComponent::busNumberOf(*bus);
 
             for (auto* track : te::getAudioTracks(edit))
                 if (! ProjectController::isAuxBusTrack(*track)

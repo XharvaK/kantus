@@ -5,6 +5,7 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TrackStacks.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -136,7 +137,7 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
 
     addAuxBusBtn.setWantsKeyboardFocus(true);
     addAuxBusBtn.setTooltip("Add a bus, so several tracks can share an effect.");
-    addAuxBusBtn.onClick = [this] { addAuxBusTrack(); };
+    addAuxBusBtn.onClick = [this] { showNewBusMenu(); };
     addAndMakeVisible(addAuxBusBtn);
 
     popOutBtn.setWantsKeyboardFocus(true);
@@ -158,6 +159,10 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     masterStrip->onNotice = [this](const juce::String& message) {
         if (onNotice)
             onNotice(message);
+    };
+    masterStrip->onOpenMaster = [this] {
+        if (onOpenMaster)
+            onOpenMaster();
     };
     masterStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
         if (openPluginEditorCallback)
@@ -377,17 +382,31 @@ int MixerViewComponent::findAudioTrackIndex(const te::AudioTrack* track) const
     return -1;
 }
 
-void MixerViewComponent::addAuxBusTrack()
+void MixerViewComponent::showNewBusMenu()
 {
     if (edit == nullptr)
         return;
 
-    // The button is disabled with every bus in use; a stale click must not reach the allocator either.
-    if (ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount)
+    juce::PopupMenu menu;
+    ChannelStripComponent::addNewBusItems(menu, *edit, 1, true);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(addAuxBusBtn),
+                       [safeThis = juce::Component::SafePointer<MixerViewComponent>(this)](int result) {
+                           if (safeThis != nullptr && result > 0)
+                               safeThis->addAuxBusTrack(result - 1);
+                       });
+}
+
+void MixerViewComponent::addAuxBusTrack(int effect)
+{
+    if (edit == nullptr)
         return;
 
-    const int nextBus = projectController.allocateNextAuxBusNumber();
-    auto* newBus = projectController.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
+    te::AudioTrack* newBus = nullptr;
+    {
+        undo::beginBatchTransaction(*edit, "New Bus");
+        undo::BatchScope batch;
+        newBus = ChannelStripComponent::addBus(*edit, projectController, effect);
+    }
     if (newBus == nullptr)
         return;
 

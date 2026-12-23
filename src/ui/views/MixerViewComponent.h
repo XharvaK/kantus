@@ -59,6 +59,8 @@ public:
 
     /** Shows a short message from a strip, such as a Quick Add with no match. Forwarded to every strip. */
     std::function<void(const juce::String&)> onNotice;
+    /** The master strip's button: Balance and master. */
+    std::function<void()> onOpenMaster;
     /** Shortcut text for a command id, such as "kantus.view.toggleMixer", shown in tooltips. Empty hides the hint. */
     void setShortcutTextProvider(std::function<juce::String(const juce::String&)> provider);
 
@@ -104,7 +106,8 @@ private:
     void refreshShortcutTooltips();
     juce::String shortcutHint(const juce::String& commandId) const;
     void layoutStripRack();
-    void addAuxBusTrack();
+    void showNewBusMenu();
+    void addAuxBusTrack(int effect);
     bool matchesFilter(const te::Track& track) const;
     int findAudioTrackIndex(const te::AudioTrack* track) const;
 

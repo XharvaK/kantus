@@ -47,6 +47,7 @@ public:
         juce::String label;
         bool isNewBus = false;
         bool enabled = true;
+        bool hasStrip = false; // a bus the song has, so what is sent to it is heard
     };
 
     ChannelStripComponent(te::Edit& edit,
@@ -83,14 +84,19 @@ public:
     /** Number of aux bus numbers claimed by any track in the edit. */
     static int countAuxBusesInUse(te::Edit& edit);
 
-    /** Ensures Bus 0 ("Studio Room"), Bus 1 ("Vocal Plate"), or Bus 2 ("Stereo Tape Delay")
-        exists with its studio effect preset loaded (100% wet). Returns nullptr outside 0..2. */
-    static te::AudioTrack* ensureStudioAuxBus(te::Edit& edit,
-                                              ProjectController& controller,
-                                              int busIndex);
+    /** What a new bus can have on it: a room, a plate or a tape delay (0 to 2), fully wet. */
+    static constexpr int kBusEffectCount = 3;
 
-    /** Puts one of those three effects on a bus, fully wet. */
-    static void addBusEffect(te::Edit& edit, te::AudioTrack& bus, int effect);
+    /** A new bus with one of those effects, or an empty one for any other number. Its bus number is the
+        next free one. Null when all are in use. */
+    static te::AudioTrack* addBus(te::Edit& edit, ProjectController& controller, int effect);
+    /** The bus that was made with this effect and still has it. */
+    static te::AudioTrack* findEffectBus(te::Edit& edit, int effect);
+    static int busNumberOf(te::AudioTrack& bus);
+    /** Menu rows for a new bus, one id per effect and the last for an empty one. */
+    static void addNewBusItems(juce::PopupMenu& menu, te::Edit& edit, int firstId, bool offerExisting);
+    /** Sends this track to a new bus, in one undo step. */
+    void sendToNewBus(int effect);
 
     /** Rows for the aux bus menus: buses 1 to 4 plus every bus in use, then a New Bus row. */
     std::vector<AuxBusMenuEntry> getAuxBusMenuEntries() const;
@@ -230,6 +236,8 @@ public:
     std::function<void()> onTrackValueChanged;
     /** Structural change (insert/remove/bypass/replace FX, routing, add bus). */
     std::function<void()> onTrackListChanged;
+    /** The master strip's button: Balance and master. */
+    std::function<void()> onOpenMaster;
     /** Fallback alias invoked when specific value/list callback is unset. */
     std::function<void()> onTrackStateChanged;
 
@@ -312,6 +320,9 @@ private:
 
     class SemanticToggleButton;
     class FocusStop;
+    static void addBusEffect(te::Edit& edit, te::AudioTrack& bus, int effect);
+
+    juce::TextButton masterBtn { "Master..." };
 
     /** The classification stripe colour at the card's top edge. */
     std::uint32_t stripeColour() const;

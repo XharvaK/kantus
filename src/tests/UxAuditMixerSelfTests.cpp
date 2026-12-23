@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/ChannelStripComponent.h"
 
@@ -70,6 +71,54 @@ int runUxAuditMixerSelfTests(AudioSession& session,
         report("UX audit mixer: New Bus is disabled when all 32 buses are in use",
                ChannelStripComponent::countAuxBusesInUse(edit) == ChannelStripComponent::kMaxAuxBusCount
                && endsWithNewBus(fullEntries) && !fullEntries.back().enabled);
+    }
+
+    // 1b. A reverb is a reverb, whatever bus 1 is already used for
+    {
+        auto songPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& song = *songPtr;
+        ProjectController controller(session.getEngine(), song);
+        auto* voice = controller.addAudioTrack("Voice");
+        auto* drums = controller.addAuxBusTrack("Drums", 0);
+        ChannelStripComponent strip(song, host, controller, laf, false);
+        strip.setTrack(voice);
+        undo::clearHistory(song);
+
+        const auto audible = [&strip] {
+            juce::StringArray names;
+            for (const auto& entry : strip.getAuxBusMenuEntries())
+                if (entry.hasStrip)
+                    names.add(entry.label);
+            return names.joinIntoString(", ");
+        };
+        const auto before = audible();
+        strip.sendToNewBus(0);
+        auto* room = ChannelStripComponent::findEffectBus(song, 0);
+        auto* send = voice->pluginList.findFirstPluginOfType<te::AuxSendPlugin>();
+        const auto dot = juce::String::fromUTF8(" \xc2\xb7 ");
+        report("UX audit mixer: a song with a drum bus sends to a reverb of its own (" + before + " -> " + audible() + ")",
+               room != nullptr && room != drums && room->getName() == "Room" && send != nullptr
+                   && send->getBusNumber() == ChannelStripComponent::busNumberOf(*room) && send->getBusNumber() != 0
+                   && before == "Bus 1" + dot + "Drums" && audible() == before + ", Bus 2" + dot + "Room");
+        song.getUndoManager().undo();
+        report("UX audit mixer: and one Undo takes the bus and the send back",
+               audible() == before && voice->pluginList.findFirstPluginOfType<te::AuxSendPlugin>() == nullptr);
+    }
+
+    // 1c. Stereo Out has room for its effects instead of rows that do nothing, and its fader stays level with the others
+    {
+        ChannelStripComponent master(edit, host, pc, laf, true), track(edit, host, pc, laf, false);
+        track.setTrack(te::getAudioTracks(edit)[0]);
+        juce::String wrong;
+        for (const int height : { 260, 330, 380, 480, 700, 900 }) {
+            const juce::Rectangle<int> area(0, 0, 128, height);
+            const auto m = master.computeLayoutForTest(area), t = track.computeLayoutForTest(area);
+            if (m.faderRect.getY() != t.faderRect.getY() || m.panRowRect != t.panRowRect || ! m.inputRect.isEmpty()
+                || ! m.sendRect.isEmpty() || ! m.outputRect.isEmpty() || m.fxRects[0].isEmpty()
+                || m.fxRects[static_cast<std::size_t>(m.visibleFxSlots - 1)].getBottom() > m.rimsRect.getY())
+                wrong << height << " ";
+        }
+        report("UX audit mixer: Stereo Out has only what does something (" + wrong + ")", wrong.isEmpty());
     }
 
     // 2. The master safety limiter is not an insert effect; a normal insert still is
@@ -148,11 +197,16 @@ int runUxAuditMixerSelfTests(AudioSession& session,
 
                 ChannelStripComponent strip(edit, host, pc, laf, false);
                 strip.setTrack(track);
-                const auto readout = strip.getAuxSendLabelForTest();
-                ok = readout.contains("Bus 1") && readout.contains("dB");
+                ok = strip.getAuxSendLabelForTest() == "Bus 1";
+                if (auto* bus = te::getAudioTracks(edit)[1]) {
+                    const auto was = bus->getName();
+                    bus->setName("Warm Hall");
+                    ok = ok && strip.getAuxSendLabelForTest() == "Warm Hall";
+                    bus->setName(was);
+                }
             }
         }
-        report("UX audit mixer: send readout includes the dB unit", ok);
+        report("UX audit mixer: a send reads as the bus it goes to", ok);
     }
 
     // 4. A zone without a child component still answers with a tooltip

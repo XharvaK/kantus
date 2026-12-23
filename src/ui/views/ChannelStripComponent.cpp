@@ -32,12 +32,14 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/RecordController.h"
+#include "engine/UndoScope.h"
 #include "ui/KantusIcons.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace kantus {
 
@@ -55,7 +57,7 @@ constexpr float kMaxGrDb = 24.0f;
 // Buses 1 to 4 always appear in the aux bus menus; higher buses appear once they are in use.
 constexpr int kLegacyAuxBusMenuCount = 4;
 constexpr int kAuxBusMenuBaseId = 100;
-constexpr int kStudioAuxBusMenuBaseId = 500;
+constexpr int kNewBusMenuBaseId = 500;
 constexpr int kCompactFxMenuIdBase = 500;
 constexpr int kCompactFxMenuStride = 10;
 /** VST3 effect menu item IDs start above every built-in and action menu range. */
@@ -400,6 +402,15 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
     };
     addChildComponent(*liveSwitch);
 
+    masterBtn.setTooltip("Balance the tracks and make the song loud enough.");
+    masterBtn.setWantsKeyboardFocus(true);
+    masterBtn.onClick = [this] {
+        if (onOpenMaster)
+            onOpenMaster();
+    };
+    addChildComponent(masterBtn);
+    masterBtn.setVisible(masterStrip);
+
     for (auto* btn : { recordBtn.get(), monitorBtn.get(), muteBtn.get(), soloBtn.get() }) {
         if (masterStrip)
             addChildComponent(btn);
@@ -743,6 +754,7 @@ std::vector<ChannelStripComponent::AuxBusMenuEntry> ChannelStripComponent::getAu
         AuxBusMenuEntry entry;
         entry.busIndex = busIndex;
         entry.label = auxBusLabelFor(busIndex, name);
+        entry.hasStrip = busTrackNames[slot].isNotEmpty();
         entries.push_back(entry);
     }
 
@@ -1216,10 +1228,7 @@ const juce::String& ChannelStripComponent::auxSendReadout() const
         if (send == nullptr) {
             text = "+ Send";
         } else {
-            const juce::String busLabel = "Bus " + juce::String(send->getBusNumber() + 1);
-            text = send->isMute() ? busLabel + juce::String::fromUTF8(" \xc2\xb7 Mute")
-                                  : busLabel + juce::String::fromUTF8(" \xc2\xb7 ")
-                                        + formatSendLevelDb(te::volumeFaderPositionToDB(sendDragPreviewPos));
+            text = formatSendLevelDb(te::volumeFaderPositionToDB(sendDragPreviewPos));
         }
 
         sendPreviewLabelCache.value = sendDragPreviewPos;
@@ -1936,6 +1945,30 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
             b.removeFromTop(gap2);
         }
 
+        // Everything goes to Stereo Out and it goes nowhere else, so its effects have all those rows.
+        if (masterStrip) {
+            o.inputRect = o.sendRect = o.outputRect = {};
+            o.inputToFxDividerY = o.fxToSendDividerY = -1;
+            o.showOutputSlot = false;
+            if (separateSlots) {
+                const int rowH = ctrlSm + gap2;
+                const int rows = std::clamp((b.getY() - inputRow.getY()) / rowH, 1, kMaxVisibleFxSlots);
+                const bool tooMany = fxCount > rows;
+                o.visibleFxSlots = tooMany ? rows - 1 : std::min(fxCount + 1, rows);
+                o.addFxRect = {};
+                o.fxRects = {};
+                for (int i = 0; i < rows; ++i) {
+                    const auto row = inputRow.withY(inputRow.getY() + i * rowH);
+                    if (i < o.visibleFxSlots)
+                        o.fxRects[static_cast<std::size_t>(i)] = row;
+                    else if (tooMany)
+                        o.addFxRect = row;
+                }
+            } else {
+                o.fxRects[0] = inputRow;
+            }
+        }
+
         o.routingToControlsDividerY = b.getY();
         b.removeFromTop(isFullMode ? gap6 : gap4);
 
@@ -2064,6 +2097,7 @@ void ChannelStripComponent::resized()
         }
     }
 
+    masterBtn.setBounds(masterStrip ? layout.rimsRect : juce::Rectangle<int>());
     liveSwitch->setBounds(isPlayerStrip() ? layout.inputRect : juce::Rectangle<int>());
     panSlider.setBounds(layout.panSliderRect);
     volumeSlider.setBounds(layout.faderRect);
@@ -2412,11 +2446,6 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         text_fit::drawSingleLine(g, text, textRect, juce::Justification::centred, true);
     };
 
-    // Master slots share the same capsule but are not interactive.
-    auto paintPlainSlot = [&](juce::Rectangle<int> rect, const juce::String& text) {
-        paintSlot(rect, text, true, false, false, 0, false, false);
-    };
-
     // Logic-style populated FX pill with 3-zone hover (Power | Name | Chevron)
     auto paintFxPill = [&](juce::Rectangle<int> rect, te::Plugin& plugin,
                            const juce::String& displayName, int slotIdx,
@@ -2523,9 +2552,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
     // Input / Instrument slot
     const bool hasInst = stripLabels.hasInstrument;
-    if (masterStrip) {
-        paintPlainSlot(layout.inputRect, stripLabels.inputOrInstrument);
-    } else {
+    if (!masterStrip) {
         if (!layout.inputFormatRect.isEmpty() && kind == TrackKind::audio && audioTrack != nullptr) {
             const auto inputIntent = projectController.getTrackInput(*audioTrack);
             const bool hasInput = !inputIntent.isNone();
@@ -2634,9 +2661,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     }
 
     // Aux Sends row
-    if (masterStrip) {
-        paintPlainSlot(layout.sendRect, "Stereo Out");
-    } else {
+    if (!masterStrip) {
         auto* send = findPrimaryAuxSend();
         const bool hasSend = (send != nullptr);
         const bool sendHovered = (hoverZone == HoverZone::sendSlot || hoverZone == HoverZone::sendRing);
@@ -2755,33 +2780,15 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     }
 
     // Output routing slot
-    if (layout.showOutputSlot) {
-        if (masterStrip) {
-            paintPlainSlot(layout.outputRect, stripLabels.output);
-        } else {
-            paintSlot(layout.outputRect,
-                      stripLabels.output,
-                      true,
-                      hoverZone == HoverZone::outputSlot,
-                      false,
-                      0,
-                      false,
-                      false);
-        }
-    }
-
-    // Master badge in R/I/M/S slot on Stereo Out
-    if (masterStrip) {
-        const auto badgeF = layout.rimsRect.toFloat();
-        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-        g.fillRoundedRectangle(badgeF, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
-        g.drawRoundedRectangle(badgeF.reduced(norma::core::border::width * 0.5f),
-                               norma::core::radius::xs, norma::core::border::width);
-        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::label));
-        g.drawFittedText("Master", layout.rimsRect, juce::Justification::centred, 1);
-    }
+    if (layout.showOutputSlot)
+        paintSlot(layout.outputRect,
+                  stripLabels.output,
+                  true,
+                  hoverZone == HoverZone::outputSlot,
+                  false,
+                  0,
+                  false,
+                  false);
 
     // Pan tabular readout beside rotary knob
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
@@ -4738,50 +4745,72 @@ void ChannelStripComponent::replaceFxWithQuickMatch(te::Plugin::Ptr plugin, cons
 
 namespace {
 
-struct StudioBusSpec {
+struct BusEffectSpec {
     const char* name;
+    const char* menuName;
     const char* pluginXmlType;
     const char* presetName;
     bool isReverb;
 };
 
-const std::array<StudioBusSpec, 3> kStudioBuses { {
-    { "Studio Room", StudioReverbPlugin::xmlTypeName, "Room for a Bus", true },
-    { "Vocal Plate", StudioReverbPlugin::xmlTypeName, "Plate for a Bus", true },
-    { "Stereo Tape Delay", TapeDelayPlugin::xmlTypeName, "Delay for a Bus", false }
+const std::array<BusEffectSpec, ChannelStripComponent::kBusEffectCount> kBusEffects { {
+    { "Room", "Room Reverb", StudioReverbPlugin::xmlTypeName, "Room for a Bus", true },
+    { "Plate", "Plate Reverb", StudioReverbPlugin::xmlTypeName, "Plate for a Bus", true },
+    { "Tape Delay", "Tape Delay", TapeDelayPlugin::xmlTypeName, "Delay for a Bus", false }
 } };
+
+/** Which of those a bus was made with, so a menu offers it once, whatever it is called by now. */
+const juce::Identifier kBusEffectProp { "kantusBusEffect" };
 
 } // namespace
 
-te::AudioTrack* ChannelStripComponent::ensureStudioAuxBus(te::Edit& edit,
-                                                            ProjectController& controller,
-                                                            int busIndex)
+te::AudioTrack* ChannelStripComponent::findEffectBus(te::Edit& edit, int effect)
 {
-    if (busIndex < 0 || busIndex >= static_cast<int>(kStudioBuses.size()))
+    if (juce::isPositiveAndBelow(effect, kBusEffectCount))
+        for (auto* track : te::getAudioTracks(edit))
+            if (track != nullptr && ProjectController::isAuxBusTrack(*track)
+                && static_cast<int>(track->state.getProperty(kBusEffectProp, -1)) == effect)
+                for (auto* plugin : track->pluginList)
+                    if (plugin != nullptr && plugin->getPluginType() == kBusEffects[static_cast<std::size_t>(effect)].pluginXmlType)
+                        return track;
+    return nullptr;
+}
+
+te::AudioTrack* ChannelStripComponent::addBus(te::Edit& edit, ProjectController& controller, int effect)
+{
+    if (countAuxBusesInUse(edit) >= kMaxAuxBusCount)
         return nullptr;
 
-    for (auto* track : te::getAudioTracks(edit)) {
-        if (track != nullptr && ProjectController::isAuxBusTrack(*track)
-            && !PluginHostManager::isSidechainKeyBus(*track)) {
-            const auto nums = auxBusNumbersOf(*track);
-            if (std::find(nums.begin(), nums.end(), busIndex) != nums.end())
-                return track;
-        }
-    }
+    const int number = controller.allocateNextAuxBusNumber();
+    const bool hasEffect = juce::isPositiveAndBelow(effect, kBusEffectCount);
+    const juce::String name = hasEffect ? juce::String(kBusEffects[static_cast<std::size_t>(effect)].name)
+                                        : "Bus " + juce::String(number + 1);
+    auto* bus = controller.addAuxBusTrack(controller.freeTrackName(name), number);
+    if (bus != nullptr && hasEffect)
+        addBusEffect(edit, *bus, effect);
+    return bus;
+}
 
-    auto* busTrack = controller.addAuxBusTrack(kStudioBuses[static_cast<std::size_t>(busIndex)].name, busIndex);
-    if (busTrack != nullptr)
-        addBusEffect(edit, *busTrack, busIndex);
-    return busTrack;
+int ChannelStripComponent::busNumberOf(te::AudioTrack& bus)
+{
+    const auto numbers = auxBusNumbersOf(bus);
+    return numbers.empty() ? -1 : numbers.front();
+}
+
+void ChannelStripComponent::addNewBusItems(juce::PopupMenu& menu, te::Edit& edit, int firstId, bool offerExisting)
+{
+    const bool room = countAuxBusesInUse(edit) < kMaxAuxBusCount;
+    for (int effect = 0; effect < kBusEffectCount; ++effect)
+        if (offerExisting || findEffectBus(edit, effect) == nullptr)
+            menu.addItem(firstId + effect, kBusEffects[static_cast<std::size_t>(effect)].menuName, room);
+    menu.addItem(firstId + kBusEffectCount, "Empty Bus", room);
 }
 
 void ChannelStripComponent::addBusEffect(te::Edit& edit, te::AudioTrack& bus, int effect)
 {
-    if (! juce::isPositiveAndBelow(effect, static_cast<int>(kStudioBuses.size())))
-        return;
-
-    const auto& spec = kStudioBuses[static_cast<std::size_t>(effect)];
+    const auto& spec = kBusEffects[static_cast<std::size_t>(effect)];
     auto* busTrack = &bus;
+    bus.state.setProperty(kBusEffectProp, effect, &edit.getUndoManager());
     if (auto plugin = edit.getPluginCache().createNewPlugin(spec.pluginXmlType, {})) {
         int insertIdx = busTrack->pluginList.size();
         if (auto* ret = busTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>()) {
@@ -4827,26 +4856,18 @@ void ChannelStripComponent::showAuxSendMenu()
     const int currentBus = (send != nullptr) ? send->getBusNumber() : -1;
 
     juce::PopupMenu menu;
-    menu.addSectionHeader("Ready-made buses");
-    menu.addItem(kStudioAuxBusMenuBaseId + 0,
-                 juce::String::fromUTF8("Bus 1 \xe2\x80\x94 Studio Room (Reverb)"),
-                 true, currentBus == 0);
-    menu.addItem(kStudioAuxBusMenuBaseId + 1,
-                 juce::String::fromUTF8("Bus 2 \xe2\x80\x94 Vocal Plate (Reverb)"),
-                 true, currentBus == 1);
-    menu.addItem(kStudioAuxBusMenuBaseId + 2,
-                 juce::String::fromUTF8("Bus 3 \xe2\x80\x94 Stereo Tape Delay (1/8D)"),
-                 true, currentBus == 2);
-    menu.addSeparator();
-    menu.addSectionHeader("Send to");
+    // Only buses that are there: a send to one without a strip is heard nowhere.
+    bool any = false;
     for (const auto& entry : getAuxBusMenuEntries()) {
-        if (entry.isNewBus) {
-            menu.addSeparator();
-            menu.addItem(kNewAuxBusMenuId, "New Bus", entry.enabled);
-        } else {
-            menu.addItem(kAuxBusMenuBaseId + entry.busIndex, entry.label, true, entry.busIndex == currentBus);
-        }
+        if (entry.isNewBus || ! (entry.hasStrip || entry.busIndex == currentBus))
+            continue;
+        if (! std::exchange(any, true))
+            menu.addSectionHeader("Send to");
+        menu.addItem(kAuxBusMenuBaseId + entry.busIndex, entry.hasStrip ? entry.label : entry.label + " (deleted)",
+                     entry.hasStrip, entry.busIndex == currentBus);
     }
+    menu.addSectionHeader("Send to a new bus");
+    addNewBusItems(menu, *edit, kNewBusMenuBaseId, false);
 
     if (send != nullptr) {
         menu.addSeparator();
@@ -4875,26 +4896,13 @@ void ChannelStripComponent::showAuxSendMenu()
                            if (safeTrack == nullptr)
                                return;
 
-                           int busIdx = -1;
-                           bool isStudioQuickBus = false;
-                           if (result >= kStudioAuxBusMenuBaseId && result < kStudioAuxBusMenuBaseId + 3) {
-                               busIdx = result - kStudioAuxBusMenuBaseId;
-                               isStudioQuickBus = true;
-                           } else if (result == kNewAuxBusMenuId) {
-                               if (createNextAuxBus(*safeThis->edit, safeThis->projectController, busIdx) == nullptr)
-                                   return;
-                           } else if (result >= kAuxBusMenuBaseId && result < kAuxBusMenuBaseId + kMaxAuxBusCount) {
-                               busIdx = result - kAuxBusMenuBaseId;
+                           if (result >= kNewBusMenuBaseId && result <= kNewBusMenuBaseId + kBusEffectCount) {
+                               safeThis->sendToNewBus(result - kNewBusMenuBaseId);
+                               return;
                            }
-
-                           if (busIdx >= 0) {
+                           if (result >= kAuxBusMenuBaseId && result < kAuxBusMenuBaseId + kMaxAuxBusCount) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Send to Bus");
-                               if (isStudioQuickBus)
-                                   ensureStudioAuxBus(*safeThis->edit, safeThis->projectController, busIdx);
-
-                               safeThis->projectController.sendTrackToBus(*safeTrack, busIdx,
-                                                                          isStudioQuickBus ? -12.0f : -6.0f);
-
+                               safeThis->projectController.sendTrackToBus(*safeTrack, result - kAuxBusMenuBaseId, -6.0f);
                                safeThis->refreshFromTrack();
                                safeThis->notifyListChanged();
                                return;
@@ -4946,6 +4954,24 @@ void ChannelStripComponent::showAuxSendMenu()
                            else
                                safeThis->notifyValueChanged();
                        });
+}
+
+void ChannelStripComponent::sendToNewBus(int effect)
+{
+    auto* track = audioTrack.get();
+    if (edit == nullptr || track == nullptr)
+        return;
+
+    {
+        undo::beginBatchTransaction(*edit, "Send to Bus");
+        undo::BatchScope batch; // the bus, its effect and the send are one step
+        auto* bus = addBus(*edit, projectController, effect);
+        if (bus == nullptr)
+            return;
+        projectController.sendTrackToBus(*track, busNumberOf(*bus), effect < kBusEffectCount ? -12.0f : -6.0f);
+    }
+    refreshFromTrack();
+    notifyListChanged();
 }
 
 void ChannelStripComponent::toggleAuxSendPrePost()
@@ -5160,7 +5186,8 @@ void ChannelStripComponent::showOutputRoutingMenu()
                            if (safeTrack == nullptr)
                                return;
 
-                           safeThis->edit->getUndoManager().beginNewTransaction("Change Output");
+                           undo::beginBatchTransaction(*safeThis->edit, "Change Output");
+                           undo::BatchScope batch;
 
                            if (result == 1) {
                                safeTrack->getOutput().setOutputToDefaultDevice(false);
@@ -5277,7 +5304,7 @@ juce::String ChannelStripComponent::patchDisplayNameForSfz(const juce::File& sfz
 juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
 {
     if (masterStrip)
-        return "Bus 1-2";
+        return {};
 
     if (folderTrack.get() != nullptr)
         return "Group";
@@ -5336,16 +5363,13 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
 juce::String ChannelStripComponent::getOutputLabel() const
 {
     if (masterStrip)
-        return "Out 1-2";
+        return {};
     auto* track = audioTrack.get();
     if (track == nullptr)
         return "Stereo Out";
 
     auto& out = track->getOutput();
     if (auto* dest = out.getDestinationTrack()) {
-        const auto busNumbers = auxBusNumbersOf(*dest);
-        if (!busNumbers.empty() && busNumbers.front() >= 0)
-            return auxBusLabelFor(busNumbers.front(), dest->getName());
         return dest->getName();
     }
     if (out.usesDefaultAudioOut())
@@ -5359,11 +5383,11 @@ juce::String ChannelStripComponent::getAuxSendLabel() const
     if (send == nullptr)
         return "+ Send";
 
-    const juce::String busLabel = "Bus " + juce::String(send->getBusNumber() + 1);
-    if (send->isMute())
-        return busLabel + juce::String::fromUTF8(" \xc2\xb7 Mute");
-
-    return busLabel + juce::String::fromUTF8(" \xc2\xb7 ") + formatSendLevelDb(send->getGainDb());
+    // The ring beside it shows how much; the level itself is there while it is dragged and in the tooltip.
+    for (auto* bus : te::getAudioTracks(*edit))
+        if (bus != nullptr && ProjectController::isAuxBusTrack(*bus) && busNumberOf(*bus) == send->getBusNumber())
+            return bus->getName();
+    return "Bus " + juce::String(send->getBusNumber() + 1);
 }
 
 juce::String ChannelStripComponent::automationModeLabel() const
@@ -5414,8 +5438,7 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
     }
 
     if (zone == HoverZone::inputSlot) {
-        const juce::String text = "Input: " + getInputOrInstrumentLabel() + ".";
-        return masterStrip ? text : text + " Click to choose another.";
+        return "Input: " + getInputOrInstrumentLabel() + ". Click to choose another.";
     }
 
     if (zone == HoverZone::eqThumb)
@@ -5429,7 +5452,7 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
                    ? "Show every effect on this track." : "Add an effect.";
 
     if (zone == HoverZone::sendPrePost) {
-        auto* send = masterStrip ? nullptr : findPrimaryAuxSend();
+        auto* send = findPrimaryAuxSend();
         if (send == nullptr)
             return {};
         return isAuxSendPreFader(*send) ? "The fader does not change this send. Click so it does."
@@ -5437,15 +5460,12 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
     }
 
     if (zone == HoverZone::sendSlot || zone == HoverZone::sendRing) {
-        if (masterStrip)
-            return {};
-
         auto* send = findPrimaryAuxSend();
         if (send == nullptr)
-            return "Click to send this track to a bus.";
+            return "Send some of this track to a bus with a reverb or an echo, which several tracks can share.";
 
         return "Send to " + getAuxBusLabel(send->getBusNumber()) + ": "
-               + formatSendLevelDb(send->getGainDb())
+               + formatSendLevelDb(send->getGainDb()) + (send->isMute() ? ", muted" : "")
                + ". Drag to change it, double-click for -6 dB.";
     }
 
@@ -5465,10 +5485,7 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
     }
 
     if (zone == HoverZone::outputSlot) {
-        juce::String text = "Output: " + getOutputLabel() + ".";
-        if (masterStrip && hasSafetyLimiter())
-            text += " Safety limiter on.";
-        return text;
+        return "Output: " + getOutputLabel() + ".";
     }
 
     if (zone == HoverZone::meterWell) {
