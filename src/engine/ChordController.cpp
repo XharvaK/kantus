@@ -145,8 +145,13 @@ bool ChordController::setChord(te::Edit& edit,
 
     if (lengthBeats > 0.0) {
         const auto start = edit.tempoSequence.toBeats(chordClip->getPosition().getStart()).inBeats();
-        const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats));
-        chordClip->setEnd(end, false);
+        const auto oldEnd = edit.tempoSequence.toBeats(chordClip->getPosition().getEnd()).inBeats();
+
+        // One chord at a time here too: what a longer chord reaches over makes room.
+        if (auto* track = edit.getChordTrack(); track != nullptr && start + lengthBeats > oldEnd + 1.0e-6)
+            clearRange(edit, *track, oldEnd, start + lengthBeats, true);
+
+        chordClip->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)), false);
     }
 
     return true;

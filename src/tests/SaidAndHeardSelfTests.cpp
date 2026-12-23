@@ -16,6 +16,7 @@
 #include "engine/VolumeShape.h"
 #include "engine/WavFiles.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -366,6 +367,23 @@ void runSaidAndHeardSelfTests(const CheckFn& check)
         while (te::getAudioTracks(song.edit).size() > was - 1)
             undo();
         report("everything is back", te::getAudioTracks(song.edit).size() == 2 && goesTo(song.guitar) == "Stereo Out");
+
+        // A longer chord doesn't lie on top of the next one: the players would follow either.
+        const auto row = [&] {
+            auto chords = ChordController::getChords(song.edit);
+            std::sort(chords.begin(), chords.end(), [](const auto& a, const auto& b) { return a.startBeat < b.startBeat; });
+            juce::StringArray all;
+            for (const auto& chord : chords)
+                all.add(chord.name + " " + juce::String(chord.startBeat, 0) + "-" + juce::String(chord.startBeat + chord.lengthBeats, 0));
+            return all.joinIntoString(", ");
+        };
+        const auto before = row();
+        for (const auto& chord : ChordController::getChords(song.edit))
+            if (chord.startBeat < 0.001)
+                ChordController::setChord(song.edit, chord.clipId, "Am", 10.0);
+        report("a longer chord takes the room of the next ones: " + row(), row() == "Am 0-10, C/E 10-12, G7 12-16");
+        song.project.undo();
+        report("undo gives it back: " + row(), row() == before);
     }
 
     // Players.

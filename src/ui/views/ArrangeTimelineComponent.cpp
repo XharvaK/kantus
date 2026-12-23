@@ -5408,7 +5408,7 @@ void ArrangeTimelineComponent::setChordEnd(te::EditItemID chordId, double endBea
             if (other.startBeat > chord.startBeat + 1.0e-6)
                 endBeat = std::min(endBeat, other.startBeat);
 
-        const double length = std::max(1.0, endBeat - chord.startBeat);
+        const double length = std::max(std::min(1.0, chord.lengthBeats), endBeat - chord.startBeat);
         if (std::abs(length - chord.lengthBeats) > 1.0e-6 && ChordController::setChord(*edit, chordId, chord.name, length) && onEditChanged)
             onEditChanged();
         break;
