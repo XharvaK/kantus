@@ -538,6 +538,7 @@ add_library(kantus_core STATIC
     src/engine/PlainMixWords.cpp
     src/engine/PlainSongWords.cpp
     src/engine/PlainPlayerWords.cpp
+    src/engine/PlainMissing.cpp
     src/engine/VolumeShape.h
     src/engine/VolumeShape.cpp
     src/engine/SongKey.h

@@ -12,12 +12,14 @@ inline constexpr int saveWindowFlags = juce::FileBrowserComponent::saveMode
                                        | juce::FileBrowserComponent::canSelectFiles;
 
 /** The name the window starts with: a free one beside `current`, or in `folder` for a song that
-    was never saved. Never an existing project, because the window would open that folder. */
-inline juce::File suggestedTarget(const juce::File& current, const juce::File& folder)
+    was never saved, called `wanted` when that says something. Never an existing project, because
+    the window would open that folder. */
+inline juce::File suggestedTarget(const juce::File& current, const juce::File& folder, const juce::String& wanted = {})
 {
     const bool saved = current != juce::File{};
     const auto home = saved ? current.getParentDirectory() : folder;
-    const auto name = saved ? current.getFileNameWithoutExtension() : juce::String("New Song");
+    const auto asked = juce::File::createLegalFileName(wanted).trim();
+    const auto name = asked.isNotEmpty() ? asked : saved ? current.getFileNameWithoutExtension() : juce::String("New Song");
     auto target = home.getChildFile(name + extension);
 
     for (int number = 2; target.exists(); ++number)

@@ -406,7 +406,7 @@ public:
     void runJamFollowTickForTest();
 
     void saveProjectInteractive();
-    void saveProjectAsInteractive();
+    void saveProjectAsInteractive(const juce::String& name = {});
     void openProjectInteractive();
     void exportWavInteractive();
     void runBounce(const ExportSettings& settings, bool stems);
@@ -769,7 +769,7 @@ private:
     std::vector<juce::ResizableWindow*> topLevelToolWindows() const;
 
     void chooseAndOpenProject();
-    void promptForSaveTarget(std::function<void(const juce::File&)> onChosen);
+    void promptForSaveTarget(std::function<void(const juce::File&)> onChosen, const juce::String& name = {});
     void saveProjectThen(std::function<void()> onSuccess);
     void performSaveToFile(const juce::File& target, bool markSaved, std::function<void()> onSuccess);
     void confirmDiscardChanges(const juce::String& actionLabel, std::function<void()> onProceed);

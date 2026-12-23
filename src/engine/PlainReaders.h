@@ -2,6 +2,8 @@
 
 #include "engine/PlainWords.h"
 
+#include <functional>
+
 /** The readers of plain requests, each for one kind of thing people ask for. Every one takes the
     sentence as readable() leaves it and gives a request, or nothing when it is about something else.
     PlainRequest::understand asks them in turn. Message thread only. */
@@ -39,6 +41,8 @@ Request otherKey(const juce::String& typed, const juce::String& s, const SongFac
 Request copyBars(const juce::String& s, const SongFacts& facts);
 /** "insert 4 bars at bar 9", "delete bars 9 to 12", "make the intro 4 bars long", "end the song here". */
 Request moreOrFewerBars(const juce::String& s, const SongFacts& facts);
+/** "move this to bar 9", "copy it to the chorus", "delete this": the regions that are selected. */
+Request moveRegions(const juce::String& s, const SongFacts& facts);
 Request section(const juce::String& s, const SongFacts& facts);
 Request whoPlays(const juce::String& typed, const juce::String& readableWords, const SongFacts& facts);
 Request arrange(const juce::String& s, const SongFacts& facts);
@@ -51,5 +55,13 @@ Request playDifferently(const juce::String& s, const SongFacts& facts);
 Request wholeTrack(const juce::String& s, const SongFacts& facts);
 Request players(const juce::String& s, const SongFacts& facts);
 Request newTrack(const juce::String& typed, const juce::String& s, const SongFacts& facts);
+
+// PlainMissing.cpp
+using SentenceReader = std::function<Request(const SongFacts&)>;
+/** Words that are only not plain because they name a section or an instrument the song doesn't have,
+    or one word for several tracks: the answer says which. `read` reads them again with other facts,
+    and `works` says whether other words would do something. */
+Request whatIsMissing(const juce::String& s, const SongFacts& facts, const SentenceReader& read,
+                      const std::function<bool(const juce::String& words)>& works);
 
 } // namespace kantus::plain

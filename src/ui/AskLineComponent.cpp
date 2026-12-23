@@ -289,7 +289,7 @@ void AskLineComponent::takeSpokenWords(const juce::String& words)
 
     // Words that take music away wait in the line for Enter, and so do words Auris has nothing to add to.
     const auto shown = typed.isEmpty() && list.understand ? list.understand(words) : std::nullopt;
-    const bool onlyShown = shown.has_value() && (shown->asksFirst || shown->nothingToDo);
+    const bool onlyShown = shown.has_value() && (shown->asksFirst || (shown->nothingToDo && ! shown->aurisMayKnow));
 
     if (typed.isEmpty() && aurisReady && ! onlyShown) {
         lastWords = words;

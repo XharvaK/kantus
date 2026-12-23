@@ -34,6 +34,7 @@ SongFacts smallSong()
                      { "6", "Night Rhodes", true, false, false, 0.0f, 0.0f, "Keys Electric Pianos" } };
     facts.sections = { { 1, "Intro", 0.0, 16.0 }, { 2, "Verse", 16.0, 48.0 }, { 3, "Chorus", 48.0, 80.0 }, { 4, "Verse", 80.0, 112.0 } };
     facts.selectedTrackId = "2";
+    facts.selectedRegions = { { "r1", 16.0 } };
     facts.magentaWrites = true;
     using There = SongFacts::Track::InSection; // has music, sounds, rests, energy
     facts.tracks[0].inSections = { There { true, false, true, 0 }, There { true, true, false, 1 }, There { true, true, false, 2 }, There { true, true, false, 1 } };
@@ -96,6 +97,30 @@ constexpr Example kAlready[] {
     { "no reverb on guitar 1", "Guitar 1 has no reverb." },
     { "make the intro four bars long", "Intro is 4 bars long already." },
     { "how long is the song", "The song is 1:07 long, 28 bars." },
+    { "how many bars is the chorus", "Chorus is 8 bars long, bars 13 to 20." },
+    { "how long is the intro", "Intro is 4 bars long, bars 1 to 4." },
+    { "the bass comes in at the intro", "Funky Bass comes in at the Intro already." },
+    { "start with the intro", "Intro comes first already." },
+    { "let the drums start in the verse", "Drums come in at the Verse (bar 5) already." },
+    { "join these", "Select the regions first: hold Shift and click each of them." },
+    { "use the chorus chords in the verse", "There are no chords in Chorus to copy." },
+    { "make the song longer", "Which part? Try \"play the verse twice\" or \"copy the intro to the end\"." },
+    { "make it shorter", "Which part? Try \"make the verse shorter\" or \"end the song after bar 32\"." },
+    // What isn't there.
+    { "use the intro chords in the bridge", "There is no Bridge in the song yet. Try \"add a bridge\"." },
+    { "make the outro 8 bars", "There is no Outro in the song yet. Try \"add an outro\"." },
+    { "move this to bar 5", "The selected region is there already." },
+    { "go to the bridge", "There is no Bridge in the song yet. Try \"add a bridge\"." },
+    { "only drums in the outro", "There is no Outro in the song yet. Try \"add an outro\"." },
+    { "delete the second chorus", "There is no second Chorus in the song." },
+    { "loop verse 3", "There is no Verse 3 in the song." },
+    { "bring in the bass in the third verse", "There is no third Verse in the song." },
+    { "mute the organ", "There is no organ in the song yet." },
+    { "mute the synth", "There is no synth in the song yet. Try \"add a synth\"." },
+    { "more reverb on the strings", "There are no strings in the song yet. Try \"add strings\"." },
+    { "the piano is too loud in the bridge", "There is no Bridge in the song yet. Try \"add a bridge\"." },
+    { "the organ is too loud in the bridge", "There is no organ in the song yet." },
+    { "pan the guitar left", "Which one: Guitar 1 or Guitar 2? Say its name, or click it first." },
     { "where am I", "You are at bar 9, in Verse." },
     { "what's the tempo", "The tempo is 100." },
     { "who plays in the intro", "The Intro: Funky Bass and Night Rhodes." },
@@ -106,6 +131,35 @@ constexpr Example kAlready[] {
 };
 
 constexpr Example kUnderstood[] {
+    // The order of the song, and its chords.
+    { "start with the chorus", "Move Chorus to the start" },
+    { "put the chorus first", "Move Chorus to the start" },
+    { "end with the chorus", "Move Chorus to the end" },
+    { "swap the intro and the chorus", "Swap Intro and Chorus" },
+    { "switch the chorus with the intro", "Swap Intro and Chorus" },
+    { "make the chorus F G Em Am", "Write F G Em Am in bars 13 to 20" },
+    { "change the chorus to F G", "Write F G in bars 13 to 20" },
+    { "use the intro chords in the chorus", "Use the chords of Intro in Chorus" },
+    { "the chorus has the same chords as the intro", "Use the chords of Intro in Chorus" },
+    { "same chords in the chorus as in the intro", "Use the chords of Intro in Chorus" },
+    { "copy the chords from the intro to the chorus", "Use the chords of Intro in Chorus" },
+    { "less busy bass in the verse", "Let Funky Bass play calmer in Verse (bar 5)" },
+    { "bigger drums in the verse", "Let Drums play fuller in Verse (bar 5)" },
+    { "the drums come in at the intro", "Bring Drums in at Intro" },
+    { "record me over the chorus", "Record from Chorus" },
+    { "record guitar 1 from the verse", "Record Guitar 1 from Verse" },
+    { "record the vocals again in the chorus", "Record Lead Vocals from Chorus" },
+    { "move this to bar 9", "Move the selected region to bar 9" },
+    { "copy it to the chorus", "Copy the selected region to Chorus" },
+    { "move this region here", "Move the selected region to the playhead" },
+    { "delete this", "Delete the selected region" },
+    { "duplicate it", "Duplicate the selected region" },
+    { "cut here", "Split at the playhead" },
+    { "call this song Summer Rain", "Save the song as \"Summer Rain\"" },
+    { "save it as Night Drive", "Save the song as \"Night Drive\"" },
+    { "the song is called blue", "Save the song as \"Blue\"" },
+    { "bounce the song as mp3", "Make a quick MP3 of the song" },
+    { "send it to my phone", "Make a quick MP3 of the song" },
     // A recording on another instrument.
     { "turn guitar 1 into a saxophone", "Have Magenta play Guitar 1 as saxophone" },
     { "make guitar 1 sound like a violin", "Have Magenta play Guitar 1 as violin" },
@@ -221,7 +275,7 @@ constexpr Example kUnderstood[] {
     { "turn guitar 1 into notes", "Open Convert Audio for Guitar 1" },
     { "play guitar 1 on a piano", "Have Magenta play Guitar 1 as piano" },
     { "freeze the drums", "Freeze Drums" },
-    { "save as summer song", "Save the song under another name" },
+    { "save as summer song", "Save the song as \"Summer song\"" },
     { "count me in", "Count me in before recording" },
     { "zoom to fit", "Show the whole song" },
     { "call this track melody", "Rename Funky Bass to Melody" },
@@ -368,7 +422,7 @@ constexpr const char* kLeftAlone[] {
     "let the guitar be a trumpet", // which of the two
     "make the song 3 minutes long", "replace the trumpet with a violin", "let guitar 1 play the lead", "straighten the trumpet",
     "make the drums bigger", "vocals calmer in the verse", "no trumpet in the chorus", "no drums in the bridge",
-    "only the trumpet in the intro", "the drums come in at the bridge", "the drums come in at the intro",
+    "only the trumpet in the intro", "the drums come in at the bridge",
     "remove the reverb from the trumpet", "drums and bass", "make everything better", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
     "make the drums play half time in the verse", "tempo 900", "loop the bridge", "the chords are good",
     "why does the mix sound muddy", "copy the bridge after the chorus", "copy the verse", "louder", "the guitar", "drums", "make it better",
@@ -486,8 +540,9 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
 
     for (const auto* words : kLeftAlone) {
         const auto request = PlainRequest::understand(words, song);
+        // Kantus may say what is missing; the words go to Auris all the same.
         report("\"" + juce::String(words) + "\" is left to Auris (" + (request.has_value() ? request->says : juce::String("-")) + ")",
-               ! request.has_value());
+               ! request.has_value() || (request->nothingToDo && request->aurisMayKnow));
     }
 
     for (const auto& words : PlainRequest::examplesFor(song, 20))

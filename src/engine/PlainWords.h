@@ -91,6 +91,8 @@ juce::var atBeat(double beat);
 PlainRequest change(const juce::String& says, const juce::String& done, std::vector<PlainRequest::Step> steps);
 /** What was asked is so already, or can't be: a sentence says it, and nothing happens. */
 PlainRequest nothingToDo(const juce::String& says);
+/** The same, where Auris may still know what was meant. */
+PlainRequest nothingKnown(const juce::String& says);
 /** Moves something without changing the song, so it has no undo step. */
 PlainRequest action(const juce::String& says, std::vector<PlainRequest::Step> steps);
 

@@ -67,6 +67,12 @@ struct SongFacts {
     std::vector<Track> tracks;
     std::vector<Section> sections;
     juce::String selectedTrackId;
+    struct Region {
+        juce::String id;
+        double startBeat = 0.0;
+    };
+    std::optional<std::vector<Region>> selectedRegions; ///< empty when nobody looked
+    bool takesSelected = false;
     /** At the playhead, as the display shows it: which of the song's tempos, and the bar where it starts. */
     double tempo = 120.0;
     int tempoIndex = 0;
@@ -138,6 +144,8 @@ struct PlainRequest {
     bool isGuess = false;
     /** Kantus knows what was meant, but the song is like that already: `says` tells so. */
     bool nothingToDo = false;
+    /** Then the words name something the song doesn't have. Auris may still know what was meant. */
+    bool aurisMayKnow = false;
     /** It takes music away. Spoken words may be misheard, so they only show it; Enter does it. */
     bool asksFirst = false;
 

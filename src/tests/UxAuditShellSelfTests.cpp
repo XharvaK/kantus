@@ -504,7 +504,8 @@ int runUxAuditShellSelfTests(AudioSession& session,
         report("UX audit shell: Save suggests a free name, beside the open song or in the songs folder",
                name(project_files::suggestedTarget(song, folder)) == "Song 2.kantus"
                    && project_files::suggestedTarget(song, folder).getParentDirectory() == folder
-                   && project_files::suggestedTarget({}, folder) == folder.getChildFile("New Song.kantus"));
+                   && project_files::suggestedTarget({}, folder) == folder.getChildFile("New Song.kantus")
+                   && project_files::suggestedTarget({}, folder, "Rain: in/May") == folder.getChildFile("Rain inMay.kantus"));
         report("UX audit shell: a typed name keeps its dots and gets the ending once",
                name(project_files::targetFor(folder.getChildFile("Take 1.2"))) == "Take 1.2.kantus"
                    && name(project_files::targetFor(folder.getChildFile("Take.kantus"))) == "Take.kantus");

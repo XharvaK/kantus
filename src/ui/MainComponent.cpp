@@ -1810,7 +1810,15 @@ void MainComponent::setupAskLine()
     askLine->onListPlaced = [this] { placeNoticeBanner(); };
     askLine->getList().understand = [this](const juce::String& words) {
         auto* track = getSelectedTrack();
-        return PlainRequest::understand(words, SongFacts::of(session, track != nullptr ? track->itemID.toString() : juce::String()));
+        auto facts = SongFacts::of(session, track != nullptr ? track->itemID.toString() : juce::String());
+        if (arrangeView != nullptr)
+        {
+            facts.selectedRegions.emplace();
+            for (const auto* clip : arrangeView->getSelectedClipsSnapshot())
+                facts.selectedRegions->push_back({ clip->itemID.toString(), clip->getStartBeat().inBeats() });
+            facts.takesSelected = arrangeView->hasSelectedTakeFolder();
+        }
+        return PlainRequest::understand(words, facts);
     };
     askLine->getList().onRequest = [this](const PlainRequest& request) { doPlainRequest(request); };
     askLine->getList().examples = [this] {
@@ -1968,6 +1976,11 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
                     regions.addArray(PlayPartsWindow::regionsOf(*track));
             openPlayPartsWindow(regions);
             return ! regions.isEmpty();
+        }
+
+        if (const auto name = args["name"].toString(); id == "kantus.file.saveAs" && name.isNotEmpty()) {
+            saveProjectAsInteractive(name);
+            return true;
         }
 
         const bool done = commandRegistry.invoke(id);
@@ -8175,16 +8188,16 @@ void MainComponent::saveProjectInteractive()
     saveProjectThen(nullptr);
 }
 
-void MainComponent::saveProjectAsInteractive()
+void MainComponent::saveProjectAsInteractive(const juce::String& name)
 {
     juce::Component::SafePointer<MainComponent> safeThis(this);
     promptForSaveTarget([safeThis](const juce::File& target) {
         if (safeThis != nullptr)
             safeThis->performSaveToFile(target, true, nullptr);
-    });
+    }, name);
 }
 
-void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> onChosen)
+void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> onChosen, const juce::String& name)
 {
     if (headlessDialogMode) {
         noteDialogRequest("kantus.file.saveAs");
@@ -8194,7 +8207,7 @@ void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> o
     projectFileChooser = std::make_unique<juce::FileChooser>(
         "Save Song",
         project_files::suggestedTarget(session.getSessionSafety().getProjectFile(),
-                                       recent_projects::projectsFolder(ui_settings::file())),
+                                       recent_projects::projectsFolder(ui_settings::file()), name),
         juce::String("*") + project_files::extension);
 
     projectFileChooser->launchAsync(

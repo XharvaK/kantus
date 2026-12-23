@@ -107,7 +107,7 @@ Request rename(const juce::String& typed, const juce::String& s, const SongFacts
 }
 
 //==============================================================================
-Request menuCommand(const juce::String& s, const SongFacts& facts)
+Request menuCommand(const juce::String& typed, const juce::String& s, const SongFacts& facts)
 {
     struct Phrase { const char* pattern; const char* command; const char* says; };
     static const Phrase phrases[] {
@@ -123,11 +123,14 @@ Request menuCommand(const juce::String& s, const SongFacts& facts)
         { "import|import audio|import file|import midi|add file|open file", "kantus.file.import", "Import audio or MIDI" },
         { "bounce|bounce it|bounce song|export|export it|export song|render|render it|render song|make wav|save as wav|export wav|export as wav|export to wav|"
           "export it for spotify|export it for streaming|export it for youtube|export song for spotify|export stems|bounce stems|export tracks|bounce tracks|export all tracks|export each track|export stems as wav", "kantus.file.exportWav", "Bounce the song" },
-        { "mp3|make mp3|quick mp3|bounce mp3|export mp3|bounce to mp3|export to mp3|export as mp3|export song as mp3|bounce as mp3|save as mp3|send me mp3|make mp3 of song|send it to my phone|send song to my phone|put it on my phone", "kantus.file.roughMix", "Make a quick MP3 of the song" },
+        { "mp3|make mp3|quick mp3|bounce mp3|export mp3|bounce to mp3|export to mp3|export as mp3|export song as mp3|bounce as mp3|bounce song as mp3|save as mp3|save it as mp3|save song as mp3|send me mp3|make mp3 of song|mp3 of song|send it to phone|send song to phone|send this to phone|put it on phone|put song on phone|get it on phone|share it|share song|send it to friend|send it to band", "kantus.file.roughMix", "Make a quick MP3 of the song" },
         { "master|master it|master song|master this|finish song|make song louder|make everything louder|turn everything up|turn song up|everything louder", "kantus.mix.finishSong", "Balance and master the song" },
         { "balance|balance levels|balance mix|balance it|level tracks|mix it|mix song|fix mix|clean up mix|"
           "mix sounds bad|mix sounds muddy|mix sounds boomy|mix sounds thin|mix sounds harsh|mix sounds dull|mix is muddy|mix is bad|is mix good|is mix ok|is mix balanced|"
           "is song too loud|is mix too loud|is song loud enough|is mix loud enough|is it loud enough", "kantus.mix.finishSong", "Balance and master the song" },
+        { "cut here|cut it here|cut this here|split here|split it here|split this here|split region|split region here|split this region|split this region here|cut region|cut region here|cut this region|"
+          "cut this region here|split at playhead|cut at playhead", "kantus.edit.splitAtPlayhead", "Split at the playhead" },
+        { "open last song|open recent song|open previous song|open recent", "kantus.file.openProject", "Open a song" },
         { "tune|tune up|tune guitar|tune bass|tuner|open tuner", "kantus.view.toggleTuner", "Open the tuner" },
         { "hum|hum song|hum it|hum tune|hum melody|i have tune|i have melody|i have idea|i have song idea|let me hum", "kantus.record.sketch", "Hum a song" },
         { "jam|jam with me|start jam|start jamming|open jam", "kantus.komites.jam", "Jam with Magenta" },
@@ -156,8 +159,23 @@ Request menuCommand(const juce::String& s, const SongFacts& facts)
         if (juce::StringArray::fromTokens(phrase.pattern, "|", {}).contains(s) && ! aboutTrack)
             return action(phrase.says, { { phrase.command, {}, true } });
 
-    if (fits(s, "save (?:it |song |this )?(?:as|under) .+"))
-        return action("Save the song under another name", { { "kantus.file.saveAs", {}, true } });
+    if (fits(s, "(?:join|merge|glue|combine)(?: (?:these|them|this|regions|region|these regions|selected regions|both regions|2 regions))?(?: together)?|(?:put|stick) (?:these|them) together"))
+        return facts.selectedRegions.has_value() && facts.selectedRegions->size() < 2
+                   ? Request(nothingToDo("Select the regions first: hold Shift and click each of them."))
+                   : Request(action("Join the selected regions", { { "kantus.edit.joinRegions", {}, true } }));
+
+    auto named = fits(s, "save (?:it |song |this |this song )?(?:as|under) (.+)");
+    if (! named)
+        named = fits(s, "(?:call|name|title|rename) (?:this |whole )?song (?:(?:to|as|it) )?(.+)|(?:song name|name of (?:this )?song|title of (?:this )?song|song title) (?:is|should be) (.+)|"
+                        "(?:this )?song (?:is called|is named|should be called) (.+)");
+    if (named) {
+        // The name keeps its capitals.
+        const auto words = named.parts.back().isNotEmpty() ? named.parts.back() : named.parts.size() > 2 && named.has(2) ? named[2] : named[1];
+        const auto plain = typed.trim().trimCharactersAtEnd(".!");
+        const auto asTyped = plain.substring(juce::jmax(0, plain.length() - words.length()));
+        const auto name = capital(asTyped.equalsIgnoreCase(words) ? asTyped : words);
+        return action("Save the song as \"" + name + "\"", { { "kantus.file.saveAs", object({ { "name", name } }), true } });
+    }
 
     if (const auto count = fits(s, "(?:turn |switch )?(?:(on|off|no) )?(?:count in|count me in|count off|countin)(?: (on|off))?(?: please)?")) {
         const bool on = count[1] != "off" && count[1] != "no" && count[2] != "off";
@@ -407,15 +425,10 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
     return facts;
 }
 
-std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, const SongFacts& facts)
-{
-    const auto typed = words.trim();
-    if (typed.isEmpty() || typed.length() > 120)
-        return {};
-    const auto s = readable(typed);
-    if (s.isEmpty())
-        return {};
+namespace {
 
+Request readSentence(const juce::String& typed, const juce::String& s, const SongFacts& facts)
+{
     auto withoutLibrary = facts;
     withoutLibrary.findSound = nullptr;
 
@@ -427,7 +440,7 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         return {};
     };
     return first({
-        [&] { return menuCommand(s, facts); },
+        [&] { return menuCommand(typed, s, facts); },
         [&] { return tempo(s, facts); },
         [&] { return timeSignature(s); },
         [&] { return questions(s, facts); },
@@ -442,6 +455,7 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         [&] { return fade(s, facts); },
         [&] { return effectAmount(s, facts); },
         [&] { return effect(s, facts); },
+        [&] { return moveRegions(s, facts); },
         [&] { return section(s, facts); },
         [&] { return arrange(s, facts); },
         [&] { return whoPlays(typed, s, facts); },
@@ -460,6 +474,22 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         [&] { return players(s, facts); },
         [&] { return newTrack(typed, s, facts); },
     });
+}
+
+} // namespace
+
+std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, const SongFacts& facts)
+{
+    const auto typed = words.trim();
+    if (typed.isEmpty() || typed.length() > 120)
+        return {};
+    const auto s = readable(typed);
+    if (s.isEmpty())
+        return {};
+    if (auto request = readSentence(typed, s, facts))
+        return request;
+    return whatIsMissing(s, facts, [&](const SongFacts& others) { return readSentence(typed, s, others); },
+                         [&](const juce::String& others) { return readSentence(others, readable(others), facts).has_value(); });
 }
 
 juce::String PlainRequest::run(AudioSession& session, const std::function<bool(const juce::String&, const juce::var&)>& runMenuCommand) const

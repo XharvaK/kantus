@@ -343,6 +343,13 @@ PlainRequest nothingToDo(const juce::String& says)
     return request;
 }
 
+PlainRequest nothingKnown(const juce::String& says)
+{
+    auto request = nothingToDo(says);
+    request.aurisMayKnow = true;
+    return request;
+}
+
 /** Moves something without changing the song, so it has no undo step. */
 PlainRequest action(const juce::String& says, std::vector<PlainRequest::Step> steps)
 {
