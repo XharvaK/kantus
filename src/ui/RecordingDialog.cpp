@@ -258,6 +258,7 @@ void GeneratedAudioPanel::generate()
         promptEditor.grabKeyboardFocus();
         return;
     }
+    timeLeft.restart();
 
     updateRunning();
 }
@@ -306,7 +307,7 @@ void GeneratedAudioPanel::showProgressForScreenshot (double progress)
     shownProgress = progress;
     closeButton.setButtonText ("Stop");
     generateButton.setEnabled (false);
-    setStatus ("Magenta is playing " + thing() + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%", false);
+    setStatus ("Magenta is playing " + thing() + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%. About a minute left.", false);
     repaint();
 }
 
@@ -336,7 +337,7 @@ void GeneratedAudioPanel::timerCallback()
         generateButton.setEnabled (held);
     }
 
-    setStatus (imitation.describe (thing()), false);
+    setStatus (imitation.describe (thing()) + (held ? juce::String() : timeLeft.after (progress, juce::Time::getMillisecondCounterHiRes())), false);
 
     if (std::abs (progress - shownProgress) > 1.0e-6)
     {

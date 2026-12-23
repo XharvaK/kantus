@@ -148,6 +148,8 @@ void PlayPartsWindow::play()
     }
 
     int count = 0;
+    secondsToPlay = secondsPlayed = 0.0;
+    timeLeft.restart();
     for (auto& part : parts) {
         part->problem.clear();
         part->wanted = 0;
@@ -155,7 +157,9 @@ void PlayPartsWindow::play()
             continue;
         ++count;
         for (auto& region : part->regions) {
-            waiting.push_back({ part.get(), region.get() });
+            const auto* clip = te::findClipForID(session.getEdit(), region->getClipId());
+            waiting.push_back({ part.get(), region.get(), clip != nullptr ? clip->getPosition().getLength().inSeconds() : 0.0 });
+            secondsToPlay += waiting.back().seconds;
             ++part->wanted;
         }
     }
@@ -177,6 +181,7 @@ void PlayPartsWindow::play()
 /** One at a time: Magenta plays them one by one anyway, and each has to be heard first. */
 void PlayPartsWindow::nextTurn()
 {
+    secondsPlayed += current.seconds;
     current = {};
     while (current.region == nullptr && ! waiting.empty()) {
         const auto turn = waiting.front();
@@ -192,6 +197,7 @@ void PlayPartsWindow::nextTurn()
         } else {
             turn.part->problem = error;
             --turn.part->wanted;
+            secondsPlayed += turn.seconds;
         }
     }
 }
@@ -230,6 +236,12 @@ void PlayPartsWindow::stop()
     refresh();
 }
 
+double PlayPartsWindow::roundDone() const
+{
+    const double now = current.region != nullptr ? juce::jmax(0.0, current.region->getProgress()) * current.seconds : 0.0;
+    return secondsToPlay > 0.0 ? (secondsPlayed + now) / secondsToPlay : 0.0;
+}
+
 void PlayPartsWindow::finishRound()
 {
     running = false;
@@ -255,8 +267,9 @@ bool PlayPartsWindow::countTakes()
 
 void PlayPartsWindow::timerCallback()
 {
+    const bool changed = countTakes();
     if (! running) {
-        if (countTakes()) {
+        if (changed) {
             // The last line spoke of what an Undo has just taken back, or a Redo brought back.
             said.clear();
             saidIsProblem = false;
@@ -312,7 +325,7 @@ void PlayPartsWindow::refresh()
     if (running && held)
         text = "Ready. If you add them, you can't redo what you undid.";
     else if (running && current.region != nullptr)
-        text = current.region->describe(current.part->name);
+        text = current.region->describe(current.part->name) + timeLeft.after(roundDone(), juce::Time::getMillisecondCounterHiRes());
     else if (running)
         text = "Adding them to the song.";
     else if (ticked == 0)

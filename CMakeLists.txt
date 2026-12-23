@@ -454,6 +454,7 @@ add_library(kantus_core STATIC
     src/ui/HumToBandDialog.h
     src/ui/HumToBandDialog.cpp
     src/ui/PlayPartsWindow.h
+    src/ui/TimeLeft.h
     src/ui/PlayPartsWindow.cpp
     src/ui/RecordingDialog.h
     src/ui/RecordingDialog.cpp
@@ -517,10 +518,12 @@ add_library(kantus_core STATIC
     src/engine/AudioToMidiWorkflow.h
     src/engine/AudioToMidiWorkflow.cpp
     src/engine/AudioImitation.h
+    src/engine/PlayAsQueue.h
     src/engine/PartWriter.h
     src/engine/WavFiles.h
     src/engine/EditWorker.h
     src/engine/AudioImitation.cpp
+    src/engine/PlayAsQueue.cpp
     src/engine/PartFit.cpp
     src/engine/PartWriter.cpp
     src/engine/PatternKit.h

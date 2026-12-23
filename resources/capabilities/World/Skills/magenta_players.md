@@ -8,6 +8,8 @@ A Magenta player is a track whose part an AI model plays. It hears the rest of t
 - **Live:** `live.set` with `live: true` lets the player play along while the song runs. `live.keepLast` keeps what it just played. Two players can play live at once. The others wait.
 - **Jam:** with the song stopped, `live.jam` lets players answer what Doc plays. `live.jamKeep` keeps the last seconds of it.
 
+And what is in the song already can be played again: `live.playAs` turns a hum into a saxophone, a beatbox into a drum kit or a MIDI piano into a string quartet, with the same notes and timing.
+
 Every part is a take on the player's track. A new one goes beside the old ones and never over them.
 
 ## Steps
@@ -27,6 +29,7 @@ Every part is a take on the player's track. A new one goes beside the old ones a
 - **Two versions to compare:** two `live.write` calls for the same place, each with its own `style`. The player's own style stays as it is.
 - **A part that is not right:** change one thing in the style and write it again. The same words give a new idea too.
 - **Who plays where:** `track.rest` silences any track in a section, recordings included, and a player then rests there too.
+- **Another instrument, the same notes:** `live.playAs` with `as`: the instrument first, then how it is played ("cello, warm and slow"). The new track has that name, and the old regions fall silent unless `keepOriginal` is true. If it wanders off the tune, ask again with `closeness` near 0.8.
 - **Notes from a part:** `live.toMidi`, for another instrument or to edit single notes.
 - **A part that must stay exactly like this:** `live.freeze`.
 - A player that is frozen, or rests in a section, writes nothing there.

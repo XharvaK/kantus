@@ -1982,6 +1982,8 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
 
         if (problem.isNotEmpty())
             showNotice(problem);
+        else if (request.done.isNotEmpty())
+            showNotice(request.done);
 
         return;
     }

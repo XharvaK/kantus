@@ -436,6 +436,14 @@ Request wholeTrack(const juce::String& s, const SongFacts& facts)
     if (const auto on = fits(s, "(?:play|use|have|hear) (.+?) (?:on|with|as|like|through|played on|played by) ((?:.+ )?" + instrument + "|another instrument|different instrument)"))
     {
         const auto as = on[2].endsWith(" instrument") ? juce::String() : on[2];
+        // With the instrument named there is nothing left to ask.
+        if (const auto tracks = finder.tracksFor(on[1]); as.isNotEmpty() && tracks.size() == 1 && ! tracks[0].player && (tracks[0].hasAudio || tracks[0].hasNotes)) {
+            auto request = change("Have Magenta play " + tracks[0].name + " as " + as, "Magenta plays " + tracks[0].name + " as " + as + ", on a new track.",
+                                  { { "live.playAs", object({ { "trackId", tracks[0].id }, { "as", as } }) } });
+            request.undoName.clear(); // the new track makes its own undo step when it is there
+            request.usesMagenta = true;
+            return request;
+        }
         if (auto request = window(on[1], "kantus.edit.convertAudio", "Open Convert Audio for ", as))
             return request;
         if (auto request = byMagenta(on[1], as))

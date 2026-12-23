@@ -78,7 +78,7 @@ public:
         std::vector<SongChange> changes;
         /** The owner's own later steps, which taking the request back undoes too. */
         int laterSteps = 0;
-        /** Parts Magenta still writes for it: "Bass, the Chorus". */
+        /** What Magenta still makes for it: "Bass, Chorus" or "Hum as Saxophone". */
         juce::StringArray stillWriting;
     };
 

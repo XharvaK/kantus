@@ -27,6 +27,7 @@ namespace te = tracktion;
 class PluginHostManager;
 class ProjectController;
 class AurisRequests;
+class PlayAsQueue;
 class RehearsalController;
 class SketchController;
 class SketchPreviewPlayer;
@@ -152,6 +153,8 @@ public:
 
     /** Write This Part: players writing their parts in the background. */
     komites::PartWriter* getPartWriter() noexcept { return partWriter.get(); }
+    /** Magenta playing parts of the song as other instruments, in the background. */
+    PlayAsQueue& getPlayAsQueue() noexcept { return *playAsQueue; }
     /** What Auris was asked in this song, and what that changed. */
     AurisRequests& getAurisRequests() noexcept { return *aurisRequests; }
     RehearsalController* getRehearsalController() noexcept { return rehearsalController.get(); }
@@ -677,6 +680,7 @@ private:
     std::unique_ptr<komites::KomitesController> komitesController;
     std::unique_ptr<AurisRequests> aurisRequests;
     std::unique_ptr<komites::PartWriter> partWriter;
+    std::unique_ptr<PlayAsQueue> playAsQueue;
     std::unique_ptr<RehearsalController> rehearsalController;
     std::unique_ptr<SketchPreviewPlayer> sketchPreviewPlayer;
     std::unique_ptr<SketchController> sketchController;

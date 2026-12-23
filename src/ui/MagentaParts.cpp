@@ -48,6 +48,13 @@ MagentaParts::MagentaParts(AudioSession& sessionToUse, ArrangeTimelineComponent*
         writer->onHeld = [this](const PartWriter::Finished& ready) { partHeld(ready); };
     }
 
+    auto& queue = session.getPlayAsQueue();
+    queue.onFinished = [this](const PlayAsQueue::Finished& done) { playedAs(done); };
+    queue.onHeld = [this](const PlayAsQueue::Part& part) {
+        window.notice(part.name + " as " + part.as + " is ready. If you add it, you can't redo what you undid.", "Add it",
+                      [this, id = part.trackId] { session.getPlayAsQueue().land(id); });
+    };
+
     if (arrange != nullptr)
         arrange->onLaneNoteClicked = [this](const LaneNote& note, juce::Point<int> position) { showNoteMenu(note, position); };
 }
@@ -59,6 +66,9 @@ MagentaParts::~MagentaParts()
         writer->onFinished = nullptr;
         writer->onHeld = nullptr;
     }
+
+    session.getPlayAsQueue().onFinished = nullptr;
+    session.getPlayAsQueue().onHeld = nullptr;
 
     if (arrange != nullptr)
         arrange->onLaneNoteClicked = nullptr;
@@ -92,6 +102,9 @@ void MagentaParts::showNotes()
     for (const auto& part : parts)
         notes.push_back({ LaneNote::Kind::writing, part.trackId, part.place.startBeat, part.place.endBeat,
                           PartWriter::describe(part), part.rendering ? part.progress : part.held ? 1.0 : 0.0 });
+
+    for (const auto& part : session.getPlayAsQueue().getParts())
+        notes.push_back({ LaneNote::Kind::writing, part.trackId, part.startBeat, part.endBeat, PlayAsQueue::describe(part), part.progress });
 
     misfits.clear();
 
@@ -199,7 +212,24 @@ void MagentaParts::showNoteMenu(const LaneNote& note, juce::Point<int> screenPos
     juce::PopupMenu menu;
     juce::WeakReference<MagentaParts> weak(this);
 
-    if (note.kind == LaneNote::Kind::writing) {
+    const auto playing = session.getPlayAsQueue().getParts();
+    const auto played = std::find_if(playing.begin(), playing.end(), [&note](const auto& part) { return part.trackId == note.trackId; });
+
+    if (note.kind == LaneNote::Kind::writing && played != playing.end()) {
+        menu.addSectionHeader(played->name + " as " + played->as);
+        if (played->state == PlayAsQueue::State::held)
+            menu.addItem("Add It", [weak, note] {
+                if (weak != nullptr)
+                    weak->session.getPlayAsQueue().land(note.trackId);
+            });
+        menu.addItem("Stop", [weak, note] {
+            if (weak == nullptr)
+                return;
+
+            weak->session.getPlayAsQueue().cancel(note.trackId);
+            weak->showNotes();
+        });
+    } else if (note.kind == LaneNote::Kind::writing) {
         auto* writer = session.getPartWriter();
         if (writer == nullptr)
             return;
@@ -292,6 +322,21 @@ void MagentaParts::partFinished(const PartWriter::Finished& done)
         window.notice(done.everyoneWho.size() > 1 ? listOf(done.everyoneWho) + " have written their parts."
                                                   : done.playerName + " wrote " + where + ", take " + juce::String(done.takeIndex + 1) + ".",
                       session.isPlaying() ? juce::String() : juce::String("Play"), [this] { window.play(); });
+
+    look();
+}
+
+void MagentaParts::playedAs(const PlayAsQueue::Finished& done)
+{
+    window.refresh();
+
+    if (done.error.isNotEmpty()) {
+        window.notice("Magenta could not play " + done.name + " as " + done.as + ". " + done.error, {}, nullptr);
+    } else {
+        window.showTake(done.newTrackId, done.folderId);
+        window.notice(done.name + " is on the new track " + done.as + " now.", session.isPlaying() ? juce::String() : juce::String("Play"),
+                      [this] { window.play(); });
+    }
 
     look();
 }

@@ -142,9 +142,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "kantus.midiLearn.clear", "kantus.midiLearn.list" }));
 
         list.push_back(makeTool("kantus.live", "Magenta Players",
-                                "Set up a band of Magenta players in one step, create players, change what and how they play (per section, for the whole song at once, and per cycle lap), write a player's part for a section in the background, jam with the transport stopped, keep the last pass or jam as takes, turn a take into MIDI, freeze a player, and read how Magenta and every player are doing.",
+                                "Set up a band of Magenta players in one step, create players, change what and how they play (per section, for the whole song at once, and per cycle lap), write a player's part for a section in the background, play a recording, a hum, a beatbox or a MIDI part again as another instrument, jam with the transport stopped, keep the last pass or jam as takes, turn a take into MIDI, freeze a player, and read how Magenta and every player are doing.",
                                 { "live.create", "live.band", "live.set", "live.sectionStyle",
-                                  "live.arrange", "live.write", "live.keepLast", "live.toMidi", "live.freeze",
+                                  "live.arrange", "live.write", "live.playAs", "live.keepLast", "live.toMidi", "live.freeze",
                                   "live.jam", "live.jamKeep", "live.status" }));
 
         list.push_back(makeTool("kantus.rehearse", "Rehearse",

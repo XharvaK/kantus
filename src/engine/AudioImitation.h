@@ -3,8 +3,11 @@
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include "engine/LandingGate.h"
+
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace kantus {
 
@@ -41,6 +44,7 @@ public:
     };
 
     AudioImitation (AudioSession& session, te::EditItemID clipId);
+    te::EditItemID getClipId() const noexcept { return clipId; }
     ~AudioImitation() override; ///< cancel()
 
     AudioImitation (const AudioImitation&) = delete;
@@ -55,13 +59,17 @@ public:
     void land();
     /** The result is ready and waits for its moment: another one can start. */
     bool isReady() const noexcept;
-    /** What happens now, for a line below: "Magenta is playing Bass: 42%" where `thing` is "Bass". */
+    /** What happens now, for a line below: "Magenta is playing Bass: 42%." where `thing` is "Bass". */
     juce::String describe (const juce::String& thing) const;
 
     /** For several regions of one part: the takes go to this track too. */
     void useTrack (const juce::String& id) { trackId = id; }
     /** Steps with one title, from undo::makeRunTitle, are one Undo. Empty for a step of its own. */
     void setUndoTitle (const juce::String& title) { undoTitle = title; }
+    /** The takes belong to what Auris was asked, see AurisRequests. */
+    void setAurisRequest (int id) noexcept { aurisRequest = id; }
+    /** When it was asked for, if start() comes later: what is undone in between is the user's to keep. */
+    void setAsked (const LandingGate& gate) { asked = gate; }
 
     /** 0..1 of the render; negative while the engine is still loading or the file is prepared. */
     double getProgress() const noexcept;
@@ -89,6 +97,8 @@ public:
     /** What a clip looks like: mostly hits or mostly a held pitch. A suggestion only. */
     static Source suggestSource (const juce::AudioBuffer<float>& audio, double sampleRate);
     static juce::String defaultPrompt (Source source);
+    /** What a track that plays this is called: the words before the first comma. */
+    static juce::String nameFor (const juce::String& prompt);
     /** Brings the audio to this RMS level, its peaks held as holdPeaks does. */
     static void matchLevel (juce::AudioBuffer<float>& audio, float targetRms, double sampleRate);
     /** Where a few peaks pass -1 dBFS, as a generated kit's do, a look-ahead limiter holds just those. */
@@ -112,6 +122,8 @@ private:
     juce::String trackId;
     juce::String folderId;
     juce::String undoTitle;
+    int aurisRequest = 0;
+    std::optional<LandingGate> asked;
     int takeCount = 0;
     juce::uint32 startedAt = 0; ///< when the render was asked for
 

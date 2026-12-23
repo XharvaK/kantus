@@ -2,6 +2,7 @@
 
 #include "engine/PartFit.h"
 #include "engine/PartWriter.h"
+#include "engine/PlayAsQueue.h"
 #include "ui/LaneNote.h"
 
 #include <juce_core/juce_core.h>
@@ -62,6 +63,7 @@ private:
     void bandStarted(const komites::PartWriter::Band& band);
     void partFinished(const komites::PartWriter::Finished& done);
     void partHeld(const komites::PartWriter::Finished& ready);
+    void playedAs(const PlayAsQueue::Finished& done);
     juce::String nameOf(const juce::String& trackId) const;
 
     AudioSession& session;

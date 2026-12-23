@@ -3,11 +3,13 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioImitation.h"
 #include "engine/AudioSession.h"
+#include "engine/AurisRequests.h"
 #include "engine/GeneralMidi.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineClient.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/LandingGate.h"
+#include "engine/PlayAsQueue.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 #include "engine/WavFiles.h"
@@ -16,6 +18,7 @@
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/PlayPartsWindow.h"
+#include "ui/TimeLeft.h"
 #include "ui/RecordingDialog.h"
 #include "ui/TrackColours.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -686,6 +689,174 @@ void runPartsChecks (const CheckFn& check)
     waitFor (rig.service, [&] { return ! rig.service.isRendering(); });
 }
 
+/** What Auris and the ask line do: "play the piano on a violin", in the background. */
+void runPlayAsChecks (const CheckFn& check)
+{
+    const auto ask = [] (Rig& rig, te::Track* track, const juce::String& as, bool keepOriginal = false)
+    {
+        auto* args = new juce::DynamicObject();
+        args->setProperty ("trackId", track->itemID.toString());
+        args->setProperty ("as", as);
+        args->setProperty ("keepOriginal", keepOriginal);
+        return PlayAsQueue::applyCommand (rig.session, juce::var (args));
+    };
+
+    {
+        Rig rig;
+
+        if (! rig.ready)
+        {
+            check ("live-imitate play as: the rig is ready", false);
+            return;
+        }
+
+        auto& queue = rig.session.getPlayAsQueue();
+        auto& requests = rig.session.getAurisRequests();
+        const auto idle = [&] { return queue.getParts().empty(); };
+        undo::clearHistory (rig.session.getEdit());
+
+        const int before = rig.numTracks(), id = requests.begin ("make my hum a saxophone");
+        juce::var reply;
+        {
+            const AurisRequests::Step step (requests, id);
+            reply = ask (rig, rig.track, "tenor saxophone, breathy");
+        }
+        requests.end();
+        const auto waiting = requests.resultOf (id);
+        check ("live-imitate play as: the answer comes at once and says how long the part is: " + juce::JSON::toString (reply, true),
+               (bool) reply["ok"] && reply["as"].toString() == "Tenor saxophone" && std::abs ((double) reply["seconds"] - 2.0) < 0.1);
+        check ("live-imitate play as: the request says what is on its way",
+               waiting.has_value() && waiting->stillWriting.joinIntoString ("|") == "Idea as Tenor saxophone");
+        const auto again = ask (rig, rig.track, "flute");
+        check ("live-imitate play as: one at a time for a track: " + again["message"].toString(), ! (bool) again["ok"] && again["message"].toString().isNotEmpty());
+
+        waitFor (rig.service, idle, 20000);
+        auto* made = rig.trackAfterSource();
+        const auto sent = rig.fake.rendersSeen();
+        check ("live-imitate play as: the part lands on a new track under it, named after the instrument",
+               rig.numTracks() == before + 1 && made != nullptr && made->getName() == "Tenor saxophone" && rig.clip->isMuted()
+                   && sent.size() == 1 && sent[0]["role"].toString() == "other" && ! sent[0].hasProperty ("hits"));
+        const auto result = requests.resultOf (id);
+        check ("live-imitate play as: it belongs to the request, and one step takes it back",
+               result.has_value() && result->state == AurisRequests::State::done && result->stillWriting.isEmpty() && requests.takeBack (id)
+                   && rig.numTracks() == before && ! rig.clip->isMuted());
+
+        ask (rig, rig.track, "tight drum kit", true);
+        waitFor (rig.service, idle, 20000);
+        check ("live-imitate play as: drums keep the hits, and the original can stay",
+               rig.fake.rendersSeen().size() == 2 && rig.fake.rendersSeen()[1]["role"].toString() == "drums" && ! rig.clip->isMuted()
+                   && rig.numTracks() == before + 1);
+
+        ask (rig, rig.track, "flute");
+        waitFor (rig.service, [&] { return ! queue.getParts().empty() && queue.getParts()[0].state == PlayAsQueue::State::playing; });
+        queue.cancel (rig.track->itemID.toString());
+        waitFor (rig.service, [&] { return ! rig.service.isRendering(); });
+        check ("live-imitate play as: stopped, nothing is added", idle() && rig.numTracks() == before + 1);
+
+        auto* empty = rig.session.getProjectController().addAudioTrack ("Empty");
+        const auto nothing = ask (rig, empty, "flute");
+        check ("live-imitate play as: an empty track has nothing to play: " + nothing["message"].toString(),
+               ! (bool) nothing["ok"] && nothing["message"].toString() == "There is nothing to play on Empty yet.");
+    }
+
+    Rig rig;
+
+    if (! rig.ready)
+        return;
+
+    auto& edit = rig.session.getEdit();
+    auto& queue = rig.session.getPlayAsQueue();
+    const auto idle = [&] { return queue.getParts().empty(); };
+    auto* keys = addPart (rig, "Keys", 0, { { 60, 64, 67 }, { 60, 64, 67 }, { 65, 69, 72 }, { 60, 64, 67 } });
+    auto* more = addPart (rig, "Keys 2", 0, { { 60 }, { 62 }, { 64 }, { 65 } }, 12.0, dynamic_cast<te::AudioTrack*> (keys->getTrack()));
+
+    MainComponent view (rig.session);
+    view.setHeadlessDialogMode (true);
+    view.setSize (1600, 1000);
+    undo::clearHistory (edit);
+    const int before = rig.numTracks();
+    edit.getTransport().play (false);
+    ask (rig, keys->getTrack(), "violin");
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (250);
+    check ("live-imitate play as: notes wait until the song stops, and the lane says so: " + (idle() ? juce::String ("nothing") : queue.describe (queue.getParts()[0])),
+           ! idle() && queue.describe (queue.getParts()[0]) == "Starts when you stop" && queue.getStatus()[0]["waitsFor"].toString().isNotEmpty());
+    edit.getTransport().stop (false, false);
+    waitFor (rig.service, idle, 20000);
+    const auto under = [&] (int places) -> te::AudioTrack*
+    {
+        const auto tracks = te::getAudioTracks (edit);
+        return tracks[tracks.indexOf (dynamic_cast<te::AudioTrack*> (keys->getTrack())) + places];
+    };
+    check ("live-imitate play as: a part in two regions is one new track", rig.numTracks() == before + 1 && under (1)->getName() == "Violin"
+                                                                               && rig.session.getProjectController().getTakeFolders (*under (1)).size() == 2
+                                                                               && keys->isMuted() && more->isMuted());
+    ask (rig, keys->getTrack(), "cello");
+    waitFor (rig.service, idle, 20000);
+    check ("live-imitate play as: a part that is silent now can be played on a second instrument: " + juce::JSON::toString (queue.getStatus(), true),
+           rig.numTracks() == before + 2 && under (1)->getName() == "Cello" && under (2)->getName() == "Violin");
+    view.getCommandRegistry().invoke ("kantus.edit.undo");
+    check ("live-imitate play as: one Undo for each", rig.numTracks() == before + 1 && keys->isMuted() && under (1)->getName() == "Violin");
+    view.getCommandRegistry().invoke ("kantus.edit.undo");
+    check ("live-imitate play as: and the notes sound again", rig.numTracks() == before && ! keys->isMuted() && ! more->isMuted());
+
+    // A held part: the user has stepped back since, and may want that again.
+    ask (rig, keys->getTrack(), "flute");
+    rig.session.getProjectController().renameTrack (*rig.track, "Other");
+    undo::sealOpenTransaction (edit);
+    rig.session.getProjectController().undo();
+    const auto held = [&] { return ! idle() && queue.getParts()[0].state == PlayAsQueue::State::held; };
+    waitFor (rig.service, held, 20000);
+    check ("live-imitate play as: it waits rather than take Redo away", held() && rig.numTracks() == before && edit.getUndoManager().canRedo());
+    queue.land (keys->getTrack()->itemID.toString());
+    waitFor (rig.service, held, 1000);
+    check ("live-imitate play as: added when asked to", rig.numTracks() == before + 1);
+    queue.cancel (keys->getTrack()->itemID.toString());
+}
+
+/** A muted take is still muted when its folder makes the region anew. */
+void runMutedTakeChecks (const CheckFn& check)
+{
+    Rig rig;
+
+    if (! rig.ready)
+        return;
+
+    auto& project = rig.session.getProjectController();
+    ProjectController::TakeInfo info;
+    info.name = "One";
+    info.audioFile = rig.folder.dir.getChildFile ("recording.wav");
+    info.startBeat = 16.0;
+    info.lengthBeats = 4.0;
+    const auto folder = project.addTakeInPlace (*rig.track, info, ProjectController::TakeFolderKind::audio);
+    const auto region = [&]() -> te::Clip*
+    {
+        for (auto* clip : rig.track->getClips())
+            if (std::abs (clip->getStartBeat().inBeats() - 16.0) < 0.01)
+                return clip;
+        return nullptr;
+    };
+    region()->setMuted (true);
+    project.applyQuickSwipeComp (*rig.track, folder, 0, 16.0, 20.0, true);
+    check ("live-imitate takes: a muted take stays muted", region() != nullptr && region()->isMuted());
+    info.name = "Two";
+    project.addTakeInPlace (*rig.track, info, ProjectController::TakeFolderKind::audio);
+    check ("live-imitate takes: and a new one sounds", region() != nullptr && ! region()->isMuted());
+}
+
+void runTimeLeftChecks (const CheckFn& check)
+{
+    TimeLeft left;
+    const bool quiet = left.after (0.0, 1000.0).isEmpty() && left.after (0.01, 5000.0).isEmpty() && left.after (0.02, 7000.0).isEmpty();
+    // A hundredth each second, so 100 seconds in all.
+    juce::StringArray said;
+    for (int second = 11; second <= 104; ++second)
+        said.addIfNotAlreadyThere (left.after (0.01 * (second - 4), second * 1000.0));
+    check ("live-imitate time left: it waits until it knows, then counts down: " + said.joinIntoString ("|"),
+           quiet && said.joinIntoString ("|") == " About 2 minutes left.| About a minute left.| Less than a minute left.|");
+    left.restart();
+    check ("live-imitate time left: a new job starts without words", left.after (0.5, 200000.0).isEmpty());
+}
+
 /** Notes on a track of their own, from beat 4: Magenta plays them, by what they sound like now. */
 void runNotesChecks (const CheckFn& check)
 {
@@ -778,9 +949,12 @@ void runLiveImitateSelfTests (const CheckFn& check)
 {
     runNotesChecks (check);
     runPartsChecks (check);
+    runPlayAsChecks (check);
+    runMutedTakeChecks (check);
     runServiceChecks (check);
     runWorkflowChecks (check);
     runLevelChecks (check);
+    runTimeLeftChecks (check);
     runChoiceChecks (check);
     runWindowChecks (check);
 }

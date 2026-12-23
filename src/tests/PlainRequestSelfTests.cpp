@@ -185,7 +185,7 @@ constexpr Example kUnderstood[] {
     { "delete the chorus", "Delete Chorus with its music, bars 13 to 20" },
     { "tune the vocals", "Open Melodyne for Lead Vocals" },
     { "turn guitar 1 into notes", "Open Convert Audio for Guitar 1" },
-    { "play guitar 1 on a piano", "Open Convert Audio for Guitar 1" },
+    { "play guitar 1 on a piano", "Have Magenta play Guitar 1 as piano" },
     { "freeze the drums", "Freeze Drums" },
     { "save as summer song", "Save the song under another name" },
     { "count me in", "Count me in before recording" },
@@ -400,14 +400,15 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
         auto withNotes = song;
         withNotes.tracks.push_back({ "7", "Church Bells", false, false, false, 0.0f, 0.0f });
         withNotes.tracks.back().hasNotes = true;
-        for (const auto* words : { "play the church bells with magenta", "have magenta play the church bells", "play the church bells on a flute",
+        for (const auto* words : { "play the church bells with magenta", "have magenta play the church bells", "play the church bells on another instrument",
                                    "turn the church bells into a real instrument" }) {
             const auto request = PlainRequest::understand(words, withNotes);
             const auto got = request.has_value() ? request->says : juce::String("nothing");
             report("\"" + juce::String(words) + "\" lets Magenta play the notes (" + got + ")", got == "Play It with Magenta: Church Bells");
         }
         const auto muted = PlainRequest::understand("play the church bells on a muted trumpet", withNotes);
-        report("the window gets the words for the instrument: " + stepArg(muted, 0, "as").toString(), stepArg(muted, 0, "as").toString() == "muted trumpet");
+        report("with the instrument named it starts at once: " + stepArg(muted, 0, "as").toString(),
+               stepArg(muted, 0, "as").toString() == "muted trumpet" && muted->steps[0].id == "live.playAs" && muted->undoName.isEmpty());
         report("and none where none were said", stepArg(PlainRequest::understand("play the church bells on another instrument", withNotes), 0, "as").toString().isEmpty());
 
         withNotes.tracks.push_back({ "8", "Harp", false, false, false, 0.0f, 0.0f });

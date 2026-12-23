@@ -3,6 +3,7 @@
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/PartWriter.h"
+#include "engine/PlayAsQueue.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
@@ -168,6 +169,7 @@ std::optional<AurisRequests::Result> AurisRequests::resultOf(int requestId) cons
 
     if (auto* writer = session.getPartWriter())
         result.stillWriting = writer->partsFor(requestId);
+    result.stillWriting.addArray(session.getPlayAsQueue().partsFor(requestId));
 
     if (request->log.isEmpty())
         return result;

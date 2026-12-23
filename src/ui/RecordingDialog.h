@@ -3,6 +3,7 @@
 #include "engine/AudioImitation.h"
 #include "engine/AudioToMidiEngine.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/TimeLeft.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -71,6 +72,7 @@ private:
     bool shownHeld = false;
     int takesInSong = 0;
     double shownProgress = -1.0;
+    TimeLeft timeLeft;
     juce::Rectangle<int> progressBounds;
 
     juce::Label sourceLabel, promptLabel, closenessLabel, freerLabel, closerLabel, statusLabel;

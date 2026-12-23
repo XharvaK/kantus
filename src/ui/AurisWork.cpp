@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/PartWriter.h"
+#include "engine/PlayAsQueue.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -179,6 +180,7 @@ juce::String AurisWork::makeSignature() const
 
     if (auto* writer = session.getPartWriter())
         text << "|" << writer->partsFor(shown).joinIntoString("|");
+    text << "|" << session.getPlayAsQueue().partsFor(shown).joinIntoString("|");
 
     if (window.isConversationOpen && window.isConversationOpen())
         text << "|open";
@@ -259,7 +261,7 @@ AurisCard::Answer AurisWork::describe(const AurisRequests::Result& result) const
     }
 
     if (! result.stillWriting.isEmpty())
-        answer.note = "Magenta is still writing: " + result.stillWriting.joinIntoString("; ") + ".";
+        answer.note = "Magenta is still working on " + result.stillWriting.joinIntoString("; ") + ".";
 
     if (result.state != State::done)
         return answer;

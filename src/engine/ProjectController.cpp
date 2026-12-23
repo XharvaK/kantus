@@ -4809,10 +4809,25 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track,
         if (clipFolderId == folder.id || (clipFolderId.isEmpty() && folders.size() <= 1))
             oldPreviewClips.add(te::Clip::Ptr(clip));
     }
+    // What was muted stays so, as long as the same take plays there.
+    struct Silent {
+        juce::String name;
+        te::TimeRange range;
+    };
+    std::vector<Silent> silent;
     for (auto& oldClip : oldPreviewClips) {
-        if (oldClip != nullptr)
+        if (oldClip != nullptr) {
+            if (oldClip->isMuted())
+                silent.push_back({ oldClip->getName(), oldClip->getEditTimeRange() });
             oldClip->removeFromParent();
+        }
     }
+    const auto keepSilent = [&silent](te::Clip& clip) {
+        const auto range = clip.getEditTimeRange();
+        for (const auto& old : silent)
+            if (old.name == clip.getName() && old.range.getIntersectionWith(range).getLength() * 2.0 > range.getLength())
+                clip.setMuted(true);
+    };
 
     const auto& ts = edit->tempoSequence;
     auto& um = edit->getUndoManager();
@@ -4843,6 +4858,7 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track,
                 }
                 clip->state.setProperty(kTakeCompClipProp, true, &um);
                 clip->state.setProperty(kTakeFolderIdProp, folder.id, &um);
+                keepSilent(*clip);
             }
             continue;
         }
@@ -4871,6 +4887,7 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track,
                 clip->setGainDB(take.gainDb);
             clip->state.setProperty(kTakeCompClipProp, true, &um);
             clip->state.setProperty(kTakeFolderIdProp, folder.id, &um);
+            keepSilent(*clip);
         }
     }
 }

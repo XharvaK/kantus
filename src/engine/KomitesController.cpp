@@ -8,6 +8,7 @@
 #include "engine/KomitesPlayerCore.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/PartWriter.h"
+#include "engine/PlayAsQueue.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/TempoMapController.h"
@@ -4638,6 +4639,9 @@ juce::var KomitesController::applyCommand (const juce::String& commandId, const 
 
         if (auto* writer = impl->session.getPartWriter())
             result.getDynamicObject()->setProperty ("partsBeingWritten", writer->getNumParts());
+
+        if (const auto playingAs = impl->session.getPlayAsQueue().getStatus(); playingAs.size() > 0)
+            result.getDynamicObject()->setProperty ("playingAs", playingAs);
 
         result.getDynamicObject()->setProperty ("players", juce::var (players));
 

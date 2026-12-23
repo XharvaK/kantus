@@ -12,6 +12,7 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/KomitesController.h"
 #include "engine/PartWriter.h"
+#include "engine/PlayAsQueue.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
@@ -554,6 +555,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     sessionSafety->loadSettingsFromStore();
     aurisRequests = std::make_unique<AurisRequests>(*this);
     partWriter = std::make_unique<komites::PartWriter>(*this);
+    playAsQueue = std::make_unique<PlayAsQueue>(*this);
     rehearsalController = std::make_unique<RehearsalController>(*this);
     sketchPreviewPlayer = std::make_unique<SketchPreviewPlayer>(*this);
     sketchController = std::make_unique<SketchController>(*this);
@@ -634,6 +636,7 @@ void AudioSession::prepareForShutdown()
         edit->getTransport().stop(false, false);
     }
 
+    playAsQueue.reset();
     partWriter.reset();
     komitesController.reset();
     komitesService.reset();

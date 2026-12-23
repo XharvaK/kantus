@@ -4,6 +4,7 @@
 #include "engine/BandBuilder.h"
 #include "engine/KomitesController.h"
 #include "engine/PartWriter.h"
+#include "engine/PlayAsQueue.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
 namespace kantus {
@@ -197,6 +198,18 @@ void appendKomitesLiveSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return wrapLiveReply (komites::PartWriter::applyCommand (service.getSession(), args));
+                     } });
+
+    list.push_back({ "live.playAs", "Play a Part as Another Instrument", "reversible", "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "clipId", stringSchema(1) },
+                                    { "as", stringSchema(1) },
+                                    { "closeness", numberSchema(0.0, 1.0) },
+                                    { "keepOriginal", booleanSchema() },
+                                    { "cancel", booleanSchema() } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return wrapLiveReply(PlayAsQueue::applyCommand(service.getSession(), args));
                      } });
 
     list.push_back({ "live.keepLast", "Keep the Last Pass", "reversible", "document",

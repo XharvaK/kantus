@@ -2,6 +2,7 @@
 
 #include "engine/AudioImitation.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/TimeLeft.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -60,12 +61,15 @@ private:
     struct Turn {
         Part* part = nullptr;
         AudioImitation* region = nullptr;
+        double seconds = 0.0;
     };
 
     void timerCallback() override;
     void nextTurn();
     void landed(Part& part, AudioImitation& region, const juce::String& error);
     void finishRound();
+    /** 0..1 of all that Magenta plays in this round. */
+    double roundDone() const;
     void refresh();
     /** Counts the takes that are in the song; true when an Undo or a Redo changed that. */
     bool countTakes();
@@ -82,6 +86,8 @@ private:
     Turn current;             ///< Magenta works on it
     bool running = false;
     int playedThisRound = 0;
+    double secondsToPlay = 0.0, secondsPlayed = 0.0;
+    TimeLeft timeLeft;
     juce::String said;        ///< the line below while nothing runs
     bool saidIsProblem = false;
 

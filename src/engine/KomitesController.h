@@ -59,6 +59,8 @@
       live.write    {trackId, section? | startBeat?, endBeat?, style?, cancel?}
                                                                   -> {place, startBeat, endBeat}
                     {changed: true, trackId?}                     -> {writing, silenced}
+      live.playAs   {trackId | clipId, as, closeness?, keepOriginal?, cancel?}
+                                                                  -> {name, as, regions, seconds}
       live.keepLast {trackId}                             -> {folderId, takeIndex}
       live.toMidi   {trackId, clipId?}                    -> {midiTrackId, noteCount, mode}
       live.freeze   {trackId, on}                         -> {ok, frozen}

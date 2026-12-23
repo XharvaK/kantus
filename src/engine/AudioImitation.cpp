@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AudioToMidiEngine.h"
 #include "engine/AudioToMidiWorkflow.h"
+#include "engine/AurisRequests.h"
 #include "engine/EditWorker.h"
 #include "engine/GeneralMidi.h"
 #include "engine/KomitesEngineService.h"
@@ -29,14 +30,6 @@ juce::File temporaryWav (const char* kind)
 {
     return juce::File::getSpecialLocation (juce::File::tempDirectory)
         .getChildFile ("kantus-imitate-" + juce::Uuid().toString() + "-" + kind + ".wav");
-}
-
-/** The words before the first comma, for the track's name. */
-juce::String shortName (const juce::String& prompt)
-{
-    const auto name = prompt.upToFirstOccurrenceOf (",", false, false).trim();
-    const auto cut = name.length() > 32 ? name.substring (0, 32).trim() : name;
-    return cut.substring (0, 1).toUpperCase() + cut.substring (1);
 }
 
 using Hits = std::vector<komites::KomitesEngineService::Imitation::Hit>;
@@ -151,6 +144,13 @@ AudioImitation::Suggestion AudioImitation::suggestFor (te::MidiClip& notes)
 juce::String AudioImitation::defaultPrompt (Source source)
 {
     return source == Source::beatbox ? "tight acoustic drum kit, dry room" : "tenor saxophone, solo melody";
+}
+
+juce::String AudioImitation::nameFor (const juce::String& prompt)
+{
+    const auto name = prompt.upToFirstOccurrenceOf (",", false, false).trim();
+    const auto cut = name.length() > 32 ? name.substring (0, 32).trim() : name;
+    return cut.substring (0, 1).toUpperCase() + cut.substring (1);
 }
 
 juce::Array<float> AudioImitation::pullFor (Source source, float closeness)
@@ -271,6 +271,8 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
         return false;
 
     auto job = std::make_shared<Job> (session.getEdit());
+    if (asked.has_value())
+        job->gate = *asked;
     job->settings = settings;
     job->seed = takeCount + 1;
     job->bass = notes != nullptr && suggestFor (*notes).bass;
@@ -462,7 +464,7 @@ juce::String AudioImitation::describe (const juce::String& thing) const
     if (progress < 0.0)
         return "Getting " + thing + " ready.";
     if (progress > 0.0)
-        return "Magenta is playing " + thing + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%";
+        return "Magenta is playing " + thing + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%.";
 
     // Usually seconds. The first time ever, the engine prepares itself for this kind of work.
     return juce::Time::getMillisecondCounter() - startedAt < 20000
@@ -565,6 +567,7 @@ void AudioImitation::place (std::shared_ptr<Job> job)
             target = track;
 
     {
+        const AurisRequests::Step step (session.getAurisRequests(), aurisRequest);
         std::optional<undo::RequestScope> together;
         if (undoTitle.isNotEmpty())
             together.emplace (undoTitle);
@@ -580,7 +583,7 @@ void AudioImitation::place (std::shared_ptr<Job> job)
             if (created != nullptr)
             {
                 target = created.get();
-                target->setName (shortName (job->settings.prompt));
+                target->setName (nameFor (job->settings.prompt));
                 target->state.setProperty (juce::Identifier ("kantusTrackKind"), "audio", &edit.getUndoManager());
                 ProjectController::setMadeByMagenta (*target);
                 trackId = target->itemID.toString();
