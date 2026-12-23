@@ -1,5 +1,7 @@
 #include "engine/RenderThreading.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
+
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -7,6 +9,9 @@
 
 namespace kantus {
 namespace {
+
+/** The biggest pianos take seconds. A load that takes longer than this has gone wrong. */
+constexpr int kLongestLoadMs = 60000;
 
 std::atomic<bool> lastWorkerAcquireOnMessageThread { false };
 std::atomic<bool> lastRenderTaskDestroyOnMessageThread { false };
@@ -62,10 +67,23 @@ void flushPendingAutomationStreams(te::Edit& edit)
 
 } // namespace
 
+bool MessageThreadRenderStatus::isAnySoundLoading(te::Edit& edit)
+{
+    for (auto* plugin : te::getAllPlugins(edit, false))
+        if (auto* synth = dynamic_cast<StarterInstrumentPlugin*>(plugin); synth != nullptr && synth->isBankLoading())
+            return true;
+
+    return false;
+}
+
 MessageThreadRenderStatus::MessageThreadRenderStatus(te::Edit& editToRender)
     : edit(editToRender)
 {
     if (canTouchEditWithoutHop()) {
+        for (auto* plugin : te::getAllPlugins(edit, false))
+            if (auto* synth = dynamic_cast<StarterInstrumentPlugin*>(plugin))
+                synth->finishLoading(kLongestLoadMs);
+
         flushPendingAutomationStreams(edit);
         status = std::make_unique<te::Edit::ScopedRenderStatus>(edit, true);
         return;
@@ -74,11 +92,27 @@ MessageThreadRenderStatus::MessageThreadRenderStatus(te::Edit& editToRender)
     // Worker thread: Tracktion frees the playback context here, which must run on the message
     // thread. A worker that is asked to exit while it waits gets false and holds nothing.
     // The lambda only runs if the wait succeeded, so it never outlives this constructor.
-    const bool acquired = te::callBlockingCatching([this] {
-        lastWorkerAcquireOnMessageThread.store(juce::MessageManager::existsAndIsCurrentThread());
-        flushPendingAutomationStreams(edit);
-        status = std::make_unique<te::Edit::ScopedRenderStatus>(edit, true);
-    });
+    // A sound that is still loading arrives on the message thread too, so the wait is out here.
+    const auto deadline = juce::Time::getMillisecondCounter() + static_cast<juce::uint32>(kLongestLoadMs);
+    bool acquired = false, loading = true;
+
+    while (loading) {
+        loading = false;
+        acquired = te::callBlockingCatching([this, &loading, deadline] {
+            loading = juce::Time::getMillisecondCounter() < deadline && isAnySoundLoading(edit);
+            if (loading)
+                return;
+
+            lastWorkerAcquireOnMessageThread.store(juce::MessageManager::existsAndIsCurrentThread());
+            flushPendingAutomationStreams(edit);
+            status = std::make_unique<te::Edit::ScopedRenderStatus>(edit, true);
+        });
+
+        if (loading && isCurrentThreadExiting())
+            break;
+        if (loading)
+            juce::Thread::sleep(30);
+    }
 
     if (!acquired) {
         lastWorkerAcquireOnMessageThread.store(false);

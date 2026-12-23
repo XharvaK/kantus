@@ -2697,6 +2697,21 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
     return true;
 }
 
+void StarterInstrumentPlugin::finishLoading(int timeoutMs)
+{
+    if (! isBankLoading())
+        return;
+
+    const juce::File file(sfzPathValue.get());
+    const bool isSf2 = state.getProperty(kSampleBankKindProp).toString() == "sf2";
+    const auto key = makeBankCacheKey(file, isSf2 ? static_cast<int>(state.getProperty(kSf2PresetIndexProp, 0)) : -1, false);
+    auto& cache = DecodedBankCache<SfzBank>::getInstance();
+    cache.waitForLoad(key, timeoutMs);
+
+    if (auto cached = cache.find(key))
+        publishBankFromCache(file, isSf2, std::move(cached));
+}
+
 bool StarterInstrumentPlugin::recordBankFailure(const juce::File& file, bool isSf2,
                                                 int presetIndex, const juce::String& message)
 {

@@ -132,6 +132,9 @@ public:
     /** True while the loader thread decodes a bank or its publish is still queued.
         This is the value the track state exposes as bankLoading. */
     bool isBankLoading() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
+    /** Waits for a sound that is loading and puts it to use at once, for a render that starts on the
+        message thread. The load's own end does the same again, with the same sound. */
+    void finishLoading(int timeoutMs);
     juce::String getPendingBankDisplayName() const;
     float getSfzLoadProgress() const noexcept { return sfzAsyncState->progress.load(std::memory_order_acquire); }
     /** True when the last decode actually ran off the message thread. */

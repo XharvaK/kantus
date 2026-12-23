@@ -11,7 +11,8 @@ namespace te = tracktion;
 
 /** Holds a te::Edit::ScopedRenderStatus that is acquired and released on the message thread.
     Tracktion frees the live playback context while a render runs, which must happen on the
-    message thread, so worker threads hop there for both steps. */
+    message thread, so worker threads hop there for both steps. It also waits for sounds that
+    are still loading: a track without its samples would come out as another instrument. */
 class MessageThreadRenderStatus final {
 public:
     explicit MessageThreadRenderStatus(te::Edit& editToRender);
@@ -35,6 +36,9 @@ public:
         releaseOrphans() after the worker has been joined instead of on that worker. */
     static void orphanRenderTask(std::unique_ptr<te::Renderer::RenderTask> task);
     static int getOrphanedRenderTaskCountForTest();
+
+    /** Whether any track's samples are still being read. Message thread. */
+    static bool isAnySoundLoading(te::Edit& edit);
 
     /** True when the most recent acquisition by any worker ran on the message thread. */
     static bool lastAcquireRanOnMessageThreadForTest();

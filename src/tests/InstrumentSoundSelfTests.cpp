@@ -1,7 +1,11 @@
 #include "tests/InstrumentSoundSelfTests.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/EditWorker.h"
+#include "engine/ProjectController.h"
+#include "engine/WavFiles.h"
 #include "tests/RtAllocationProbe.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -10,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -808,6 +813,65 @@ void runInstrumentSoundSelfTests(AudioSession& session,
             kept = started && still && later->isSfzLoaded() && later->getLoadedSfzFile() == sfz;
         }
         check("Sfz_ASongSavedWhileASoundLoadsKeepsTheSound", kept);
+
+        // Exported before the bank is read: the render waits for it, on a worker as on the message thread.
+        if (auto* track = session.getProjectController().addMidiTrack("Still Loading")) {
+            const te::TimeRange range(te::TimePosition(), te::TimePosition::fromSeconds(1.0));
+            auto clip = track->insertMIDIClip("Note", range, nullptr);
+            clip->getSequence().addNote(60, te::BeatPosition(), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+            auto plugin = edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::create());
+            track->pluginList.insertPlugin(plugin, 0, nullptr);
+            auto* synth = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+            const auto render = [&](const juce::String& name, bool onWorker) -> juce::AudioBuffer<float> {
+                const auto file = folder.getChildFile(name);
+                std::atomic<bool> done { false };
+                const auto run = [&] { analysis::renderRangeToWav(edit, { track }, false, range, file); done = true; };
+                if (onWorker) {
+                    EditWorker worker("Test render", run);
+                    const auto until = juce::Time::getMillisecondCounter() + 10000;
+                    while (! done && juce::Time::getMillisecondCounter() < until)
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+                } else {
+                    run();
+                }
+                juce::AudioBuffer<float> audio;
+                double rate = 0.0;
+                readWav(file, audio, rate);
+                return audio;
+            };
+            /** How far two renders are apart, against how loud the first is. */
+            const auto apart = [](const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b) {
+                if (a.getNumSamples() == 0 || a.getNumSamples() != b.getNumSamples())
+                    return 1.0f;
+                auto rest = a;
+                rest.addFrom(0, 0, b, 0, 0, b.getNumSamples(), -1.0f);
+                return rest.getRMSLevel(0, 0, rest.getNumSamples()) / juce::jmax(1.0e-6f, a.getRMSLevel(0, 0, a.getNumSamples()));
+            };
+            const auto whileLoading = [&](const juce::String& name, bool onWorker) {
+                synth->clearSfz();
+                StarterInstrumentPlugin::clearBankCacheForTest();
+                StarterInstrumentPlugin::setLoadDelayForTest(300);
+                synth->loadSfzFileAsync(sfz);
+                const bool loading = synth->isBankLoading();
+                const auto data = render(name, onWorker);
+                StarterInstrumentPlugin::setLoadDelayForTest(0);
+                const auto until = juce::Time::getMillisecondCounter() + 5000;
+                while (synth->isBankLoading() && juce::Time::getMillisecondCounter() < until)
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+                return loading ? data : juce::AudioBuffer<float>();
+            };
+
+            synth->loadSfzFile(sfz);
+            const auto wanted = render("loaded.wav", false);
+            synth->clearSfz();
+            const auto without = render("without.wav", false);
+            const float other = apart(wanted, without), here = apart(wanted, whileLoading("here.wav", false)),
+                        worker = apart(wanted, whileLoading("worker.wav", true));
+            check("Sfz_TheRenderTestHearsTheSound (" + juce::String(other, 3) + ")", other > 0.3f);
+            check("Sfz_ARenderWaitsForASoundThatStillLoads (" + juce::String(here, 3) + ")", here < 0.01f);
+            check("Sfz_ARenderOnAWorkerWaitsToo (" + juce::String(worker, 3) + ")", worker < 0.01f);
+            session.getProjectController().deleteTrack(*track);
+        }
 
         folder.deleteRecursively();
     }
