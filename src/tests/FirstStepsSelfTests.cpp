@@ -226,6 +226,63 @@ std::vector<TranscribedNote> withMistakes(std::vector<TranscribedNote> notes, st
     return heard;
 }
 
+/** A beat as people box it: k, s and h on the half beats of a bar, eight to the bar. */
+juce::AudioBuffer<float> beatOf(const char* pattern, double bpm, double silence, int bars, int pickup)
+{
+    constexpr double rate = 44100.0;
+    const double half = 30.0 / bpm;
+    const juce::String bar(pattern);
+    juce::AudioBuffer<float> audio(1, static_cast<int>(rate * (silence + half * (bars * 8 + pickup) + 0.5)));
+    audio.clear();
+    juce::Random random(3);
+    for (int i = 0; i < bars * 8 + pickup; ++i) {
+        const auto hit = bar[(i - pickup + 8) % 8];
+        const int at = static_cast<int>(rate * (silence + i * half));
+        for (int s = 0; s < 9000 && hit != '.' && at + s < audio.getNumSamples(); ++s) {
+            const double t = s / rate;
+            const double noise = 2.0 * random.nextDouble() - 1.0;
+            const double sound = hit == 'k' ? 0.9 * std::exp(-t * 22.0) * std::sin(juce::MathConstants<double>::twoPi * (52.0 * t + 1.6 * (1.0 - std::exp(-t * 40.0))))
+                               : hit == 's' ? 0.6 * std::exp(-t * 26.0) * (0.75 * noise + 0.4 * std::sin(juce::MathConstants<double>::twoPi * 210.0 * t))
+                                            : 0.2 * std::exp(-t * 90.0) * noise;
+            audio.addSample(0, at + s, static_cast<float>(sound));
+        }
+    }
+    return audio;
+}
+
+void checkBeatBars(const std::function<void(const juce::String&, bool)>& check)
+{
+    struct Beat {
+        const char* name;
+        const char* pattern;
+        double bpm, silence;
+        int pickup; ///< half beats before the first one
+    };
+    static constexpr Beat kBeats[] = {
+        { "rock, from the very start", "khshkhsh", 110.0, 0.0, 0 },
+        { "boom bap", "k.skhks.", 92.0, 0.0, 0 },
+        { "boom bap after a breath", "k.skhks.", 92.0, 1.37, 0 },
+        { "house", "k.shk.sh", 122.0, 0.8, 0 },
+        { "half time", "k.h.s.h.", 140.0, 0.5, 0 },
+        { "boom bap with a snare before the one", "k.skhks.", 100.0, 0.6, 2 },
+    };
+
+    for (const auto& beat : kBeats) {
+        AudioToMidiOptions options;
+        options.mode = AudioToMidiMode::drumsPercussion;
+        const auto found = AudioToMidiEngine::transcribeBuffer(beatOf(beat.pattern, beat.bpm, beat.silence, 6, beat.pickup), 44100.0, options);
+        const double one = beat.silence + beat.pickup * 30.0 / beat.bpm;
+        const auto drums = std::count_if(found.notes.begin(), found.notes.end(), [](const auto& note) { return note.pitch == 36 || note.pitch == 38; });
+        const double first = found.notes.empty() ? -1.0 : found.notes.front().startSeconds;
+        check("Beat bars: " + juce::String(beat.name) + " (tempo " + juce::String(found.beatGrid.bpm, 1) + " of " + juce::String(beat.bpm, 1)
+                  + ", one at " + juce::String(found.beatGrid.firstDownbeatSeconds, 2) + " of " + juce::String(one, 2) + ", first hit "
+                  + juce::String(first, 2) + ")",
+              drums == 6 * juce::String(beat.pattern).retainCharacters("ks").length() + (beat.pickup > 0 ? 1 : 0)
+                  && std::abs(found.beatGrid.bpm - beat.bpm) < 1.0 && std::abs(found.beatGrid.firstDownbeatSeconds - one) < 0.08
+                  && std::abs(first - beat.silence) < 0.03);
+    }
+}
+
 template <size_t n>
 void checkSungChords(const CheckFn& check, const juce::String& which, const std::array<Tune, n>& tunes, const std::array<const char*, n>& chords)
 {
@@ -268,6 +325,7 @@ void checkSungChords(const CheckFn& check, const juce::String& which, const std:
 void runSungRhythmSelfTests(const CheckFn& check)
 {
     checkSungChords(check, "known tunes", kTunes, kTuneChords);
+    checkBeatBars(check);
     checkSungChords(check, "fresh tunes", kFreshTunes, kFreshChords);
 
     for (size_t i = 0; i < kTunes.size(); ++i) {

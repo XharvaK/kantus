@@ -27,8 +27,8 @@ std::optional<HeardTempo> findHeardTempo(const juce::AudioBuffer<float>& audio, 
         options.mode = AudioToMidiEngine::suggestMode(audio, rate, &pitches).mode;
     }
 
-    // The notes of a lone voice tell its beat better than the beat model does.
-    const auto grid = ! several && AudioToMidiEngine::isMonophonicMode(options.mode)
+    // The notes of a lone voice, and the hits of a beat, tell the bars better than the beat model does.
+    const auto grid = ! several && options.mode != AudioToMidiMode::polyphonic
                           ? AudioToMidiEngine::transcribeBuffer(audio, rate, options, nullptr, shouldStop).beatGrid
                           : AudioToMidiEngine::analyseBeatGrid(audio, rate, options, shouldStop);
 
