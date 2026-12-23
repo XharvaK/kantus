@@ -161,6 +161,9 @@ void AutosaveWriter::run()
             continue;
         }
 
+        // Someone waits for a save they asked for; a busy computer lets a low priority wait for long.
+        setPriority(job.isManual ? Priority::normal : Priority::low);
+
         bool ok = true;
         const auto parentDir = job.file.getParentDirectory();
         if (parentDir != juce::File{} && !parentDir.exists() && !parentDir.createDirectory().wasOk())

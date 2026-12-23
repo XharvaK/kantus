@@ -13,6 +13,9 @@ namespace kantus::tests {
     mouse, keyboard, focus and menu handling. scripts/walk.ps1 starts it on a Windows desktop of
     its own, so no window appears on the screen and nothing takes the focus.
 
+    When the window stands still for 40 seconds ("hang": seconds beside "size" says otherwise), the
+    first such time prints where it is.
+
     The script is { "size": [1440, 900], "steps": [ ... ] } with one action per step:
       { "shot": "name" }            a picture of every open window
       { "list": "name" }            the visible controls with their text and place

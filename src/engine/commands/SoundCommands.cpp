@@ -174,7 +174,8 @@ CommandResult handleToneChange(CommandService& service, const juce::var& args)
         eq = dynamic_cast<Eq*>(session.getPluginHostManager().insertBuiltInOnTrack(*track, Eq::xmlTypeName).get());
     if (eq == nullptr)
         return rejectedResult("rejected.no_op", "This track can't have an EQ.");
-    if (! eq->isEnabled())
+    const bool wasOff = ! eq->isEnabled();
+    if (wasOff)
         eq->setEnabled(true);
 
     auto bands = makeArray();
@@ -184,16 +185,18 @@ CommandResult handleToneChange(CommandService& service, const juce::var& args)
         setProp(one, "gainDb", band.gainDb);
         addToArray(bands, one);
     };
-    bool changed = false;
+    bool changed = wasOff;
 
     if (word == "cut_lows") {
         // What a drum kit or a bass is made of stays; for everything else it is only rumble.
         const bool low = SongKey::hasNoKey(*track) || track->getName().containsIgnoreCase("bass");
         auto band = eq->getBand(0);
-        const float usual = low ? 35.0f : 100.0f;
+        const float usual = low ? 35.0f : 100.0f, highest = low ? 80.0f : 300.0f;
         const bool cutting = band.enabled && band.type == Eq::LowCut;
-        band = { true, Eq::LowCut, cutting ? std::min(band.freqHz * 1.3f, low ? 80.0f : 300.0f) : usual, 0.0f, 0.7071f };
-        changed = ! cutting || std::abs(band.freqHz - eq->getBand(0).freqHz) > 0.5f;
+        const float now = band.freqHz;
+        // A cut that someone set higher by hand stays where it is.
+        band = { true, Eq::LowCut, cutting ? std::max(now, std::min(now * 1.3f, highest)) : usual, 0.0f, 0.7071f };
+        changed = changed || ! cutting || std::abs(band.freqHz - now) > 0.5f;
         eq->setBand(0, band);
         tell(band);
     }

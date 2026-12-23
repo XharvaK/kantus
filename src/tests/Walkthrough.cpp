@@ -955,7 +955,7 @@ int runWalkthrough(const juce::StringArray& args)
         say("Note: the window did not get the keyboard.");
 
     juce::MessageManager::getInstance()->runDispatchLoopUntil(600);
-    const HangWatch hangWatch(40);
+    const HangWatch hangWatch(script.hasProperty("hang") ? static_cast<int>(script["hang"]) : 40);
     const int failures = Walker(session, *view, card, out).walk(script["steps"], scriptFile.getParentDirectory());
     say(failures == 0 ? "Every step worked." : juce::String(failures) + " steps failed.");
 

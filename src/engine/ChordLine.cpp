@@ -147,6 +147,8 @@ std::optional<ChordLine> ChordLine::read(const juce::String& textToRead)
             juce::StringArray chords;
             if (! readChords(part, chords, before))
                 return {};
+            if (chords.isEmpty() && before.isEmpty())
+                return {};
             if (chords.isEmpty())
                 chords.add(before);
             line.bars.push_back(chords);

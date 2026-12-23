@@ -5311,7 +5311,8 @@ void ArrangeTimelineComponent::beginTypingChords(double beat)
     field->onTab = [this] { commitChords(true); };
     field->onEscapeKey = [this] { leaveChords(); grabKeyboardFocus(); };
     field->onFocusLost = [this] {
-        if (chordField != nullptr && ! commitChords(false))
+        // Someone clicked elsewhere, so the keyboard stays there.
+        if (chordField != nullptr && ! commitChords(false, false))
             leaveChords();
     };
     chordField = std::move(field);
@@ -5351,7 +5352,7 @@ void ArrangeTimelineComponent::leaveChords()
     repaint();
 }
 
-bool ArrangeTimelineComponent::commitChords(bool goOn)
+bool ArrangeTimelineComponent::commitChords(bool goOn, bool takeKeyboard)
 {
     if (chordField == nullptr || edit == nullptr)
         return true;
@@ -5389,7 +5390,7 @@ bool ArrangeTimelineComponent::commitChords(bool goOn)
 
     if (goOn)
         beginTypingChords(next);
-    else
+    else if (takeKeyboard)
         grabKeyboardFocus();
     return true;
 }

@@ -361,7 +361,7 @@ public:
     bool isTypingChords() const noexcept { return chordField != nullptr; }
     juce::TextEditor* getChordFieldForTest() const noexcept { return chordField.get(); }
     /** Writes what the field says. False when that is no row of chords: the field stays then. */
-    bool commitChords(bool goOn);
+    bool commitChords(bool goOn, bool takeKeyboard = true);
     void leaveChords();
     /** Drops the end of a chord at this beat, up to the next chord. */
     void setChordEnd(te::EditItemID chordId, double endBeat);

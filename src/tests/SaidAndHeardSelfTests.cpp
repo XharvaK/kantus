@@ -1,5 +1,6 @@
 #include "tests/SaidAndHeardSelfTests.h"
 
+#include "dsp/ChannelEqProcessor.h"
 #include "dsp/StudioReverbPlugin.h"
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
@@ -221,6 +222,18 @@ void runSaidAndHeardSelfTests(const CheckFn& check)
         undo();
         const auto [thin, thinText] = changes("cut the lows on the guitar");
         report(thinText, thin[0] < -2.0 && near(thin[1], 0.0, 0.4) && near(thin[2], 0.0, 0.4));
+        ChannelEqPlugin* eq = nullptr;
+        for (auto* plugin : song.guitar->pluginList)
+            if (auto* one = dynamic_cast<ChannelEqPlugin*>(plugin))
+                eq = one;
+        if (eq != nullptr) {
+            auto byHand = eq->getBand(0);
+            byHand.freqHz = 420.0f;
+            eq->setBand(0, byHand);
+            song.say("cut the lows on the guitar");
+        }
+        report("asked again, a cut set higher by hand stays", eq != nullptr && near(eq->getBand(0).freqHz, 420.0, 0.5));
+        undo(); // by hand
         undo();
         const auto [warm, warmText] = changes("make the guitar warmer");
         report(warmText, warm[2] < -0.8);
