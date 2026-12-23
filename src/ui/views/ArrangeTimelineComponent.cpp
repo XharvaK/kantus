@@ -12769,22 +12769,14 @@ void ArrangeTimelineComponent::addTempoChangeAtBeat(double beat)
     if (edit == nullptr)
         return;
 
+    // The change is there once a value is typed: leaving the field takes nothing back and adds nothing.
     TempoMapController map(*edit);
-    const double bpm = map.getBpmAtBeat(beat);
-    const auto result = map.setTempoAtBeat(beat, bpm);
-
-    if (!result.ok) {
-        if (onNotice)
-            onNotice(result.message);
-        return;
-    }
-
-    if (onEditChanged)
-        onEditChanged();
-    repaint();
-
-    if (result.pointIndex >= 0)
-        beginMapValueEdit(true, result.pointIndex, getTempoLaneBounds());
+    for (const auto& point : map.getTempoPoints())
+        if (std::abs(point.startBeat - beat) < 1.0e-3) {
+            beginMapValueEdit(true, point.index, getTempoLaneBounds());
+            return;
+        }
+    openMapValueField(true, -1, beat, juce::String(map.getBpmAtBeat(beat), 2), getTempoLaneBounds());
 }
 
 void ArrangeTimelineComponent::addSignatureChangeAtBeat(double beat)
@@ -12793,21 +12785,14 @@ void ArrangeTimelineComponent::addSignatureChangeAtBeat(double beat)
         return;
 
     TempoMapController map(*edit);
+    for (const auto& point : map.getSignaturePoints())
+        if (std::abs(point.startBeat - beat) < 1.0e-3) {
+            beginMapValueEdit(false, point.index, getSignatureLaneBounds());
+            return;
+        }
     const auto current = map.getSignatureAtBeat(beat);
-    const auto result = map.setSignatureAtBeat(beat, current.numerator, current.denominator);
-
-    if (!result.ok) {
-        if (onNotice)
-            onNotice(result.message);
-        return;
-    }
-
-    if (onEditChanged)
-        onEditChanged();
-    repaint();
-
-    if (result.pointIndex >= 0)
-        beginMapValueEdit(false, result.pointIndex, getSignatureLaneBounds());
+    openMapValueField(false, -1, beat, juce::String(current.numerator) + "/" + juce::String(current.denominator),
+                      getSignatureLaneBounds());
 }
 
 void ArrangeTimelineComponent::addTempoChangeAtPlayhead()
@@ -12852,6 +12837,12 @@ void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Re
                + juce::String(points[static_cast<std::size_t>(index)].denominator);
     }
 
+    openMapValueField(tempo, index, pointBeat, text, laneBounds);
+}
+
+void ArrangeTimelineComponent::openMapValueField(bool tempo, int index, double beat, const juce::String& text,
+                                                 juce::Rectangle<int> laneBounds)
+{
     mapValueEditor = std::make_unique<juce::TextEditor>();
     mapValueEditor->setFont(laf.makeFont(norma::core::text::label));
     mapValueEditor->setJustification(juce::Justification::centredLeft);
@@ -12859,7 +12850,7 @@ void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Re
     mapValueEditor->selectAll();
     const int editorW = px(kSpace48 + kSpace24);
     const int editorH = px(kControlSm);
-    const int anchorX = std::clamp(px(beatToX(pointBeat)),
+    const int anchorX = std::clamp(px(beatToX(beat)),
                                    timelineBounds.getX(),
                                    std::max(timelineBounds.getX(), timelineBounds.getRight() - editorW - px(kSpace4)));
     const int anchorY = std::clamp(laneBounds.getCentreY() - editorH / 2,
@@ -12877,11 +12868,13 @@ void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Re
 
     mapEditorIsTempo = tempo;
     mapEditorPointIndex = index;
+    mapEditorBeat = beat;
+    mapEditorOpenedWith = text;
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     mapValueEditor->onReturnKey = [safeThis] {
         if (safeThis != nullptr)
-            safeThis->commitMapValueEdit(true);
+            safeThis->commitMapValueEdit(true, true);
     };
     mapValueEditor->onEscapeKey = [safeThis] {
         if (safeThis != nullptr)
@@ -12896,7 +12889,7 @@ void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Re
     mapValueEditor->grabKeyboardFocus();
 }
 
-void ArrangeTimelineComponent::commitMapValueEdit(bool apply)
+void ArrangeTimelineComponent::commitMapValueEdit(bool apply, bool pressedReturn)
 {
     if (mapValueEditor == nullptr)
         return;
@@ -12904,10 +12897,12 @@ void ArrangeTimelineComponent::commitMapValueEdit(bool apply)
     const juce::String text = mapValueEditor->getText().trim();
     const bool isTempo = mapEditorIsTempo;
     const int index = mapEditorPointIndex;
+    const bool isNew = index < 0;
     mapValueEditor.reset();
     mapEditorPointIndex = -1;
 
-    if (!apply || edit == nullptr || index < 0) {
+    // Only Return adds a change that changes nothing yet, to be dragged later.
+    if (!apply || edit == nullptr || text.isEmpty() || (!pressedReturn && text == mapEditorOpenedWith)) {
         repaint(rulerBounds);
         return;
     }
@@ -12917,18 +12912,23 @@ void ArrangeTimelineComponent::commitMapValueEdit(bool apply)
     bool parsed = false;
 
     if (isTempo) {
-        if (text.isNotEmpty() && text.containsAnyOf("0123456789")) {
-            result = map.setTempoAtIndex(index, text.getDoubleValue());
+        if (text.containsAnyOf("0123456789")) {
+            const double bpm = text.replaceCharacter(',', '.').getDoubleValue();
+            result = isNew ? map.setTempoAtBeat(mapEditorBeat, bpm) : map.setTempoAtIndex(index, bpm);
             parsed = true;
         }
     } else {
         const auto parts = juce::StringArray::fromTokens(text, "/ xX", "");
         if (parts.size() >= 2) {
-            result = map.setSignatureAtIndex(index, parts[0].getIntValue(), parts[1].getIntValue());
+            const int numerator = parts[0].getIntValue(), denominator = parts[1].getIntValue();
+            result = isNew ? map.setSignatureAtBeat(mapEditorBeat, numerator, denominator)
+                           : map.setSignatureAtIndex(index, numerator, denominator);
             parsed = true;
         }
     }
 
+    if (onNotice && !parsed)
+        onNotice(isTempo ? "Type a tempo such as 120." : "Type a time signature such as 3/4.");
     if (parsed && !result.ok && onNotice)
         onNotice(result.message);
 

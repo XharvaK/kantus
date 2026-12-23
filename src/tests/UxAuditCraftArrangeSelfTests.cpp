@@ -1,5 +1,6 @@
 #include "tests/UxAuditCraftArrangeSelfTests.h"
 
+#include "engine/TempoMapController.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/MarkerController.h"
@@ -355,6 +356,50 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
                !toolbar.isEmpty() && !tempo.isEmpty() && !signature.isEmpty()
                    && tempo.getY() >= toolbar.getBottom()
                    && signature.getY() >= tempo.getBottom());
+
+        // A change is there once its value is typed. What isn't a value adds nothing, and says so.
+        TempoMapController map(fixture.get());
+        juce::String notice;
+        view.onNotice = [&notice](const juce::String& text) { notice = text; };
+        const auto at = [&](double beat) { fixture.get().getTransport().setPosition(fixture.get().tempoSequence.toTime(te::BeatPosition::fromBeats(beat))); };
+        const auto field = [&view]() -> juce::TextEditor* {
+            for (auto* child : view.getChildren())
+                if (auto* editor = dynamic_cast<juce::TextEditor*>(child))
+                    return editor;
+            return nullptr;
+        };
+        const auto counts = [&map] { return juce::String(static_cast<int>(map.getTempoPoints().size())) + "+" + juce::String(static_cast<int>(map.getSignaturePoints().size())); };
+        const auto answer = [&](const juce::String& text, bool escape = false) {
+            auto* editor = field();
+            if (editor == nullptr)
+                return;
+            editor->setText(text, false);
+            const auto pressed = escape ? editor->onEscapeKey : editor->onReturnKey; // the field goes with its key
+            pressed();
+        };
+
+        at(8.0);
+        view.addSignatureChangeAtPlayhead();
+        const bool opened = field() != nullptr && field()->getText() == "4/4" && counts() == "1+1";
+        answer("96");
+        record("A time signature that isn't one adds nothing, and says what to type (" + counts() + "; " + notice + ")",
+               opened && counts() == "1+1" && notice == "Type a time signature such as 3/4.");
+        view.addSignatureChangeAtPlayhead();
+        answer("3/4", true);
+        const bool escaped = counts() == "1+1";
+        view.addSignatureChangeAtPlayhead();
+        answer("3/4");
+        at(20.0);
+        view.addTempoChangeAtPlayhead();
+        answer("96,5");
+        const auto tempos = map.getTempoPoints();
+        record("Escape takes nothing with it, and a typed value is there in one step (" + counts() + ")",
+               escaped && counts() == "2+2" && std::abs(tempos.back().bpm - 96.5) < 0.01);
+        fixture.get().getUndoManager().undo();
+        const auto afterOne = counts();
+        fixture.get().getUndoManager().undo();
+        record("Each is one Undo (" + afterOne + ", then " + counts() + ")", afterOne == "1+2" && counts() == "1+1");
+        view.onNotice = nullptr;
     }
 
     return failures;

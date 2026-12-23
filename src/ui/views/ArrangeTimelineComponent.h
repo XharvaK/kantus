@@ -1029,7 +1029,9 @@ private:
     void showSignaturePointMenu(int index, juce::Point<int> screenPos);
     void showMapLaneMenu(bool tempoLane, double beat, juce::Point<int> screenPos);
     void beginMapValueEdit(bool tempo, int index, juce::Rectangle<int> anchor);
-    void commitMapValueEdit(bool apply);
+    /** The field over the lane: for the change with that index, or for a new one at the beat when it is -1. */
+    void openMapValueField(bool tempo, int index, double beat, const juce::String& text, juce::Rectangle<int> anchor);
+    void commitMapValueEdit(bool apply, bool pressedReturn = false);
     void addTempoChangeAtBeat(double beat);
     void addSignatureChangeAtBeat(double beat);
 
@@ -1391,6 +1393,8 @@ private:
     std::unique_ptr<juce::TextEditor> mapValueEditor;
     bool mapEditorIsTempo = true;
     int mapEditorPointIndex = -1;
+    double mapEditorBeat = 0.0;
+    juce::String mapEditorOpenedWith;
 
     // Inline comp segment rename state
     std::unique_ptr<juce::TextEditor> compRenameEditor;

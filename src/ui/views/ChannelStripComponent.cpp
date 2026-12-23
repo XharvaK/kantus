@@ -3491,7 +3491,10 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
             const bool isCurrent = (starter != nullptr && !starter->isSfzLoaded() && starter->getPreset() == i);
             menu.addItem(100 + i, presets[i], true, isCurrent);
         }
-        menu.addItem(199, "Load an SFZ File...", true, starter != nullptr && starter->isSfzLoaded());
+        // One from the Library or from a file is none of these, so it stands above them.
+        if (starter != nullptr && (starter->isSfzLoaded() || starter->isSfzMissing()))
+            menu.addItem(198, getInputOrInstrumentLabel(), false, true);
+        menu.addItem(199, "Load an SFZ File...");
 
         menu.addSeparator();
         menu.addSectionHeader("Your instruments");
