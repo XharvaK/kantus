@@ -1,4 +1,5 @@
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/FourPointRead.h"
 #include "dsp/PluginParameterDetach.h"
 
 #include <juce_events/juce_events.h>
@@ -1329,8 +1330,10 @@ void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
     const float* left = buffer.audio.getReadPointer(0);
     const float* right = numChannels > 1 ? buffer.audio.getReadPointer(1) : left;
 
-    const float leftSample = left[i0] + fraction * (left[i1] - left[i0]);
-    const float rightSample = right[i0] + fraction * (right[i1] - right[i0]);
+    const int before = juce::jmax(i0 - 1, 0);
+    const int after = juce::jmin(i1 + 1, voice.playEnd - 1);
+    const float leftSample = dsp::readBetween(left[before], left[i0], left[i1], left[after], fraction);
+    const float rightSample = dsp::readBetween(right[before], right[i0], right[i1], right[after], fraction);
 
     float fade = 1.0f;
     const double fadeLength = static_cast<double>(currentFadeSamples);
@@ -1547,8 +1550,10 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 if (voice.looping && ! voice.pingPong && i0 + 1 >= voice.loopEnd)
                     i1 = voice.loopStart;
 
-                const float leftSample = bufLeft[i0] + fraction * (bufLeft[i1] - bufLeft[i0]);
-                const float rightSample = bufRight[i0] + fraction * (bufRight[i1] - bufRight[i0]);
+                const int before = juce::jmax(i0 - 1, 0);
+                const int after = juce::jmin(i1 + 1, playEndLast);
+                const float leftSample = dsp::readBetween(bufLeft[before], bufLeft[i0], bufLeft[i1], bufLeft[after], fraction);
+                const float rightSample = dsp::readBetween(bufRight[before], bufRight[i0], bufRight[i1], bufRight[after], fraction);
 
                 float fade = 1.0f;
                 if (fadeLength > 0.0) {

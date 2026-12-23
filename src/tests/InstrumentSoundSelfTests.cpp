@@ -342,7 +342,7 @@ double decibelsAgainst(float peak, float reference)
 
 /** Writes 2 s of a 220 Hz sine at -6 dBFS with a little noise as a mono WAV at the given depth. */
 juce::File writePcmTestWav(const juce::File& folder, const juce::String& name,
-                           int bitsPerSample, bool floatingPoint)
+                           int bitsPerSample, bool floatingPoint, double hz = 220.0, float noiseLevel = 0.02f)
 {
     folder.createDirectory();
     const auto wav = folder.getChildFile(name);
@@ -369,9 +369,9 @@ juce::File writePcmTestWav(const juce::File& folder, const juce::String& name,
     juce::AudioBuffer<float> tone(1, frames);
     for (int i = 0; i < frames; ++i) {
         rng = rng * 1664525u + 1013904223u;
-        const float noise = (static_cast<float>((rng >> 8) & 0xffffu) / 65535.0f - 0.5f) * 0.02f;
+        const float noise = (static_cast<float>((rng >> 8) & 0xffffu) / 65535.0f - 0.5f) * noiseLevel;
         const float sine = static_cast<float>(amplitude * std::sin(
-            juce::MathConstants<double>::twoPi * 220.0 * static_cast<double>(i) / kSampleRate));
+            juce::MathConstants<double>::twoPi * hz * static_cast<double>(i) / kSampleRate));
         tone.setSample(0, i, std::clamp(sine + noise, -1.0f, 1.0f));
     }
 
@@ -415,6 +415,7 @@ std::vector<float> renderSfzCapture(StarterInstrumentPlugin& inst, int note, int
 struct RenderedSfz {
     bool loaded = false;
     bool pcm16 = false;
+    bool scaled = false;
     std::size_t bankBytes = 0;
     std::vector<float> samples;
 };
@@ -431,6 +432,7 @@ RenderedSfz loadAndRenderSfz(te::Edit& edit, const juce::File& sfz, int note, in
         if (inst.valid() && inst->loadSfzFile(sfz)) {
             result.loaded = true;
             result.pcm16 = inst->isLoadedRegionPcm16ForTest(0);
+            result.scaled = inst->isLoadedRegionScaledForTest(0);
             result.bankBytes = inst->getLoadedBankBytesForTest();
             result.samples = renderSfzCapture(inst.get(), note, totalBlocks);
         }
@@ -1201,7 +1203,7 @@ void runInstrumentSoundSelfTests(AudioSession& session,
                                      : 0.0;
         check("I16-1 a 16-bit SFZ sample is kept as 16-bit",
               wrote16 && packed.loaded && floats.loaded && packed.pcm16 && ! floats.pcm16
-                  && byteRatio >= 0.45 && byteRatio <= 0.55);
+                  && ! packed.scaled && byteRatio >= 0.45 && byteRatio <= 0.55);
 
         auto comparePackedAndFloat = [&](const juce::File& sfz, int note, int blocks) {
             if (! sfz.existsAsFile())
@@ -1224,7 +1226,6 @@ void runInstrumentSoundSelfTests(AudioSession& session,
 
         const auto wav24 = writePcmTestWav(folder, "tone24.wav", 24, false);
         const auto wav32 = writePcmTestWav(folder, "tone32f.wav", 32, true);
-        const auto sfz24 = writePcmTestSfz(folder, "tone24.sfz", "tone24.wav");
         const auto sfz32 = writePcmTestSfz(folder, "tone32f.sfz", "tone32f.wav");
         auto floatSampleUnchanged = [&](const juce::File& wav, const juce::File& sfz) {
             if (! wav.existsAsFile() || ! sfz.existsAsFile())
@@ -1239,8 +1240,53 @@ void runInstrumentSoundSelfTests(AudioSession& session,
                    && ! stored.samples.empty() && stored.samples == forced.samples
                    && peak > 0.01f;
         };
-        check("I16-3 24-bit and float samples stay float",
-              floatSampleUnchanged(wav24, sfz24) && floatSampleUnchanged(wav32, sfz32));
+        check("I16-3 floating-point samples stay float", floatSampleUnchanged(wav32, sfz32));
+
+        // A 24-bit sample is held in 16 bits with a scale for each short block: half the memory, and
+        // what the rounding adds stays far below the note, also where the note is quiet.
+        for (const auto& [name, extra] : { std::pair { "", "" }, std::pair { ", looped", "loop_mode=loop_continuous loop_start=1000 loop_end=6000" } }) {
+            const auto sfz = writePcmTestSfz(folder, "tone24b.sfz", "tone24.wav", extra);
+            const auto small = loadAndRenderSfz(edit, sfz, 63, 40, false);
+            const auto full = loadAndRenderSfz(edit, sfz, 63, 40, true);
+            double worst = 0.0, peak = 0.0;
+            for (std::size_t i = 0; i < juce::jmin(small.samples.size(), full.samples.size()); ++i) {
+                worst = juce::jmax(worst, static_cast<double>(std::abs(small.samples[i] - full.samples[i])));
+                peak = juce::jmax(peak, static_cast<double>(std::abs(full.samples[i])));
+            }
+            const double below = juce::Decibels::gainToDecibels(worst / juce::jmax(1.0e-9, peak), -200.0);
+            const double share = static_cast<double>(small.bankBytes) / static_cast<double>(juce::jmax<std::size_t>(1, full.bankBytes));
+            check("I16-4 a 24-bit sample takes half the memory and sounds the same" + juce::String(name) + " (" + juce::String(share, 2) + " of it, "
+                      + juce::String(below, 1) + " dB)",
+                  wav24.existsAsFile() && small.scaled && ! full.pcm16 && small.samples.size() == full.samples.size() && peak > 0.01
+                      && share > 0.48 && share < 0.56 && below < -90.0);
+        }
+
+        // Played three semitones up, a 6 kHz tone keeps its level and gets little beside itself.
+        {
+            const auto wav = writePcmTestWav(folder, "high.wav", 24, false, 6000.0, 0.0f);
+            const auto high = writePcmTestSfz(folder, "high.sfz", "high.wav");
+            const auto toneOf = [&](int note) {
+                const auto rendered = loadAndRenderSfz(edit, high, note, 40, false);
+                const double hz = 6000.0 * std::pow(2.0, (note - 60) / 12.0);
+                double sine = 0.0, cosine = 0.0, all = 0.0;
+                int count = 0;
+                for (int block = 20; block < 40; ++block)
+                    for (int i = 0; i < kBlock; ++i, ++count) {
+                        const auto at = static_cast<std::size_t>(block * 2 * kBlock + i);
+                        const double value = at < rendered.samples.size() ? rendered.samples[at] : 0.0;
+                        const double phase = juce::MathConstants<double>::twoPi * hz * (block * kBlock + i) / kSampleRate;
+                        sine += value * std::sin(phase);
+                        cosine += value * std::cos(phase);
+                        all += value * value;
+                    }
+                const double tone = 2.0 * (sine * sine + cosine * cosine) / count;
+                return std::pair { 10.0 * std::log10(juce::jmax(1.0e-20, tone)), 10.0 * std::log10(juce::jmax(1.0e-20, all - tone) / juce::jmax(1.0e-20, tone)) };
+            };
+            const auto own = toneOf(60), up = toneOf(63);
+            check("I16-5 a high tone keeps its level and stays clean when it is played higher (" + juce::String(up.first - own.first, 2) + " dB, the rest "
+                      + juce::String(up.second, 1) + " dB)",
+                  wav.existsAsFile() && std::abs(up.first - own.first) < 0.15 && up.second < -35.0);
+        }
         folder.deleteRecursively();
     }
 }

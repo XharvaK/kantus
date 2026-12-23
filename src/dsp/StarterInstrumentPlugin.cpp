@@ -1,6 +1,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/PluginParameterDetach.h"
 
+#include "dsp/FourPointRead.h"
 #include "engine/BankCache.h"
 #include "engine/Profiling.h"
 #include "dsp/SoundFontLoader.h"
@@ -850,6 +851,7 @@ void StarterInstrumentPlugin::Voice::clear() noexcept
     phase5 = 0.0;
     phase6 = 0.0;
     samplePos = 0.0;
+    sampleLooped = false;
     elapsedSeconds = 0.0;
     baseHz = 440.0;
     baseHzB = 440.0;
@@ -1963,7 +1965,8 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                         decodedJobs[idx].sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
 
                         // 16-bit integer PCM (or narrower) is stored packed when every sample survives
-                        // the float round trip bit for bit; any other sample keeps its float buffer.
+                        // the float round trip bit for bit. More bits get a scale for each short block.
+                        // Floating-point files keep their float buffer.
                         const bool canPackPcm16 = ! forceFloatSfzSamplesForTest.load(std::memory_order_acquire)
                                                   && ! reader->usesFloatingPointData
                                                   && reader->bitsPerSample > 0
@@ -1998,6 +2001,10 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                             if (exact)
                                 pcm16 = std::move(packed);
                         }
+
+                        if (reader->bitsPerSample > 16 && ! reader->usesFloatingPointData
+                            && ! forceFloatSfzSamplesForTest.load(std::memory_order_acquire))
+                            pcm16 = packScaled(*buf);
 
                         if (pcm16 != nullptr)
                             decodedJobs[idx].pcm16 = std::move(pcm16);
@@ -2288,13 +2295,43 @@ std::size_t StarterInstrumentPlugin::estimateBankBytes(const SfzBank& bank)
         }
         if (region.sharedPcm16 != nullptr
             && countedSharedPcm16.insert(region.sharedPcm16.get()).second) {
-            bytes += region.sharedPcm16->samples.size() * sizeof(std::int16_t);
+            bytes += region.sharedPcm16->samples.size() * sizeof(std::int16_t)
+                     + region.sharedPcm16->scales.size() * sizeof(float);
         }
         if (region.audioData.getNumSamples() > 0 && region.audioData.getNumChannels() > 0)
             addBufferBytes(region.audioData);
     }
 
     return bytes;
+}
+
+std::shared_ptr<const StarterInstrumentPlugin::SfzPcm16> StarterInstrumentPlugin::packScaled(const juce::AudioBuffer<float>& audio)
+{
+    auto packed = std::make_shared<SfzPcm16>();
+    packed->numChannels = audio.getNumChannels();
+    packed->numFrames = audio.getNumSamples();
+    const int blocks = packed->blocksPerChannel();
+    packed->samples.resize(static_cast<std::size_t>(packed->numChannels) * static_cast<std::size_t>(packed->numFrames));
+    packed->scales.resize(static_cast<std::size_t>(packed->numChannels) * static_cast<std::size_t>(blocks));
+
+    for (int ch = 0; ch < packed->numChannels; ++ch) {
+        const float* data = audio.getReadPointer(ch);
+        auto* out = packed->samples.data() + static_cast<std::size_t>(ch) * static_cast<std::size_t>(packed->numFrames);
+        auto* scales = packed->scales.data() + static_cast<std::size_t>(ch) * static_cast<std::size_t>(blocks);
+        for (int block = 0; block < blocks; ++block) {
+            const int from = block << SfzPcm16::kBlockShift;
+            const int to = std::min(from + (1 << SfzPcm16::kBlockShift), packed->numFrames);
+            float peak = 0.0f;
+            for (int i = from; i < to; ++i)
+                if (std::isfinite(data[i]))
+                    peak = std::max(peak, std::abs(data[i]));
+            scales[block] = peak / 32767.0f;
+            const float up = peak > 1.0e-20f ? 32767.0f / peak : 0.0f;
+            for (int i = from; i < to; ++i)
+                out[i] = std::isfinite(data[i]) ? static_cast<std::int16_t>(juce::roundToInt(data[i] * up)) : std::int16_t { 0 };
+        }
+    }
+    return packed;
 }
 
 StarterInstrumentPlugin::SfzSampleView StarterInstrumentPlugin::viewOf(const SfzRegion& region) noexcept
@@ -2310,6 +2347,11 @@ StarterInstrumentPlugin::SfzSampleView StarterInstrumentPlugin::viewOf(const Sfz
             view.s[0] = data;
             if (pcm.numChannels > 1)
                 view.s[1] = data + pcm.numFrames;
+            if (! pcm.scales.empty()) {
+                view.scale[0] = pcm.scales.data();
+                if (pcm.numChannels > 1)
+                    view.scale[1] = pcm.scales.data() + pcm.blocksPerChannel();
+            }
         }
         return view;
     }
@@ -2807,6 +2849,12 @@ std::size_t StarterInstrumentPlugin::getLoadedBankBytesForTest() const
 {
     std::lock_guard<std::mutex> lock(sfzManageMutex);
     return ownedCurrentBank != nullptr ? estimateBankBytes(*ownedCurrentBank) : 0u;
+}
+
+bool StarterInstrumentPlugin::isLoadedRegionScaledForTest(int regionIndex) const
+{
+    return isLoadedRegionPcm16ForTest(regionIndex)
+           && ! ownedCurrentBank->regions[static_cast<std::size_t>(regionIndex)].sharedPcm16->scales.empty();
 }
 
 bool StarterInstrumentPlugin::isLoadedRegionPcm16ForTest(int regionIndex) const
@@ -3748,6 +3796,7 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.envDelaySamples = static_cast<int>(std::lround(static_cast<double>(reg.delaySec) * currentSampleRate));
     v.envHoldSamples = static_cast<int>(std::lround(static_cast<double>(reg.holdSec) * currentSampleRate));
     v.samplePos = static_cast<double>(std::clamp(reg.offsetFrames, 0, std::max(0, view.frames - 2)));
+    v.sampleLooped = false;
     v.sfzFilterType = (reg.filterType > 0 && reg.cutoffHz > 0.0f) ? reg.filterType : 0;
     if (v.sfzFilterType > 0) {
         v.sfzCutoffHz = reg.cutoffHz * std::pow(2.0f, reg.filVeltrackCents * clampedVel / 1200.0f);
@@ -4696,6 +4745,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                     v.samplePos = loopStartPos + std::fmod(v.samplePos - loopStartPos, span);
                     if (v.samplePos < loopStartPos)
                         v.samplePos += span;
+                    v.sampleLooped = true;
                 } else {
                     deactivateVoice(v);
                     return;
@@ -4703,20 +4753,18 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             }
 
             const int i0 = std::clamp(static_cast<int>(v.samplePos), 0, totalFrames - 1);
-            int i1 = std::min(i0 + 1, totalFrames - 1);
-            if (looping && i0 >= loopEnd)
-                i1 = loopStart;
+            const auto next = [&](int i) { return looping && i >= loopEnd ? loopStart : std::min(i + 1, totalFrames - 1); };
+            const int before = v.sampleLooped && i0 == loopStart ? loopEnd : std::max(i0 - 1, 0);
+            const int i1 = next(i0);
+            const int after = next(i1);
             const float frac = static_cast<float>(v.samplePos - static_cast<double>(i0));
 
-            const float a0 = sampleView.at(0, i0);
-            const float b0 = sampleView.at(0, i1);
-            const float s0 = a0 + frac * (b0 - a0);
-            float s1 = s0;
-            if (sampleView.channels > 1) {
-                const float a1 = sampleView.at(1, i0);
-                const float b1 = sampleView.at(1, i1);
-                s1 = a1 + frac * (b1 - a1);
-            }
+            const auto read = [&](int ch) {
+                return dsp::readBetween(sampleView.at(ch, before), sampleView.at(ch, i0),
+                                        sampleView.at(ch, i1), sampleView.at(ch, after), frac);
+            };
+            const float s0 = read(0);
+            const float s1 = sampleView.channels > 1 ? read(1) : s0;
 
             float f0 = s0, f1 = s1;
             if (v.sfzFilterType > 0) {

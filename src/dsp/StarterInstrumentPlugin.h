@@ -156,6 +156,8 @@ public:
     static void setForceFloatSfzSamplesForTest(bool force);
     std::size_t getLoadedBankBytesForTest() const;
     bool isLoadedRegionPcm16ForTest(int regionIndex) const;
+    /** True when the region's 16-bit samples carry a scale for each block. */
+    bool isLoadedRegionScaledForTest(int regionIndex) const;
 
     struct SfzLoadStatus {
         bool success = false;
@@ -304,26 +306,39 @@ private:
         bool coefficientsValid = false;
     };
 
-    /** Packed 16-bit PCM for an SFZ sample whose file is integer PCM up to 16 bits.
-        Channel c starts at c * numFrames. */
+    /** A sample held as 16-bit integers: exactly, when its file has up to 16 bits, or with one scale
+        for each short block when it has more. The rounding of a scaled block stays 96 dB below the
+        loudest moment of those 64 frames, and a 24-bit piano takes 1.3 GB instead of 2.5.
+        Channel c starts at c * numFrames, its scales at c * blocksPerChannel(). */
     struct SfzPcm16 {
+        static constexpr int kBlockShift = 6;
         int numChannels = 0;
         int numFrames = 0;
         std::vector<std::int16_t> samples;
+        std::vector<float> scales; ///< empty for an exact 16-bit sample
+
+        static int blocksFor(int frames) noexcept { return (frames + (1 << kBlockShift) - 1) >> kBlockShift; }
+        int blocksPerChannel() const noexcept { return blocksFor(numFrames); }
     };
+
+    static std::shared_ptr<const SfzPcm16> packScaled(const juce::AudioBuffer<float>& audio);
 
     /** Uniform read access to a region's sample data, either float or packed 16-bit.
         Pointers stay valid for the life of the bank; the audio thread only reads them. */
     struct SfzSampleView {
         const float* f[2] {};
         const std::int16_t* s[2] {};
+        const float* scale[2] {}; ///< one for each block of a scaled sample, else null
         int frames = 0;
         int channels = 0;
         bool pcm16 = false;
 
         float at(int ch, int i) const noexcept
         {
-            return pcm16 ? static_cast<float>(s[ch][i]) * (1.0f / 32768.0f) : f[ch][i];
+            if (! pcm16)
+                return f[ch][i];
+            return static_cast<float>(s[ch][i])
+                   * (scale[ch] != nullptr ? scale[ch][i >> SfzPcm16::kBlockShift] : 1.0f / 32768.0f);
         }
     };
 
@@ -451,6 +466,7 @@ private:
         double phase6 = 0.0;
         double phaseB = 0.0;
         double samplePos = 0.0;
+        bool sampleLooped = false; ///< the read head came back to the loop start, so the loop end is before it
         double elapsedSeconds = 0.0;
 
         /** midiNoteToHz(midiNote), fixed at note on so the sample loop never calls pow. */
