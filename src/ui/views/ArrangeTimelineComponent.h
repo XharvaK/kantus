@@ -418,6 +418,8 @@ public:
         meta row draws, the state word for a track, and whether a capturing pass would draw. */
     std::uint32_t getTrackAccentColorForTest(const te::Track& track) const;
     juce::StringArray getTrackRoleGlyphsForTest(const te::Track& track);
+    /** Where "Silent" stands in a player's lane: in each section it rests in, unless a region is there. */
+    std::vector<juce::Rectangle<int>> getSilentLabelBounds(te::AudioTrack& track, juce::Rectangle<int> laneRect) const;
     juce::String getTrackStyleLineForTest(const te::Track& track);
     komites::ui::Badge getTrackStateBadgeForTest(const te::Track& track);
     /** Null on a track that is not Magenta's: that one has the I button. */
@@ -1111,6 +1113,7 @@ private:
         komites::ui::Badge badge;
         juce::StringArray roleGlyphs;
         juce::String styleLine;
+        std::vector<std::pair<double, double>> silentSections; ///< where the player rests, in beats
         bool hasCapturingPass = false;
         double capturingStartSeconds = 0.0;
         std::uint64_t lastLateFrames = 0;
@@ -1140,6 +1143,7 @@ private:
 
     /** Recomputes each player's facts; true when a badge's text or tone changed. */
     bool refreshKomitesFacts(bool force);
+    void paintSilentSections(juce::Graphics& g, te::AudioTrack& track, juce::Rectangle<int> laneRect);
     KomitesHeaderFacts* findKomitesFacts(const te::Track& track);
     const KomitesHeaderFacts* findKomitesFacts(const te::Track& track) const;
     komites::KomitesEngineService* findKomitesService() const;

@@ -141,6 +141,7 @@ constexpr float kAlphaBarGrid = 0.24f;
 constexpr float kAlphaRegionFill = 0.36f;         // one flat ink for the whole region, name row included
 constexpr float kAlphaMutedFill = 0.55f;
 constexpr float kAlphaMutedWave = 0.40f;
+const char* const kSilentWord = "Silent";        // in the lane of a player, where it rests
 constexpr float kAlphaSilentTrackVeil = 0.62f;   // over the regions of a track that makes no sound now
 constexpr float kAlphaWaveform = 0.88f;
 constexpr float kAlphaFadeVeil = 0.35f;
@@ -6598,6 +6599,8 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
             if (controller != nullptr && controller->hasTakeFolders(*audioTrack))
                 paintTakeFolderComposite(g, *audioTrack, laneRect);
 
+            paintSilentSections(g, *audioTrack, laneRect);
+
             // Regions that make no sound now lose their ink: by M, by another track's S, or because
             // a live player records over its takes. Otherwise a live player's takes are heard.
             const bool playsOverTakes = edit->getTransport().isRecording() && controller != nullptr
@@ -6898,6 +6901,49 @@ void ArrangeTimelineComponent::paintLaneNotes(juce::Graphics& g, te::AudioTrack&
         g.setFont(laf.makeFont(norma::core::text::label));
         text_fit::drawSingleLine(g, note.text, label.reduced(px(kSpace6), 0), juce::Justification::centredLeft, true);
     }
+}
+
+std::vector<juce::Rectangle<int>> ArrangeTimelineComponent::getSilentLabelBounds(te::AudioTrack& track, juce::Rectangle<int> laneRect) const
+{
+    std::vector<juce::Rectangle<int>> labels;
+    const auto* facts = findKomitesFacts(track);
+    if (facts == nullptr || facts->silentSections.empty())
+        return labels;
+
+    const int width = static_cast<int>(std::ceil(text_fit::widthOf(laf.makeFont(norma::core::text::label), kSilentWord)));
+
+    for (const auto& [startBeat, endBeat] : facts->silentSections) {
+        // The word stays in sight while its section does.
+        const int left = std::max(juce::roundToInt(beatToX(startBeat)), timelineBounds.getX()) + px(kSpace8);
+        const int right = std::min(juce::roundToInt(beatToX(endBeat)), timelineBounds.getRight()) - px(kSpace8);
+        const juce::Rectangle<int> label(left, laneRect.getY(), width, laneRect.getHeight());
+
+        if (label.getRight() > right)
+            continue;
+
+        const double labelStart = xToBeat(static_cast<float>(label.getX())), labelEnd = xToBeat(static_cast<float>(label.getRight()));
+        const auto& clips = track.getClips();
+        if (std::none_of(clips.begin(), clips.end(), [&](const te::Clip* clip) {
+                const auto span = clip->getEditTimeRange();
+                const auto& sequence = track.edit.tempoSequence;
+                return sequence.toBeats(span.getStart()).inBeats() < labelEnd && sequence.toBeats(span.getEnd()).inBeats() > labelStart;
+            }))
+            labels.push_back(label);
+    }
+
+    return labels;
+}
+
+void ArrangeTimelineComponent::paintSilentSections(juce::Graphics& g, te::AudioTrack& track, juce::Rectangle<int> laneRect)
+{
+    const auto labels = getSilentLabelBounds(track, laneRect);
+    if (labels.empty())
+        return;
+
+    g.setColour(NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    g.setFont(laf.makeFont(norma::core::text::label));
+    for (const auto& label : labels)
+        g.drawText(kSilentWord, label, juce::Justification::centredLeft, false);
 }
 
 void ArrangeTimelineComponent::setCycleRange(double startBeat, double endBeat)
@@ -8482,6 +8528,18 @@ bool ArrangeTimelineComponent::refreshKomitesFacts(bool force)
         facts.frozen = FreezeController::isFrozen(*audioTrack);
 
         cached.roleGlyphs = komites::ui::roleGlyphs(state.role);
+
+        std::vector<std::pair<double, double>> silent;
+        if (std::any_of(state.sections.begin(), state.sections.end(), [](const auto& style) { return style.tacet; }))
+            for (const auto& section : ArrangementController::getSections(*edit))
+                if (std::any_of(state.sections.begin(), state.sections.end(), [&section](const auto& style) {
+                        return style.tacet && style.markerId == section.markerId;
+                    }))
+                    silent.emplace_back(section.startBeat, section.endBeat);
+        if (silent != cached.silentSections) {
+            cached.silentSections = std::move(silent);
+            repaint(timelineBounds);
+        }
 
         auto styleLine = komites::ui::styleLine(state);
         const auto komitesPrefix = juce::String("Magenta") + middotSep();

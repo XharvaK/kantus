@@ -4,6 +4,7 @@
 #include "engine/KomitesController.h"
 #include "engine/KomitesEngineService.h"
 #include "engine/KomitesPresets.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "ui/KomitesUiModel.h"
 #include "ui/NewTracksDialog.h"
@@ -148,6 +149,42 @@ void runLiveUiArrangeSelfTests (AudioSession& session, const std::function<void 
             check ("live-ui arrange: role glyphs follow the role and the style line names the preset",
                    styleOk && bassOk && mixedOk && autoOk);
         }
+    }
+
+    // 2b. A section the player rests in says so in its lane, until a region is there.
+    {
+        auto* player = controller->createPlayer ("bass_slap");
+        cleanup.add (player);
+        const int verse = MarkerController::add (edit, "Verse", 0.0, 32.0).markerId;
+        const int chorus = MarkerController::add (edit, "Chorus", 32.0, 32.0).markerId;
+
+        ArrangeTimelineComponent view (edit, project, laf);
+        view.setKomitesController (controller);
+        view.setSize (1200, 600);
+        view.refreshFromEdit();
+        const juce::Rectangle<int> lane (0, 100, 1200, 40);
+        const bool none = player != nullptr && view.getSilentLabelBounds (*player, lane).empty();
+        bool one = false, gone = false;
+
+        if (player != nullptr) {
+            auto state = controller->getState (*player);
+            KomitesController::SectionStyle rest;
+            rest.markerId = verse;
+            rest.tacet = true;
+            state->sections.add (rest);
+            controller->setState (*player, *state);
+            view.refreshFromEdit();
+            one = view.getSilentLabelBounds (*player, lane).size() == 1;
+
+            const auto range = te::TimeRange (te::TimePosition::fromSeconds (0.0), te::TimePosition::fromSeconds (8.0));
+            player->insertNewClip (te::TrackItem::Type::midi, "Part", range, nullptr);
+            view.refreshFromEdit();
+            gone = view.getSilentLabelBounds (*player, lane).empty();
+        }
+
+        check ("live-ui arrange: a player's rest stands in its lane as Silent, unless a region is there", none && one && gone);
+        MarkerController::remove (edit, verse);
+        MarkerController::remove (edit, chorus);
     }
 
     // 3. The state word: no takes, live, then two kept takes.
