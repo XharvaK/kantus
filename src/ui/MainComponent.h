@@ -546,7 +546,7 @@ public:
 
 private:
     enum class BottomTab { mixer, editor, sessionPlayer, audioTrack, jam, sections };
-    enum class LcdEditTarget { none, tempo, signature, position };
+    enum class LcdEditTarget { none, tempo, signature, position, volume };
     enum class LcdDragTarget { none, tempo, position };
 
     /** One-shot message-thread timer that can be stopped cleanly when its load is cancelled. */
@@ -694,6 +694,9 @@ private:
     void showKeepBar(const juce::String& text, bool withKeepAction);
     void showSnapshotMenu();
     void updateSnapshotPill();
+    bool isPairOfMixes();
+    void saveMix(const juce::String& name);
+    void switchMixes();
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
     bool canArrowLoadLibraryOnSelectedTrack() const;
@@ -799,6 +802,7 @@ private:
     void showCustomizeControlBar();
     void applyControlBarSegments();
     void beginLcdEdit(LcdEditTarget target);
+    void openLcdEditor(LcdEditTarget target, const juce::String& text, juce::Rectangle<int> bounds);
     void commitLcdEdit(bool apply);
     void showLegacyLowLatencyNotice();
 

@@ -29,6 +29,8 @@ public:
     explicit MixSnapshotController(te::Edit& editToUse);
 
     bool save(const juce::String& name, std::optional<double> lufs = std::nullopt);
+    /** False when the mix has been changed since it was saved under this name or called back. */
+    bool isAsSaved(const juce::String& name) const;
     bool recall(const juce::String& name);
     bool remove(const juce::String& name);
     bool rename(const juce::String& from, const juce::String& to);
@@ -46,6 +48,7 @@ public:
     static const juce::Identifier& snapshotsNode();
 
 private:
+    std::vector<juce::ValueTree> captureMix() const;
     bool applySnapshot(const juce::ValueTree& snapshot, float loudnessOffsetDb = 0.0f);
     const juce::ValueTree findSnapshot(const juce::String& name) const;
     juce::ValueTree findOrCreateSnapshot(const juce::String& name, juce::UndoManager* um);

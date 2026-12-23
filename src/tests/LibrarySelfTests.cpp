@@ -7,6 +7,7 @@
 #include "engine/CapabilityExporter.h"
 #include "engine/LibraryManifest.h"
 #include "engine/PatchLibrary.h"
+#include "engine/ProjectController.h"
 
 #include <algorithm>
 #include <thread>
@@ -191,6 +192,10 @@ void testN6dNoteOffsetSurvivesSaveAndReload(const CheckFn& check)
     // The list marks the sound a track has, and stops when something else is put there.
     if (loaded) {
         const bool marked = PatchLibrary::soundOnTrack(*track) == "test.n6d_offset_bass";
+        auto* copy = ProjectController(edit->engine, *edit).duplicateTrack(*track, false, "New Track, Same Settings");
+        check("Library: a copied track knows its sound too",
+              copy != nullptr && PatchLibrary::soundOnTrack(*copy) == "test.n6d_offset_bass");
+        edit->getUndoManager().undo();
         edit->getUndoManager().beginNewTransaction("Another instrument");
         starter->deleteFromParent();
         const bool unmarked = PatchLibrary::soundOnTrack(*track).isEmpty();

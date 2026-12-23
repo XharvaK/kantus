@@ -102,6 +102,35 @@ private:
     std::vector<Change> changes;
 };
 
+/** The values of a saved mix against those of now. A value that went through a knob comes back a hair off. */
+bool isSameSetting(const juce::ValueTree& saved, const juce::ValueTree& now)
+{
+    if (saved.getType() != now.getType() || saved.getNumChildren() != now.getNumChildren())
+        return false;
+
+    for (int i = 0; i < saved.getNumProperties(); ++i) {
+        const auto name = saved.getPropertyName(i);
+        const auto a = saved.getProperty(name), b = now.getProperty(name);
+        const auto isNumber = [](const juce::var& value) {
+            return value.isDouble() || value.isInt() || value.isInt64() || value.isBool()
+                   || (value.isString() && value.toString().containsOnly("0123456789.-e") && value.toString().containsAnyOf("0123456789"));
+        };
+        if (isNumber(a) && isNumber(b)) {
+            const double x = a.isBool() ? static_cast<double>(static_cast<bool>(a)) : a.toString().getDoubleValue();
+            const double y = b.isBool() ? static_cast<double>(static_cast<bool>(b)) : b.toString().getDoubleValue();
+            if (std::abs(x - y) > 1.0e-4 * std::max(1.0, std::abs(x)))
+                return false;
+        } else if (a.toString() != b.toString()) {
+            return false;
+        }
+    }
+
+    for (int i = 0; i < saved.getNumChildren(); ++i)
+        if (! isSameSetting(saved.getChild(i), now.getChild(i)))
+            return false;
+    return true;
+}
+
 void capturePluginState(juce::ValueTree& parent, te::Plugin& plugin, juce::UndoManager* um)
 {
     juce::ValueTree node(kPluginNode);
@@ -177,13 +206,8 @@ juce::ValueTree MixSnapshotController::findOrCreateSnapshot(const juce::String& 
     return snapshot;
 }
 
-bool MixSnapshotController::save(const juce::String& name, std::optional<double> lufs)
+std::vector<juce::ValueTree> MixSnapshotController::captureMix() const
 {
-    const auto trimmed = name.trim();
-
-    if (trimmed.isEmpty())
-        return false;
-
     std::vector<juce::ValueTree> mix;
 
     for (auto* track : te::getAudioTracks(edit)) {
@@ -234,6 +258,29 @@ bool MixSnapshotController::save(const juce::String& name, std::optional<double>
     }
 
     mix.push_back(masterNode);
+    return mix;
+}
+
+bool MixSnapshotController::isAsSaved(const juce::String& name) const
+{
+    auto saved = findSnapshot(name).createCopy();
+    const auto mix = captureMix();
+    // Levelled with the other mix, the master's trim is not the one that was saved.
+    if (saved.hasProperty(kLufsProperty))
+        saved.getChildWithName(kMasterNode).removeProperty(kTrimProperty, nullptr);
+    return saved.isValid() && saved.getNumChildren() == static_cast<int>(mix.size())
+           && std::equal(saved.begin(), saved.end(), mix.begin(), mix.end(),
+                         [](const juce::ValueTree& a, const juce::ValueTree& b) { return isSameSetting(a, b); });
+}
+
+bool MixSnapshotController::save(const juce::String& name, std::optional<double> lufs)
+{
+    const auto trimmed = name.trim();
+
+    if (trimmed.isEmpty())
+        return false;
+
+    const auto mix = captureMix();
 
     // Saving the same mix again is no step to undo.
     if (const auto known = findSnapshot(trimmed);

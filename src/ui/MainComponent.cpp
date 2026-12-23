@@ -386,6 +386,8 @@ constexpr float kMinArrangeHeight = norma::core::space::s48 * 4.0f + norma::core
 constexpr float kMinArrangeWidth = norma::core::space::s48 * 6.0f + norma::core::space::s32; // 320 px
 constexpr float kDefaultDockHeight = norma::core::space::s48 * 8.75f;                        // 420 px
 constexpr float kMinDockHeight = norma::core::space::s48 * 2.0f;                             // 96 px
+constexpr float kLeastTypedDb = -60.0f; // of the master volume
+constexpr float kMostTypedDb = 6.0f;
 constexpr float kDockSplitterHeight = norma::core::space::s24;                               // divider hit zone
 
 const juce::Identifier kBottomDockNode { "KANTUS_BOTTOM_DOCK" };
@@ -2921,7 +2923,7 @@ void MainComponent::showSnapshotMenu()
     const int abId = 1003;
     menu.addItem(saveAId, "Save as Mix A");
     menu.addItem(saveBId, "Save as Mix B");
-    menu.addItem(abId, "Switch Mix A and B (same loudness)", list.size() >= 2);
+    menu.addItem(abId, "Switch Mix A and B", snapshots.has("A") && snapshots.has("B"));
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&snapshotBtn),
@@ -2929,15 +2931,12 @@ void MainComponent::showSnapshotMenu()
                            if (safeThis == nullptr || result == 0)
                                return;
 
-                           MixSnapshotController controller(safeThis->session.getEdit());
-
-                           if (result == 1001 || result == 1002) {
-                               controller.save(result == 1001 ? "A" : "B");
-                           } else if (result == 1003) {
-                               controller.toggleAb("A", "B", true);
-                           } else if (result > 0 && result <= static_cast<int>(list.size())) {
-                               controller.recall(list[static_cast<std::size_t>(result - 1)].name);
-                           }
+                           if (result == 1001 || result == 1002)
+                               safeThis->saveMix(result == 1001 ? "A" : "B");
+                           else if (result == 1003)
+                               safeThis->switchMixes();
+                           else if (result > 0 && result <= static_cast<int>(list.size()))
+                               MixSnapshotController(safeThis->session.getEdit()).recall(list[static_cast<std::size_t>(result - 1)].name);
 
                            safeThis->updateSnapshotPill();
                            safeThis->refreshAfterCommand();
@@ -2947,17 +2946,61 @@ void MainComponent::showSnapshotMenu()
 void MainComponent::updateSnapshotPill()
 {
     MixSnapshotController snapshots(session.getEdit());
-    const auto active = snapshots.getActiveName();
+    const auto active = snapshots.has(snapshots.getActiveName()) ? snapshots.getActiveName() : juce::String();
     snapshotBtn.setButtonText(active.isNotEmpty() ? ("Mix " + active) : "A/B");
 
-    if (active == "A")
-        snapshotBtn.setTooltip("Mix A is playing. Click to hear Mix B.");
-    else if (active == "B")
-        snapshotBtn.setTooltip("Mix B is playing. Click to hear Mix A.");
-    else if (active.isNotEmpty())
-        snapshotBtn.setTooltip("Mix " + active + " is playing. Click to see the saved mixes.");
+    if (active.isEmpty())
+        snapshotBtn.setTooltip("Save two mixes and compare them.");
+    else if (isPairOfMixes())
+        snapshotBtn.setTooltip("Mix " + active + " is on. Click to hear Mix " + (active == "A" ? "B" : "A") + ".");
     else
-        snapshotBtn.setTooltip("Save two mixes and compare them at the same loudness.");
+        snapshotBtn.setTooltip("Mix " + active + " is on. Click to see the saved mixes.");
+}
+
+/** Just A and B, so that a click can only mean the other one. */
+bool MainComponent::isPairOfMixes()
+{
+    MixSnapshotController snapshots(session.getEdit());
+    return snapshots.has("A") && snapshots.has("B") && snapshots.list().size() == 2;
+}
+
+void MainComponent::saveMix(const juce::String& name)
+{
+    MixSnapshotController snapshots(session.getEdit());
+    if (! snapshots.save(name))
+        return;
+
+    // The button that switches is there from the first saved mix on.
+    if (! controlBarConfig.isEnabled("snapshots")) {
+        auto config = controlBarConfig;
+        config.setEnabled("snapshots", true);
+        setControlBarConfig(config);
+    }
+    updateSnapshotPill();
+
+    const juce::String other = name == "A" ? "B" : "A";
+    if (snapshots.has(other))
+        showNotice("Mix " + name + " remembers the mix as it is now.", "Hear Mix " + other,
+                   [this] { commandRegistry.invoke("kantus.mix.snapshotToggleAb"); });
+    else
+        showNotice("Mix " + name + " remembers the mix as it is now. Change it and save it as Mix " + other + " to compare the two.");
+}
+
+void MainComponent::switchMixes()
+{
+    MixSnapshotController snapshots(session.getEdit());
+    const auto before = snapshots.getActiveName();
+    const bool changed = snapshots.has(before) && ! snapshots.isAsSaved(before);
+    if (! snapshots.toggleAb("A", "B", true))
+        return;
+
+    updateSnapshotPill();
+    refreshAfterCommand();
+
+    const auto now = snapshots.getActiveName();
+    showNotice("Mix " + now + " is on." + (changed ? " Undo brings back what you changed in Mix " + before + "." : juce::String()),
+               juce::String("Hear Mix ") + (now == "A" ? "B" : "A"),
+               [this] { commandRegistry.invoke("kantus.mix.snapshotToggleAb"); });
 }
 
 void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
@@ -4009,10 +4052,9 @@ void MainComponent::setupCommands()
              auto& edit = session.getEdit();
              auto inserted = session.getPluginHostManager().insertBuiltInOnMaster(
                  edit, MasterLimiterPlugin::xmlTypeName);
-             if (inserted != nullptr)
-                 PluginHostManager::tagSafetyLimiter(*inserted);
-             syncFromSession();
-             repaint();
+             refreshAfterCommand();
+             if (inserted != nullptr && ! headlessDialogMode)
+                 openPluginEditor(*inserted);
          });
     bind("kantus.mix.scanVst3", [this] { scanVst3Plugins(); }, [this] { return !session.getPluginHostManager().isScanning(); });
     bind("kantus.plugin.addOutputs", [this] {
@@ -4097,11 +4139,7 @@ void MainComponent::setupCommands()
 
         pluginManagerWindow = openToolWindow("Plugins", content.release(), [this] { pluginManagerWindow.reset(); }, true);
     });
-    bind("kantus.mix.setMasterVolume", [this] {
-        session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
-        session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
-        refreshAfterCommand();
-    });
+    bind("kantus.mix.setMasterVolume", [this] { beginLcdEdit(LcdEditTarget::volume); });
 
     // View
     bind("kantus.view.commandPalette", [this] {
@@ -4213,20 +4251,9 @@ void MainComponent::setupCommands()
         controller.setDimSolo(! controller.isDimSoloEnabled(), controller.getDimSoloDb());
         refreshAfterCommand();
     });
-    bind("kantus.mix.snapshotSaveA", [this] {
-        MixSnapshotController(session.getEdit()).save("A");
-        updateSnapshotPill();
-    });
-    bind("kantus.mix.snapshotSaveB", [this] {
-        MixSnapshotController(session.getEdit()).save("B");
-        updateSnapshotPill();
-    });
-    bind("kantus.mix.snapshotToggleAb", [this] {
-        MixSnapshotController snapshots(session.getEdit());
-        snapshots.toggleAb("A", "B", true);
-        updateSnapshotPill();
-        refreshAfterCommand();
-    }, bothSnapshotsExist);
+    bind("kantus.mix.snapshotSaveA", [this] { saveMix("A"); });
+    bind("kantus.mix.snapshotSaveB", [this] { saveMix("B"); });
+    bind("kantus.mix.snapshotToggleAb", [this] { switchMixes(); }, bothSnapshotsExist);
     bind("kantus.track.chordEditor", [this] {
         if (arrangeView != nullptr)
             arrangeView->beginTypingChords(
@@ -4757,8 +4784,13 @@ void MainComponent::setupControls()
     addAndMakeVisible(komitesPillBtn);
 
     snapshotBtn.setComponentID("kantus.mixSnapshots");
-    snapshotBtn.setTooltip("Save two mixes and compare them at the same loudness.");
-    snapshotBtn.onClick = [this] { showSnapshotMenu(); };
+    snapshotBtn.setTooltip("Save two mixes and compare them.");
+    snapshotBtn.onClick = [this] {
+        if (isPairOfMixes())
+            switchMixes();
+        else
+            showSnapshotMenu();
+    };
     addChildComponent(snapshotBtn);
 
     configureButton(rewindBtn, labelWithShortcut(commandRegistry, "Back one bar", "kantus.navigate.previousBar"));
@@ -4867,7 +4899,9 @@ void MainComponent::setupControls()
             session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
         } else {
             // Keys and the wheel have no drag, so each change is its own undo step.
-            commandRegistry.invoke("kantus.mix.setMasterVolume");
+            session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
+            session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
+            refreshAfterCommand();
         }
         updateMasterVolumeTooltip();
     };
@@ -12532,6 +12566,15 @@ void MainComponent::beginLcdEdit(LcdEditTarget target)
     if (target == LcdEditTarget::none)
         return;
 
+    if (target == LcdEditTarget::volume) {
+        const auto position = session.getEdit().getMasterVolumePlugin()->getSliderPos();
+        // Over the slider, or in the middle of the bar when there is no room for one.
+        const auto slider = masterVolumeSlider.isVisible() ? masterVolumeSlider.getBounds() : controlBarBounds;
+        openLcdEditor(target, juce::String(juce::jmax(kLeastTypedDb, te::volumeFaderPositionToDB(position)), 1) + " dB",
+                      slider.withSizeKeepingCentre(px(norma::core::space::s48 * 1.5f), px(norma::core::space::s24)));
+        return;
+    }
+
     auto bounds = (target == LcdEditTarget::tempo)
                       ? lcdTempoBounds
                       : (target == LcdEditTarget::signature ? lcdSignatureBounds
@@ -12563,10 +12606,16 @@ void MainComponent::beginLcdEdit(LcdEditTarget target)
     else
         text = session.getBarsBeatsTicksString();
 
+    openLcdEditor(target, text, bounds);
+}
+
+void MainComponent::openLcdEditor(LcdEditTarget target, const juce::String& text, juce::Rectangle<int> bounds)
+{
     lcdEditor = std::make_unique<juce::TextEditor>();
     lcdEditor->setFont(laf.makeFont(norma::core::text::label, true));
     lcdEditor->setJustification(juce::Justification::centred);
-    lcdEditor->setInputRestrictions(target == LcdEditTarget::position ? 24 : (target == LcdEditTarget::tempo ? 6 : 5));
+    lcdEditor->setInputRestrictions(target == LcdEditTarget::position ? 24 : target == LcdEditTarget::volume ? 9
+                                    : target == LcdEditTarget::tempo ? 6 : 5);
     lcdEditor->setText(text, false);
     lcdEditor->selectAll();
     lcdEditor->setBounds(bounds.expanded(px(norma::core::space::s4), px(norma::core::space::s2)));
@@ -12675,6 +12724,21 @@ void MainComponent::commitLcdEdit(bool apply)
         showNotice(message);
         repaint(controlBarBounds);
     };
+
+    if (target == LcdEditTarget::volume) {
+        const auto number = text.upToFirstOccurrenceOf("dB", false, true).replaceCharacter(',', '.').trim();
+        const float db = number.getFloatValue();
+        if (! number.containsAnyOf("0123456789") || ! number.containsOnly("+-.0123456789") || db < kLeastTypedDb || db > kMostTypedDb) {
+            rejectInput("Type a volume from " + juce::String(kLeastTypedDb, 0) + " to +" + juce::String(kMostTypedDb, 0) + " dB.");
+            return;
+        }
+
+        edit.getUndoManager().beginNewTransaction("Set Master Volume");
+        session.getProjectController().setMasterVolumeNormalized(te::decibelsToVolumeFaderPosition(db));
+        updateMasterVolumeTooltip();
+        refreshAfterCommand();
+        return;
+    }
 
     TempoMapController map(edit);
     const double beat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();

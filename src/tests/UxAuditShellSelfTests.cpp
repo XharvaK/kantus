@@ -1,6 +1,9 @@
 #include "tests/UxAuditShellSelfTests.h"
 
+#include "dsp/MasterLimiterProcessor.h"
 #include "engine/AudioSession.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
 #include "engine/ScreensetStore.h"
 #include "engine/TempoMapController.h"
 #include "ui/AppearanceSettings.h"
@@ -375,6 +378,68 @@ int runUxAuditShellSelfTests(AudioSession& session,
             TempoMapController map(edit);
             map.setTempoAtIndex(map.getGoverningTempoIndexAtBeat(0.0), bpmBefore);
         }
+
+        // Master Volume... is typed in the same way.
+        const auto fader = edit.getMasterVolumePlugin();
+        const float volumeBefore = fader->getSliderPos();
+        const auto type = [&](const juce::String& text) {
+            registry.invoke("kantus.mix.setMasterVolume");
+            view.setLcdEditTextForTest(text);
+            view.loseLcdEditFocusForTest();
+            return fader->getVolumeDb();
+        };
+        const float typed = type("-6,5 dB"), kept = type("loud"), stillKept = type("40");
+        report("UX audit shell: the master volume takes a number in dB, and says so when it is none ("
+                   + juce::String(typed, 2) + ", " + juce::String(kept, 2) + ", " + juce::String(stillKept, 2) + ")",
+               std::abs(typed + 6.5f) < 0.05f && kept == typed && stillKept == typed
+                   && view.getLastNoticeForTest() == "Type a volume from -60 to +6 dB.");
+        session.getProjectController().undo();
+        report("UX audit shell: that is one Undo (" + juce::String(volumeBefore, 4) + ", " + juce::String(fader->getSliderPos(), 4) + ")",
+               std::abs(fader->getSliderPos() - volumeBefore) < 1.0e-4f);
+    }
+
+    // 6b. Two mixes: each says what it did, and a change that was not saved isn't lost.
+    {
+        const auto fader = edit.getMasterVolumePlugin();
+        auto& mixer = session.getProjectController();
+        const float before = fader->getSliderPos();
+        registry.invoke("kantus.mix.snapshotSaveA");
+        const auto first = view.getLastNoticeForTest();
+        mixer.setMasterVolumeNormalized(0.5f);
+        registry.invoke("kantus.mix.snapshotSaveB");
+        const auto second = view.getLastNoticeForTest();
+        registry.invoke("kantus.mix.snapshotToggleAb");
+        const auto third = view.getLastNoticeForTest();
+        const bool onA = std::abs(fader->getSliderPos() - before) < 1.0e-3f;
+        report("UX audit shell: two mixes are saved and compared (" + first + " / " + second + " / " + third + ")",
+               onA && first.startsWith("Mix A remembers") && second == "Mix B remembers the mix as it is now." && third == "Mix A is on.");
+
+        edit.getUndoManager().beginNewTransaction("Set Master Volume");
+        mixer.setMasterVolumeNormalized(0.3f);
+        registry.invoke("kantus.mix.snapshotToggleAb");
+        const auto fourth = view.getLastNoticeForTest();
+        const bool onB = std::abs(fader->getSliderPos() - 0.5f) < 1.0e-3f;
+        mixer.undo();
+        report("UX audit shell: Undo brings back what was changed in the other mix (" + fourth + ")",
+               onB && fourth == "Mix B is on. Undo brings back what you changed in Mix A." && std::abs(fader->getSliderPos() - 0.3f) < 1.0e-3f);
+        while (edit.getUndoManager().canUndo() && std::abs(fader->getSliderPos() - before) > 1.0e-3f)
+            mixer.undo();
+    }
+
+    // 6c. A limiter added to the Stereo Out is there to see, and the one that guards the output stays hidden.
+    {
+        const auto countOf = [&edit](bool guard) {
+            int count = 0;
+            for (auto* plugin : edit.getMasterPluginList())
+                if (plugin != nullptr && PluginHostManager::isSafetyLimiter(*plugin) == guard && (guard || dynamic_cast<MasterLimiterPlugin*>(plugin) != nullptr))
+                    ++count;
+            return count;
+        };
+        const int guards = countOf(true), limiters = countOf(false);
+        registry.invoke("kantus.mix.insertMasterLimiter");
+        report("UX audit shell: Add Master Limiter adds one you can see (" + juce::String(limiters) + " to " + juce::String(countOf(false)) + ")",
+               countOf(false) == limiters + 1 && countOf(true) == guards);
+        session.getProjectController().undo();
     }
 
     // 7. File > Open Recent lists the saved projects and prunes the ones that no longer exist.

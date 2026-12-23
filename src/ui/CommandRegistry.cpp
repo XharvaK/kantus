@@ -837,7 +837,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.mix.snapshotSaveB", "Save as Mix B", "Mix",
                     "Remember the mix as it is now, as Mix B."));
     add(makeCommand("kantus.mix.snapshotToggleAb", "Switch Mix A and B", "Mix",
-                    "Hear the other mix at the same loudness."));
+                    "Hear the other mix."));
     add(makeCommand("kantus.view.searchLibrary", "Search the Library", "View",
                     "Type in the search box of the Library.", { ctrlKey('F') }));
     add(makeCommand("kantus.library.health", "Check the Library...", "View",

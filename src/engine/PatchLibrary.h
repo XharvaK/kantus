@@ -300,6 +300,8 @@ public:
     /** Its name, while the track plays the samples that belong to it; else empty. Several sounds can
         share one set of samples, so the file doesn't tell. */
     static juce::String soundNameOnTrack(te::AudioTrack& track, const juce::File& samples);
+    /** A copy of a track plays the same sound, so it has the same name. */
+    static void copySoundOnTrack(te::AudioTrack& from, te::AudioTrack& to);
     /** Something else was loaded on the track, so the list stops marking the old sound. */
     static void forgetSoundOnTrack(te::AudioTrack& track);
 

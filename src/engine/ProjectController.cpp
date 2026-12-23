@@ -3,6 +3,7 @@
 #include "engine/MessageStallWatch.h"
 
 #include "engine/PartFit.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PerfUiCounters.h"
 
 #include "engine/RecordController.h"
@@ -880,6 +881,8 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track, bool co
             ++insertIdx;
         }
     }
+
+    PatchLibrary::copySoundOnTrack(track, *newTrack);
 
     // A duplicated kit pad listens to its own kit's conductor, not the original's.
     if (DrumMachineKitController::isPadTrack(track))

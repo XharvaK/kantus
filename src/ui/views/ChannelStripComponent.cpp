@@ -4570,11 +4570,6 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                }
                            }
 
-                           if (inserted != nullptr && safeThis->masterStrip
-                               && dynamic_cast<MasterLimiterPlugin*>(inserted) != nullptr) {
-                               PluginHostManager::tagSafetyLimiter(*inserted);
-                           }
-
                            safeThis->refreshFromTrack();
                            safeThis->notifyListChanged();
                            if (inserted != nullptr && safeThis->onOpenPluginEditor)

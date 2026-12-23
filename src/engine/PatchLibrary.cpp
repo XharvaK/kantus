@@ -1396,6 +1396,12 @@ juce::String PatchLibrary::soundNameOnTrack (te::AudioTrack& track, const juce::
                                                                                                               : juce::String();
 }
 
+void PatchLibrary::copySoundOnTrack (te::AudioTrack& from, te::AudioTrack& to)
+{
+    if (const auto id = soundOnTrack (from); id.isNotEmpty())
+        rememberSoundOnTrack (to, id);
+}
+
 void PatchLibrary::forgetSoundOnTrack (te::AudioTrack& track)
 {
     auto* undoManager = &track.edit.getUndoManager();
