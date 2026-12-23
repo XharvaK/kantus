@@ -645,6 +645,9 @@ private:
             return result.problems.isEmpty() ? juce::String() : juce::String(result.problems.size()) + " kinds left something behind";
         }
 
+        if (step.hasProperty("recording"))
+            return everyCommandWhileRecording(step["recording"], juce::jmax(1, static_cast<int>(step["of"])), step["cycle"]);
+
         if (step.hasProperty("ask")) {
             juce::StringArray lines;
             lines.addLines(scriptFolder.getChildFile(step["ask"].toString()).loadFileAsString());
@@ -1013,6 +1016,85 @@ private:
         }
 
         return slow > 0 ? juce::String(slow) + " of them took longer than 2.5 s" : juce::String();
+    }
+
+    /** What a recording is worth most for: whatever else is pressed meanwhile, it ends up in the song. */
+    juce::String everyCommandWhileRecording(int first, int every, bool cycle)
+    {
+        const auto song = out.getChildFile("recording").withFileExtension("kantus");
+        main.saveToFileForTest(song, true);
+
+        // These are meant to take the recording away.
+        static const juce::StringArray takesAway { "kantus.edit.undo", "kantus.record.discard", "kantus.record.retry" };
+        int lost = 0, number = 0;
+        juce::String previous = "nothing";
+
+        for (const auto& command : main.getCommandRegistry().all()) {
+            if (command.needsArguments || command.id.startsWith("kantus.audio.") || reachesOutside(command.id + " " + command.label)
+                || ++number % every != first % every)
+                continue;
+
+            main.openProjectFileForTest(song);
+            pump(60);
+            auto& transport = session.getEdit().getTransport();
+            session.setCountInMode(RecordController::CountInMode::off());
+            session.setCycleRangeBeats(0.0, 2.0);
+            session.setCycleEnabled(cycle);
+            session.setPositionBeats(0.0);
+            std::set<te::EditItemID> before;
+            for (auto* track : te::getAudioTracks(session.getEdit()))
+                for (auto* clip : track->getClips())
+                    before.insert(clip->itemID);
+
+            session.toggleRecord(0);
+            pump(600);
+            const bool began = transport.isRecording();
+            const bool enabled = main.getCommandRegistry().isEnabled(command.id);
+            if (enabled)
+                main.getCommandRegistry().invoke(command.id);
+            pump(60);
+            const bool goesOn = session.getEdit().getTransport().isRecording();
+            pump(500);
+            if (session.getEdit().getTransport().isRecording())
+                session.stop();
+            pump(150);
+
+            // A lap of the cycle lasts a second here, and the takes of one folder count together.
+            double seconds = 0.0;
+            int regions = 0;
+            for (auto* track : te::getAudioTracks(session.getEdit())) {
+                for (auto* clip : track->getClips())
+                    if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip); wave != nullptr && before.count(wave->itemID) == 0) {
+                        ++regions;
+                        seconds = juce::jmax(seconds, wave->getPosition().getLength().inSeconds());
+                    }
+            }
+            const int takes = [this] {
+                int count = 0;
+                for (auto* track : te::getAudioTracks(session.getEdit()))
+                    for (const auto& folder : session.getProjectController().getTakeFolders(*track))
+                        count += static_cast<int>(folder.takes.size());
+                return count;
+            }();
+
+            const auto found = juce::String(regions) + " regions, " + juce::String(takes) + " takes, " + juce::String(seconds, 2) + " s";
+            const bool kept = regions > 0 && seconds > (goesOn && ! cycle ? 0.9 : 0.45);
+            if (! began) {
+                ++lost;
+                say("      NOT BEGUN before " + command.id + ", after " + previous + " (" + session.getLastRecordStartError() + ")");
+            }
+            else if (enabled && ! kept && ! takesAway.contains(command.id)) {
+                ++lost;
+                say("      LOST by " + command.id + " (" + found + (goesOn ? ", it went on" : "") + ")");
+            } else if (enabled && ! goesOn)
+                say("      ended by " + command.id + " (" + found + ")");
+
+            for (int i = 0; i < 2; ++i)
+                key("escape");
+            previous = command.id;
+        }
+
+        return lost > 0 ? juce::String(lost) + " commands lose a recording" : juce::String();
     }
 
     /** A few random things that a bad disk, another version or a hand could do to a song's file. */

@@ -919,7 +919,8 @@ CommandResult handleTransportSetPosition(CommandService& service, const juce::va
     if (! resolveBeatPosition(edit, args, beat, &positionError))
         return badArgsResult(positionError);
 
-    session.setPositionBeats(beat);
+    if (! session.setPositionBeats(beat))
+        return rejectedResult("rejected.busy", "Stop recording first.");
 
     auto readback = makeObject();
     setProp(readback, "positionBeat", currentPlayheadBeat(edit));
@@ -1090,6 +1091,9 @@ CommandResult handleTrackDelete(CommandService& service, const juce::var& args)
         return rejectedResult("rejected.not_found", "No track with id " + trackId);
 
     const auto name = track->getName();
+
+    if (controller.isBeingRecorded(*track))
+        return rejectedResult("rejected.busy", "Stop recording first.");
 
     if (! controller.deleteTrack(*track))
         return badArgsResult("the engine refused to delete this track", "trackId");

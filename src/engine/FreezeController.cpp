@@ -410,6 +410,12 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
                                    bool sourceOnly,
                                    juce::String* error)
 {
+    if (edit.getTransport().isRecording()) {
+        if (error != nullptr)
+            *error = "Stop recording first.";
+        return false;
+    }
+
     if (isFrozen(track)) {
         if (error != nullptr)
             *error = "Track is already frozen";

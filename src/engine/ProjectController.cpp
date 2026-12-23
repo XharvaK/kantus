@@ -935,12 +935,61 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track, bool co
     return newTrack.get();
 }
 
+bool ProjectController::isBeingRecorded(te::Track& track) const
+{
+    if (edit == nullptr || ! edit->getTransport().isRecording())
+        return false;
+
+    auto tracks = track.getAllSubTracks(true);
+    tracks.add(&track);
+    if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track))
+        tracks.add(&resolveLiveMidiTarget(*audioTrack)); // a pad is recorded on its kit's track
+
+    for (auto* instance : edit->getAllInputDevices())
+        for (auto* each : tracks)
+            if (instance != nullptr && each != nullptr && instance->isRecording(each->itemID))
+                return true;
+
+    return false;
+}
+
+bool ProjectController::waitsForRecording(te::Track& track) const
+{
+    if (! isBeingRecorded(track))
+        return false;
+
+    if (onWaitsForRecording)
+        onWaitsForRecording();
+    return true;
+}
+
+bool ProjectController::movePlayhead(te::TimePosition position)
+{
+    if (edit == nullptr)
+        return false;
+
+    if (edit->getTransport().isRecording()) {
+        if (onWaitsForRecording)
+            onWaitsForRecording();
+        return false;
+    }
+
+    edit->getTransport().setPosition(position);
+    return true;
+}
+
+bool ProjectController::movePlayheadToBeat(double beat)
+{
+    return edit != nullptr
+           && movePlayhead(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, beat))));
+}
+
 bool ProjectController::deleteTrack(te::Track& track)
 {
     if (edit == nullptr)
         return false;
 
-    if (!te::containsTrack(*edit, track) || te::TrackList::isFixedTrack(track.state))
+    if (!te::containsTrack(*edit, track) || te::TrackList::isFixedTrack(track.state) || waitsForRecording(track))
         return false;
 
     std::vector<te::Track*> dyingTracks { &track };
@@ -1640,7 +1689,7 @@ te::InputDeviceInstance* ProjectController::applyTrackInput(te::AudioTrack& trac
 bool ProjectController::setTrackInput(te::AudioTrack& track, TrackInput input)
 {
     if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track)
-        || komites::KomitesController::isPlayerTrack(track))
+        || komites::KomitesController::isPlayerTrack(track) || waitsForRecording(track))
         return false;
 
     if (! input.isNone()) {
@@ -1988,6 +2037,9 @@ te::Track& ProjectController::getMuteSoloTarget(te::Track& track)
 
 void ProjectController::clickTrackArmed(te::AudioTrack& track, bool armed)
 {
+    if (waitsForRecording(track))
+        return;
+
     undo::beginTransaction(track.edit, armed ? "Ready to Record" : "Not Ready to Record");
     setTrackArmed(track, armed);
 }

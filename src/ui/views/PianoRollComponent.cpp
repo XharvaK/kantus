@@ -1533,7 +1533,8 @@ void PianoRollComponent::scrubPlayheadAt(float x, bool snapToGrid)
     if (auto* clip = targetClip.get())
         editBeat = clip->getStartBeat() + te::BeatDuration::fromBeats(beat);
 
-    edit->getTransport().setPosition(edit->tempoSequence.toTime(editBeat));
+    if (projectController != nullptr)
+        projectController->movePlayhead(edit->tempoSequence.toTime(editBeat));
     repaint();
 }
 

@@ -2200,7 +2200,7 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     // Stopped, Tracktion may have freed its playback context, and without one it sees no inputs:
     // it refused Record from stop even with R lit, while Record during playback worked. Build the
     // context and bind every track to its input before arming and starting.
-    if (hardwareDevicesOpened) {
+    if (hardwareDevicesOpened || hostedAudioRunning.load(std::memory_order_acquire)) {
         transport.ensureContextAllocated();
         controller->reapplyTrackInputs();
     }
@@ -2710,14 +2710,9 @@ void AudioSession::setTimeSignature(int numerator, int denominator)
     notifySessionMutated();
 }
 
-void AudioSession::setPositionBeats(double beats)
+bool AudioSession::setPositionBeats(double beats)
 {
-    if (edit == nullptr)
-        return;
-
-    const double clamped = std::max(0.0, beats);
-    const auto pos = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clamped));
-    edit->getTransport().setPosition(pos);
+    return projectController != nullptr && projectController->movePlayheadToBeat(beats);
 }
 
 bool AudioSession::setCycleEnabled(bool enabled)

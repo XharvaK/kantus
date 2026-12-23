@@ -1,0 +1,18 @@
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.cpp
+index c0675a3..e96edef 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.cpp
+@@ -31,7 +31,12 @@ void InputDevice::setMonitorMode (MonitorMode newMode)
+         return;
+ 
+     monitorMode = newMode;
+-    TransportControl::restartAllTransports (engine, false);
++
++    // Only what is heard changes, so the playback graph is built anew, as it is for a new plugin.
++    // restartAllTransports would end a recording as well.
++    for (auto transport : TransportControl::getAllActiveTransports (engine))
++        transport->edit.restartPlayback();
++
+     changed();
+     saveProps();
+ }

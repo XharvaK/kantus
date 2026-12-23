@@ -1019,8 +1019,7 @@ private:
         if (edit == nullptr)
             return;
 
-        edit->getTransport().setPosition(
-            edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, beat))));
+        projectController->movePlayheadToBeat(beat);
     }
 
     /** Selects the row that a create just produced, so it is ready to edit. */
@@ -1959,9 +1958,8 @@ RightPaneHost::RightPaneHost(te::Edit& initialEdit,
     notesPane = std::make_unique<NotesPaneComponent>(initialEdit, lookAndFeel);
     addChildComponent(*notesPane);
     notesPane->onJump = [this](const CommentStore::Comment& comment) {
-        if (edit != nullptr)
-            edit->getTransport().setPosition(
-                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(comment.anchor.startBeat)));
+        if (projectController != nullptr)
+            projectController->movePlayheadToBeat(comment.anchor.startBeat);
 
         if (onJumpToComment)
             onJumpToComment(comment.anchor.startBeat, comment.anchor.clipId);

@@ -136,6 +136,11 @@ $patches = @(
     },
     @{
         Dep = "tracktion_engine"
+        File = "tracktion-monitor-while-recording.patch"
+        Why = "hearing the input can be switched on and off without ending the recording"
+    },
+    @{
+        Dep = "tracktion_engine"
         File = "tracktion-relative-path-missing-edit.patch"
         Why = "store absolute source paths while the project file is missing"
     },

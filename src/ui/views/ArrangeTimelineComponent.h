@@ -620,6 +620,8 @@ public:
     void finishPunchDrag();
     void nudgeSelection(double beats);
     void stepPlayheadByBars(int barDelta);
+    /** False while recording, when the playhead stays where it is. */
+    bool movePlayhead(double beat);
     void zoomHorizontal(double factor);
     void zoomVertical(int pxDelta);
     void toggleSelectedTrackMute();

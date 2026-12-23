@@ -386,6 +386,9 @@ MarkerController::Result MarkerController::gotoByNumber(te::Edit& edit, int oneB
     if (marker == nullptr)
         return Result::failure("kantus.marker.gotoByNumber", "noSuchMarker", "Marker not found.");
 
+    if (edit.getTransport().isRecording())
+        return Result::failure("kantus.marker.gotoByNumber", "recording", "Stop recording first.");
+
     const auto position = marker->getPosition().getStart();
     edit.getTransport().setPosition(position);
     return Result::success("kantus.marker.gotoByNumber", "Go to Marker " + juce::String(oneBasedIndex),
@@ -612,6 +615,9 @@ MarkerController::Result MarkerController::remove(te::Edit& edit, int markerId)
 
 MarkerController::Result MarkerController::gotoNext(te::Edit& edit, double fromBeat)
 {
+    if (edit.getTransport().isRecording())
+        return Result::failure("kantus.marker.gotoNext", "recording", "Stop recording first.");
+
     const auto from = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, fromBeat)));
     if (auto* marker = edit.getMarkerManager().getNextMarker(from)) {
         const double beat = edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
@@ -624,6 +630,9 @@ MarkerController::Result MarkerController::gotoNext(te::Edit& edit, double fromB
 
 MarkerController::Result MarkerController::gotoPrevious(te::Edit& edit, double fromBeat)
 {
+    if (edit.getTransport().isRecording())
+        return Result::failure("kantus.marker.gotoPrevious", "recording", "Stop recording first.");
+
     const auto from = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, fromBeat)));
     if (auto* marker = edit.getMarkerManager().getPrevMarker(from)) {
         const double beat = edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();

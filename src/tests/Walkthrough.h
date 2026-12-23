@@ -54,6 +54,9 @@ namespace kantus::tests {
                                     done again; prints those that leave something behind.
                                     "playing": true keeps the song playing instead, with Cycle, jumps
                                     and undo in between, and prints what breaks the sound
+      { "recording": 1, "of": 4, "cycle": false }   records for real, runs one command in the middle and
+                                    stops, for every fourth command from the first; prints those that end the
+                                    recording and fails for those that lose or cut it
       { "ask": "file.txt" }         prints what the ask line offers first for each line of the file
       { "memory": true }            prints how much memory is in use
       { "wait": 500 }               milliseconds

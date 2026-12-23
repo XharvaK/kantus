@@ -116,6 +116,14 @@ public:
     te::AudioTrack* duplicateTrack(te::AudioTrack& track, bool copyClips = true,
                                    const juce::String& label = "Duplicate Track");
     bool deleteTrack(te::Track& track);
+    /** True while something is being recorded on the track, or on one inside it. It can't be deleted
+        then, and its R button and its input stay as they are. */
+    bool isBeingRecorded(te::Track& track) const;
+    /** Moves the playhead. Not while recording: the engine would end the recording there. */
+    bool movePlayhead(te::TimePosition position);
+    bool movePlayheadToBeat(double beat);
+    /** Told when one of these was tried during a recording. */
+    std::function<void()> onWaitsForRecording;
     void renameTrack(te::Track& track, const juce::String& newName);
 
     // Master safety & bus allocation
@@ -593,6 +601,9 @@ public:
     void setPreferredMidiInputNameForTest(const juce::String& name) { preferredMidiInputForTestName = name; }
 
 private:
+    /** isBeingRecorded, and says so. */
+    bool waitsForRecording(te::Track& track) const;
+
     struct CopiedClipEntry {
         juce::ValueTree state;
         /** Start relative to the copy anchor. Multi-clip copies anchor on the bar that holds

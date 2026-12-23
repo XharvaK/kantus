@@ -277,7 +277,8 @@ public:
 
     bool setBpm(double bpm); // false while recording
     void setTimeSignature(int numerator, int denominator);
-    void setPositionBeats(double beats);
+    /** False while recording: moving the playhead would end the recording. */
+    bool setPositionBeats(double beats);
     bool setCycleEnabled(bool enabled); // false while recording
     void setCycleRangeBeats(double startBeat, double endBeat);
     void moveCycleRangeBeats(double deltaBeats);

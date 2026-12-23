@@ -2524,6 +2524,11 @@ void ArrangeTimelineComponent::nudgeSelection(double beats)
     repaint();
 }
 
+bool ArrangeTimelineComponent::movePlayhead(double beat)
+{
+    return controller != nullptr && controller->movePlayheadToBeat(beat);
+}
+
 void ArrangeTimelineComponent::stepPlayheadByBars(int barDelta)
 {
     if (edit == nullptr || barDelta == 0)
@@ -2533,7 +2538,8 @@ void ArrangeTimelineComponent::stepPlayheadByBars(int barDelta)
     const double curBeat = sequence.toBeats(edit->getTransport().getPosition()).inBeats();
     const int currentBar = tempoGrid::barNumberForBeat(sequence, curBeat);
     const double newBeat = std::max(0.0, tempoGrid::beatForBarNumber(sequence, currentBar + barDelta));
-    edit->getTransport().setPosition(sequence.toTime(te::BeatPosition::fromBeats(newBeat)));
+    if (! movePlayhead(newBeat))
+        return;
 
     // Keep stepped playhead visible in viewport
     const double visibleBeats = std::max(1.0, static_cast<double>(timelineBounds.getWidth()) / std::max(1.0, pixelsPerBeat));
@@ -3281,8 +3287,7 @@ void ArrangeTimelineComponent::revealCommentAnchor(double startBeat, const juce:
         }
     }
 
-    edit->getTransport().setPosition(
-        edit->tempoSequence.toTime(te::BeatPosition::fromBeats(beat)));
+    movePlayhead(beat);
 
     if (pixelsPerBeat > 0.0 && ! timelineBounds.isEmpty()) {
         const double visibleBeats = static_cast<double>(timelineBounds.getWidth()) / pixelsPerBeat;
@@ -10509,8 +10514,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             return;
 
         const double targetBeat = snapBeat(dragStartBeat, ignoreSnap);
-        edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetBeat)));
-        dragMode = DragMode::scrubPlayhead;
+        if (movePlayhead(targetBeat))
+            dragMode = DragMode::scrubPlayhead;
         repaint();
         return;
     }
@@ -10557,8 +10562,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
         // Lower Bar/Beat Strip: playhead scrub (never hijacked by Cycle strip)
         const double targetBeat = snapBeat(dragStartBeat, ignoreSnap);
-        edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetBeat)));
-        dragMode = DragMode::scrubPlayhead;
+        if (movePlayhead(targetBeat))
+            dragMode = DragMode::scrubPlayhead;
         repaint();
         return;
     }
@@ -11249,7 +11254,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
 
     switch (dragMode) {
         case DragMode::scrubPlayhead: {
-            edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat)));
+            movePlayhead(snappedBeat);
             repaint();
             break;
         }
@@ -13051,7 +13056,7 @@ void ArrangeTimelineComponent::goToMarker(int markerId)
     if (marker == nullptr)
         return;
 
-    edit->getTransport().setPosition(marker->getPosition().getStart());
+    movePlayhead(edit->tempoSequence.toBeats(marker->getPosition().getStart()).inBeats());
     repaint();
 }
 

@@ -5538,8 +5538,14 @@ void MainComponent::setupSubViews()
     });
     addChildComponent(*mixerView);
 
+    session.getProjectController().onWaitsForRecording = [safeThis = juce::Component::SafePointer<MainComponent>(this)] {
+        if (safeThis != nullptr)
+            safeThis->showNotice("Stop recording first.");
+    };
+
     // Docked / Pop-out Piano Roll View
     pianoRollView = std::make_unique<PianoRollComponent>(edit, laf);
+    pianoRollView->setProjectController(&session.getProjectController());
     pianoRollView->onNotesChanged = [this] { refreshAfterCommand(); };
     pianoRollView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     pianoRollView->setPopOutCallback([this] {
@@ -7543,6 +7549,11 @@ void MainComponent::freezeTrackInBackground(te::AudioTrack& track)
     // A running freeze owns the controller. Replacing it would stop that worker.
     if (freezeController != nullptr && freezeController->isRunning()) {
         showNotice("Kantus is freezing another track. Wait until it is done, or choose Stop Freezing in the Track menu.");
+        return;
+    }
+
+    if (session.isRecording()) {
+        showNotice("Stop recording first.");
         return;
     }
 
@@ -12807,7 +12818,7 @@ void MainComponent::commitLcdEdit(bool apply)
                              + static_cast<double>(division - 1) * beatUnit * 0.25
                              + static_cast<double>(tick) / 960.0 * beatUnit * 0.25;
         session.setPositionBeats(beats);
-        // Moving the playhead cannot fail, so there is no tempo map result to report.
+        // The playhead stays only while recording, and says so itself: there is no result to report.
         result.ok = true;
         parsed = true;
     } else {
