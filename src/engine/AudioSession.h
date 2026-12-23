@@ -166,8 +166,9 @@ public:
     SessionSafety& getSessionSafety() noexcept { return *sessionSafety; }
     const SessionSafety& getSessionSafety() const noexcept { return *sessionSafety; }
 
-    /** Replaces the active Edit (e.g. when loading a .kantus project bundle). */
-    void replaceEdit(std::unique_ptr<te::Edit> newEdit);
+    /** Replaces the active Edit (e.g. when loading a .kantus project bundle). Returns the one before,
+        out of use: whoever still shows it keeps it alive until they show the new one. */
+    std::unique_ptr<te::Edit> replaceEdit(std::unique_ptr<te::Edit> newEdit);
 
     /** Registers work that must be cancelled before the Edit is replaced or the session shuts down. */
     void addBackgroundWork(BackgroundWork*);

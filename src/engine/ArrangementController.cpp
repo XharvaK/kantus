@@ -582,9 +582,18 @@ void mapTransport(te::Edit& edit, const std::vector<ArrangementController::Piece
     const double oldLoopEndBeat = beatOfTime(edit, oldLoop.getEnd());
     const double oldPlayheadBeat = beatOfTime(edit, oldPlayhead);
 
+    // The end goes with the music before it, not with what comes next.
+    const double newLoopStartBeat = mapBeat(oldLoopStartBeat);
+    double newLoopEndBeat = mapBeat(oldLoopEndBeat);
+    for (const auto& piece : pieces)
+        if (! piece.copy && oldLoopEndBeat > piece.oldStart + kBeatEps && oldLoopEndBeat <= piece.oldEnd + kBeatEps)
+            newLoopEndBeat = piece.newStart + (oldLoopEndBeat - piece.oldStart);
+    if (newLoopEndBeat <= newLoopStartBeat) // one of the two moved past the other
+        newLoopEndBeat = newLoopStartBeat + std::max(0.0, oldLoopEndBeat - oldLoopStartBeat);
+
     const auto newLoop = te::TimeRange{
-        tempoSequence.toTime(BeatPosition::fromBeats(mapBeat(oldLoopStartBeat))),
-        tempoSequence.toTime(BeatPosition::fromBeats(mapBeat(oldLoopEndBeat)))
+        tempoSequence.toTime(BeatPosition::fromBeats(newLoopStartBeat)),
+        tempoSequence.toTime(BeatPosition::fromBeats(newLoopEndBeat))
     };
     const auto newPlayhead = tempoSequence.toTime(BeatPosition::fromBeats(mapBeat(oldPlayheadBeat)));
 

@@ -33,6 +33,7 @@ public:
     static int preferredHeight();
 
     std::function<void()> onClose;
+    void takeFocus() { promptEditor.grabKeyboardFocus(); }
 
     AudioImitation::Settings getSettings() const;
     AudioImitation& getImitation() noexcept { return imitation; }
@@ -96,6 +97,8 @@ public:
     void lookAndFeelChanged() override;
 
     void showSection (Section section);
+    /** What to play it as can be typed at once, and Enter plays it. */
+    void takeFocus();
     Section getSection() const noexcept { return section; }
     GeneratedAudioPanel& getGeneratedPanel() noexcept { return generated; }
     /** Null until the MIDI section was opened. */

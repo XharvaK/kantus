@@ -15,7 +15,8 @@ struct Added {
 
 double overlap(double startA, double endA, double startB, double endB)
 {
-    return std::max(0.0, std::min(endA, endB) - std::max(startA, startB));
+    const double shared = std::min(endA, endB) - std::max(startA, startB);
+    return shared > 0.01 ? shared : 0.0; // a take that ends a hair late is not in the next section
 }
 
 /** True when the track has something in most of these bars. */

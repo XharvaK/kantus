@@ -1144,10 +1144,10 @@ void AudioSession::seedStarterProject()
     }
 }
 
-void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
+std::unique_ptr<te::Edit> AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 {
     if (newEdit == nullptr)
-        return;
+        return {};
 
     // Old drum machine kits keep their sampler and become filter plus input routing.
     DrumMachineKitController::migrateLegacyKits(*newEdit);
@@ -1188,7 +1188,9 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     if (sessionSafety != nullptr)
         sessionSafety->setEdit(*newEdit);
 
-    edit = std::move(newEdit);
+    auto outgoing = std::exchange(edit, std::move(newEdit));
+    if (outgoing != nullptr)
+        outgoing->getTransport().freePlaybackContext();
     edit->getTransport().addListener(this);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
     legacyLowLatencyNotice = LowLatencyMigration::scan(*edit);
@@ -1228,6 +1230,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
         aurisRequests->reset();
 
     listeners.call([this](Listener& l) { l.onEditReplaced(*edit); });
+    return outgoing;
 }
 
 bool AudioSession::isRehearsing() const

@@ -524,7 +524,7 @@ void AurisWork::leaveBefore(bool compare)
 void AurisWork::songReplaced()
 {
     // The old song's history is gone, and with it everything that could be taken back.
-    hearing = false;
+    const bool veiled = std::exchange(hearing, false);
     undo::setBeforeChange({});
     shown = 0;
     turnRunning = false;
@@ -535,7 +535,7 @@ void AurisWork::songReplaced()
     deletions.clear();
     notes.clear();
 
-    if (window.showVeil)
+    if (veiled && window.showVeil)
         window.showVeil(false);
 
     update();

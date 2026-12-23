@@ -868,6 +868,23 @@ TestOutcome testInsertBeforeChorus(AudioSession& session, const CheckFn& check)
     auto& pc = fixture.project();
 
     const auto before = canonicalText(edit, pc);
+    // A cycle around Verse stays around it, both when room opens after it and when it moves.
+    bool cycleOk = false;
+    {
+        ArrangementFixture cycled(session.getEngine());
+        auto& song = cycled.edit();
+        const auto cycle = [&song](double start, double end) {
+            song.getTransport().setLoopRange({ song.tempoSequence.toTime(te::BeatPosition::fromBeats(start)), song.tempoSequence.toTime(te::BeatPosition::fromBeats(end)) });
+        };
+        const auto cycleIs = [&song](double start, double end) {
+            const auto range = song.getTransport().getLoopRange();
+            return std::abs(beatOf(song, range.getStart()) - start) < 1.0e-3 && std::abs(beatOf(song, range.getEnd()) - end) < 1.0e-3;
+        };
+        cycle(16.0, 48.0);
+        cycleOk = ArrangementController::insertSection(song, cycled.project(), cycled.chorusId, 16.0).ok && cycleIs(16.0, 48.0)
+                  && ArrangementController::moveSection(song, cycled.project(), cycled.verseId, cycled.introId).ok && cycleIs(0.0, 32.0);
+    }
+
     const auto unknown = ArrangementController::insertSection(edit, pc, 999999, 0.0);
     const bool unknownOk = !unknown.ok && unknown.errorCode == "noSuchSection"
                            && canonicalText(edit, pc) == before;
@@ -913,6 +930,7 @@ TestOutcome testInsertBeforeChorus(AudioSession& session, const CheckFn& check)
                            && std::abs(folder->startBeat - 24.0) <= 1.0e-3
                            && std::abs(folder->endBeat - 32.0) <= 1.0e-3;
 
+    check("A2-1b the cycle stays around its section when room opens after it or it moves", cycleOk);
     const bool allOk = unknownOk && contentOk;
     check("A2-1 insert before Chorus adds eight empty bars and shifts later music 32 beats",
           allOk);

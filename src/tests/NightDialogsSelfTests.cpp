@@ -941,6 +941,12 @@ void runNightDialogsSelfTests(AudioSession& session,
                 view.setHeadlessDialogMode(true);
                 const bool opened = view.openProjectFileForTest(bundle);
 
+                // The song before lives until the views have let go of it.
+                const auto* shown = &openedSession.getEdit();
+                const auto outgoing = openedSession.replaceEdit(te::createEmptyEdit(openedSession.getEngine(), {}));
+                check("A replaced song outlives the views that showed it",
+                      outgoing.get() == shown && &openedSession.getEdit() != shown);
+
                 juce::MemoryBlock after;
                 const bool readAfter = commentsFile.loadFileAsData(after);
                 const auto expected = "2 comments are hidden. View > Comments shows them.";

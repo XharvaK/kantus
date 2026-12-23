@@ -7745,6 +7745,7 @@ void MainComponent::openRecordingWindow(te::WaveAudioClip* clip, bool midiSectio
 
     const auto name = clip->getName();
     showRecordingWindow(name.isNotEmpty() ? "Convert Audio: " + name : juce::String("Convert Audio"), content);
+    content->takeFocus();
 }
 
 void MainComponent::selectNewInstrumentTake()
@@ -8161,10 +8162,10 @@ void MainComponent::chooseAndOpenProject()
         });
 }
 
-void MainComponent::replaceDocumentEdit(std::unique_ptr<te::Edit> loaded)
+std::unique_ptr<te::Edit> MainComponent::replaceDocumentEdit(std::unique_ptr<te::Edit> loaded)
 {
     const ScopedDocumentRefresh guard(inDocumentRefresh);
-    session.replaceEdit(std::move(loaded));
+    return session.replaceEdit(std::move(loaded));
 }
 
 bool MainComponent::openProjectFile(const juce::File& target)
@@ -8175,7 +8176,7 @@ bool MainComponent::openProjectFile(const juce::File& target)
         // The load succeeded, so the outgoing document is really being replaced now.
         if (safety.isDirty())
             safety.discardUnsavedChanges();
-        replaceDocumentEdit(std::move(loaded));
+        const auto outgoing = replaceDocumentEdit(std::move(loaded));
         safety.setProjectFile(target);
         safety.markClean();
         recent_projects::add(ui_settings::file(), target);
@@ -8286,7 +8287,7 @@ bool MainComponent::recoverAutosave(const SessionSafety::RecoveryInfo& info)
     if (loaded == nullptr)
         return false;
 
-    replaceDocumentEdit(std::move(loaded));
+    const auto outgoing = replaceDocumentEdit(std::move(loaded));
     session.getSessionSafety().setProjectFile(info.projectFile);
     session.getSessionSafety().markEdited();
     if (info.hasProjectFile)
@@ -9007,6 +9008,11 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
         ~Guard() { flag = prev; }
     } guard(inRefreshAfterCommand);
 
+    // A passing notice, and its Undo, are about the song before.
+    if (noticeBanner != nullptr && noticeBanner->isVisible() && ! noticeBanner->isSticky())
+        noticeBanner->dismiss();
+    currentNoticeAction = nullptr;
+
     inlineEqOverlayView.reset();
     builtInPluginWindow.reset();
     tunerWindow.reset();
@@ -9552,13 +9558,9 @@ void MainComponent::onEditReplaced(te::Edit&)
     if (regionInspector != nullptr)
         regionInspector->clearClips();
 
-    // X2-03: when called from openProjectFile/newProject, refreshViewsAfterDocumentChange runs
-    // syncFromSession and updateLibraryViewForSelection once after all views hold the new Edit.
-    if (!inDocumentRefresh) {
-        syncFromSession();
-        if (libraryRowsLoaded)
-            updateLibraryViewForSelection();
-    }
+    // X2-03: openProjectFile and newProject do this themselves, once, when they are done.
+    if (!inDocumentRefresh)
+        refreshViewsAfterDocumentChange(true);
     showLegacyLowLatencyNotice();
 }
 

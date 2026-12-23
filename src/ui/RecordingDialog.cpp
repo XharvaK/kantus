@@ -80,7 +80,9 @@ GeneratedAudioPanel::GeneratedAudioPanel (AudioSession& s, te::EditItemID clipId
     promptEditor.setTitle ("Play it as");
     promptEditor.setTextToShowWhenEmpty ("An instrument, its sound, a vibe",
                                          NormaLookAndFeel::colour (laf.theme().text_tertiary));
+    promptEditor.setSelectAllWhenFocused (true);
     promptEditor.onReturnKey = [this] { generate(); };
+    promptEditor.onEscapeKey = [this] { closeButton.triggerClick(); };
     addAndMakeVisible (promptEditor);
 
     closenessSlider.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -490,6 +492,12 @@ void RecordingDialog::showSection (Section newSection)
     const int height = header + (showGenerated ? GeneratedAudioPanel::preferredHeight() : midiHeight);
     setSize (px (norma::core::space::s48 * 16.0f), height);
     resized();
+}
+
+void RecordingDialog::takeFocus()
+{
+    if (section == Section::generatedAudio)
+        generated.takeFocus();
 }
 
 void RecordingDialog::lookAndFeelChanged()

@@ -974,7 +974,7 @@ void runPianoRollDepthTests(const CheckFn& check)
 
     const bool compOk = folderOk
                         && compApplied
-                        && defaultLabel.containsIgnoreCase("Comp 1")
+                        && defaultLabel == "2 takes"
                         && renamed
                         && namedLabel.containsIgnoreCase("Verse Comp")
                         && namedLabel.containsIgnoreCase("2 Takes");

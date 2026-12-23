@@ -731,7 +731,8 @@ private:
         bool previous;
     };
 
-    void replaceDocumentEdit(std::unique_ptr<te::Edit> loaded);
+    /** Keep what it returns until refreshViewsAfterDocumentChange: the views show the old song until then. */
+    [[nodiscard]] std::unique_ptr<te::Edit> replaceDocumentEdit(std::unique_ptr<te::Edit> loaded);
     bool recoverAutosave(const SessionSafety::RecoveryInfo& info);
     void promptForMarkerRename(int markerId);
     std::vector<juce::ResizableWindow*> topLevelToolWindows() const;

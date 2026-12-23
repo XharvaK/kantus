@@ -171,7 +171,7 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
                labelsOf(steps));
 
         auto longer = now;
-        longer.addRegion("20", "2", 0.0, 32.0, 0, false, false);
+        longer.addRegion("20", "2", 0.0, 32.0000001, 0, false, false);
         longer.addSection("Bridge", 32.0, 64.0);
         auto base = longer;
         base.picture.sections.clear();

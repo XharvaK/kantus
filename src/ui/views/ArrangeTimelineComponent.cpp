@@ -13077,7 +13077,11 @@ juce::String ArrangeTimelineComponent::takeFolderCompLabel(
     if (activeSegment < 0 || folder.takes.size() < 2)
         return takes;
 
+    // Only a name that someone gave it: "Comp 3" says nothing.
     const auto name = storedCompName(track, folder.id, activeSegment);
+    if (name == "Comp " + juce::String(activeSegment + 1))
+        return takes;
+
     return name + juce::String::fromUTF8(" \xc2\xb7 ") + takes;
 }
 
