@@ -6,6 +6,7 @@
 #include "engine/CommandService.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesPresets.h"
+#include "engine/LeadIns.h"
 #include "engine/MarkerController.h"
 #include "engine/PartWriter.h"
 #include "engine/PatchLibrary.h"
@@ -375,8 +376,14 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
         facts.tracks.push_back(std::move(entry));
     }
 
-    for (const auto& marker : MarkerController::getSectionMarkers(edit))
-        facts.sections.push_back({ marker.markerId, marker.name, marker.startBeat, marker.startBeat + marker.lengthBeats });
+    for (const auto& marker : MarkerController::getSectionMarkers(edit)) {
+        const auto leadIn = LeadIns::get(edit, marker.markerId);
+        juce::StringArray parts;
+        for (const auto part : kLeadInParts)
+            if (leadIn.has(part))
+                parts.add(LeadIns::idOf(part));
+        facts.sections.push_back({ marker.markerId, marker.name, marker.startBeat, marker.startBeat + marker.lengthBeats, parts });
+    }
     addWhatPlaysWhere(session, facts);
 
     for (const auto& chord : ChordController::getChords(edit))
@@ -446,6 +453,7 @@ Request readSentence(const juce::String& typed, const juce::String& s, const Son
         [&] { return questions(s, facts); },
         [&] { return copyBars(s, facts); },
         [&] { return moreOrFewerBars(s, facts); },
+        [&] { return leadIn(s, facts); },
         [&] { return repeatChords(s, facts); },
         [&] { return oneChord(typed, facts); },
         [&] { return chords(typed, facts); },
@@ -459,6 +467,7 @@ Request readSentence(const juce::String& typed, const juce::String& s, const Son
         [&] { return section(s, facts); },
         [&] { return arrange(s, facts); },
         [&] { return whoPlays(typed, s, facts); },
+        [&] { return whoPlaysInBars(s, facts); },
         [&] { return loudnessInSections(s, facts); },
         [&] { return makeRoom(s, facts); },
         [&] { return pan(s, facts); },
@@ -581,6 +590,15 @@ juce::StringArray PlainRequest::examplesFor(const SongFacts& facts, int howMany,
                     size = words;
         if (size.isNotEmpty())
             wanted.add(size);
+        // Into a chorus or a drop if there is one, else into the last section.
+        juce::String into;
+        for (const bool anyOne : { false, true })
+            for (auto section = facts.sections.rbegin(); section != facts.sections.rend() && into.isEmpty(); ++section)
+                if (section->startBeat > 0.01 && section->leadIn.isEmpty() && isShort(section->name)
+                    && (anyOne || section->name.containsIgnoreCase("chorus") || section->name.containsIgnoreCase("drop")))
+                    into = named(*section);
+        if (into.isNotEmpty())
+            wanted.add("Build up to " + into);
         if (facts.sections.empty())
             wanted.add("The verse starts here");
         if (facts.nextChordBeat <= 0.0)

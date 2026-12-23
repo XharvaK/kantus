@@ -3,6 +3,7 @@
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/KomitesController.h"
+#include "engine/LeadIns.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
@@ -27,6 +28,8 @@ juce::var sectionListReadback(const te::Edit& edit)
         setProp(row, "name", section.name);
         setProp(row, "startBeat", section.startBeat);
         setProp(row, "endBeat", section.endBeat);
+        if (const auto leadIn = LeadIns::describe(edit, section.markerId); leadIn.isNotEmpty())
+            setProp(row, "leadIn", leadIn);
         addToArray(rows, row);
     }
 
@@ -180,6 +183,57 @@ CommandResult handleBarsDelete(CommandService& service, const juce::var& args)
                                                                   barStart(edit, intArg(args, "fromBar", 1)), barStart(edit, intArg(args, "toBar", 1) + 1)));
 }
 
+/** What happens in the last beats before a section. A part that isn't named stays as it is. */
+CommandResult handleSectionLeadIn(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const int markerId = intArg(args, "markerId");
+    auto leadIn = LeadIns::get(edit, markerId);
+
+    const auto change = [&](const char* name, std::initializer_list<LeadInPart> parts) {
+        if (! hasArg(args, name))
+            return;
+        const double beats = numberArg(args, name);
+        for (const auto part : parts)
+            leadIn[part] = beats < 0.0 ? LeadIns::usualBeats(edit, markerId, part) : beats;
+    };
+    change("buildUp", { LeadInPart::roll, LeadInPart::sweep, LeadInPart::swell });
+    change("roll", { LeadInPart::roll });
+    change("sweep", { LeadInPart::sweep });
+    change("swell", { LeadInPart::swell });
+    change("tape", { LeadInPart::tape });
+    change("stop", { LeadInPart::stop });
+    if (hasArg(args, "levelDb"))
+        leadIn.levelDb = numberArg(args, "levelDb");
+
+    if (hasArg(args, "playsThrough")) {
+        leadIn.playsThrough.clear();
+        if (const auto* ids = argValue(args, "playsThrough").getArray())
+            for (const auto& id : *ids) {
+                const auto* track = te::findAudioTrackForID(edit, te::EditItemID::fromString(id.toString()));
+                if (track == nullptr)
+                    return rejectedResult("rejected.not_found", "No track with that id.");
+                leadIn.playsThrough.push_back(track->itemID);
+            }
+    }
+
+    const auto result = LeadIns::set(edit, markerId, leadIn);
+    if (! result.ok)
+        return rejectedResult(result.errorCode == "noSuchSection" ? "rejected.not_found" : "rejected.bad_args", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "markerId", markerId);
+    setProp(readback, "leadIn", LeadIns::describe(edit, markerId));
+    const auto now = LeadIns::get(edit, markerId);
+    for (const auto part : kLeadInParts)
+        setProp(readback, LeadIns::idOf(part).toRawUTF8(), now[part]);
+
+    CommandResult out;
+    out.status = "applied_verified";
+    out.readback = readback;
+    return out;
+}
+
 /** A track rests in a section or between two beats, or plays there again. */
 CommandResult handleTrackRest(CommandService& service, const juce::var& args)
 {
@@ -308,6 +362,22 @@ void appendArrangementSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleSectionSplit(service, args);
+                     } });
+
+    list.push_back({ "section.leadIn", "Lead-In", "reversible", "document",
+                     objectSchema({ { "markerId", integerSchema(1) },
+                                    { "buildUp", numberSchema(-1.0, LeadIns::kLongestBeats) },
+                                    { "roll", numberSchema(-1.0, LeadIns::kLongestBeats) },
+                                    { "sweep", numberSchema(-1.0, LeadIns::kLongestBeats) },
+                                    { "swell", numberSchema(-1.0, LeadIns::kLongestBeats) },
+                                    { "tape", numberSchema(-1.0, LeadIns::kLongestBeats) },
+                                    { "stop", numberSchema(-1.0, LeadIns::kLongestBeats) },
+                                    { "levelDb", numberSchema(-24.0, 12.0) },
+                                    { "playsThrough", arraySchema(stringSchema(1)) } },
+                                  { "markerId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSectionLeadIn(service, args);
                      } });
 
     list.push_back({ "bars.copy", "Copy Bars", "reversible", "document",

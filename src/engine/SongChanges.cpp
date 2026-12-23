@@ -4,6 +4,7 @@
 #include "engine/ChordController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesPlugins.h"
+#include "engine/LeadIns.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 
@@ -106,6 +107,14 @@ std::pair<double, double> differingRange(const std::vector<SongPicture::Mark>& a
     widen(a, b);
     widen(b, a);
     return { start, end };
+}
+
+bool sameLeadIns(const std::map<int, SongPicture::LeadIn>& a, const std::map<int, SongPicture::LeadIn>& b)
+{
+    return a.size() == b.size()
+           && std::equal(a.begin(), a.end(), b.begin(), [](const auto& x, const auto& y) {
+                  return x.first == y.first && x.second.words == y.second.words;
+              });
 }
 
 juce::String amount(float db)
@@ -312,6 +321,11 @@ SongPicture SongPicture::take(te::Edit& edit, const ProjectController& controlle
     for (const auto& section : ArrangementController::getSections(edit))
         picture.sections.push_back({ section.startBeat, section.endBeat, section.name });
 
+    for (const auto& place : LeadIns::places(edit))
+        for (const auto& section : ArrangementController::getSections(edit))
+            if (section.markerId == place.markerId)
+                picture.leadIns[place.markerId] = { section.name, LeadIns::describe(edit, place.markerId), place.from(), place.target };
+
     for (const auto& chord : ChordController::getChords(edit))
         picture.chords.push_back({ chord.startBeat, chord.startBeat + chord.lengthBeats, chord.name });
 
@@ -337,6 +351,7 @@ void SongChangeLog::add(const SongPicture& before, const SongPicture& after)
     touch(tempoTouched, ! sameMarks(before.tempos, after.tempos), first.tempos, before.tempos);
     touch(signatureTouched, ! sameMarks(before.signatures, after.signatures), first.signatures, before.signatures);
     touch(sectionsTouched, ! sameMarks(before.sections, after.sections), first.sections, before.sections);
+    touch(leadInsTouched, ! sameLeadIns(before.leadIns, after.leadIns), first.leadIns, before.leadIns);
     touch(chordsTouched, ! sameMarks(before.chords, after.chords), first.chords, before.chords);
     touch(masterTouched, std::abs(before.masterDb - after.masterDb) >= kDbSlack, first.masterDb, before.masterDb);
 }
@@ -344,7 +359,7 @@ void SongChangeLog::add(const SongPicture& before, const SongPicture& after)
 bool SongChangeLog::isEmpty() const noexcept
 {
     return tracks.empty() && regions.empty() && ! tempoTouched && ! signatureTouched && ! sectionsTouched
-           && ! chordsTouched && ! masterTouched;
+           && ! leadInsTouched && ! chordsTouched && ! masterTouched;
 }
 
 bool SongChangeLog::madeRegion(const juce::String& regionId) const
@@ -565,6 +580,21 @@ std::vector<SongChange> SongChangeLog::describe(const SongPicture& now) const
         const auto range = differingRange(first.sections, now.sections);
         change.startBeat = range.first;
         change.endBeat = range.second;
+    }
+
+    if (leadInsTouched) {
+        for (const auto& [section, is] : now.leadIns) {
+            const auto was = first.leadIns.find(section);
+            if (was != first.leadIns.end() && was->second.words == is.words)
+                continue;
+            auto& change = add(Kind::song, "Before " + is.section + ": " + is.words.substring(0, 1).toLowerCase() + is.words.substring(1));
+            change.startBeat = is.startBeat;
+            change.endBeat = is.endBeat;
+        }
+        for (const auto& [section, was] : first.leadIns)
+            if (now.leadIns.find(section) == now.leadIns.end()
+                && std::any_of(now.sections.begin(), now.sections.end(), [&was = was](const auto& mark) { return mark.text == was.section; }))
+                add(Kind::song, "Nothing leads into " + was.section + " any more");
     }
 
     if (chordsTouched && ! sameMarks(first.chords, now.chords)) {

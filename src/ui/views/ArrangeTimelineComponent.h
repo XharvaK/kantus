@@ -3,6 +3,7 @@
 #include "engine/AudioToMidiEngine.h"
 #include "engine/CommentStore.h"
 #include "engine/CycleStripModel.h"
+#include "engine/LeadIns.h"
 #include "engine/PartWriter.h"
 #include "engine/ProjectController.h"
 #include "engine/SongChanges.h"
@@ -145,6 +146,7 @@ class AudioSession;
 /** Logic-modeled multi-track arrange canvas with waveforms, MIDI previews, dual-tool editing,
     Vocal Take Folders with Quick Swipe Comping, and Timeline Automation overlay. */
 class ArrangeTimelineComponent final : public juce::Component,
+                                       public juce::TooltipClient,
                                        private juce::ScrollBar::Listener,
                                        private juce::ChangeListener,
                                        private juce::Timer {
@@ -210,6 +212,8 @@ public:
     std::function<void(te::AudioTrack&, bool freeze)> onFreezeRequested;
     /** Double-click on a Komites player's header (outside its name): open its dock tab. */
     std::function<void(te::AudioTrack&)> onKomitesPlayerHeaderDoubleClicked;
+    /** Hear It in a section's Lead-In menu asks the host to play from this beat. */
+    std::function<void(double beat)> onPlayFrom;
     /** The section menu's Rehearse Section item asks the host to start a rehearsal on that marker. */
     std::function<void(int markerId)> onRehearseSection;
     /** A click on a section in the arrangement lane selected it. */
@@ -359,6 +363,11 @@ public:
     int getSelectedSectionIdForTest() const noexcept { return selectedSectionId; }
     void setSelectedSectionIdForTest(int markerId) { selectedSectionId = markerId; repaint(); }
     juce::Rectangle<int> getArrangementSectionBoundsForTest(int markerId) const;
+    /** What the lane shows of a section's lead-in, its stop included; empty without one. */
+    juce::Rectangle<int> getLeadInBounds(int markerId) const;
+    /** What leads into a section, while the mouse is over it in the lane. */
+    juce::String getTooltip() override;
+    juce::String getTooltipAt(juce::Point<int> position) const;
     juce::PopupMenu buildArrangementSectionMenuForTest(int markerId) const;
     void handleArrangementSectionMenuResultForTest(int markerId, int itemId);
     /** Type chords in the Chords lane: the chord at this beat, or a new row from its bar on. The lane
@@ -1171,6 +1180,11 @@ private:
 
     /** Recomputes each player's facts; true when a badge's text or tone changed. */
     bool refreshKomitesFacts(bool force);
+    /** The last beats before a section that something leads into: a wedge that opens or closes in the lane. */
+    void paintLeadIns(juce::Graphics& g, juce::Rectangle<int> laneRect);
+    /** Where a lead-in stops the band, the regions lose their ink on every track that stops. */
+    void paintLeadInStops(juce::Graphics& g, const std::vector<LeadIns::Place>& places, const te::AudioTrack& track,
+                          juce::Rectangle<int> laneRect);
     void paintSilentSections(juce::Graphics& g, te::AudioTrack& track, juce::Rectangle<int> laneRect);
     KomitesHeaderFacts* findKomitesFacts(const te::Track& track);
     const KomitesHeaderFacts* findKomitesFacts(const te::Track& track) const;

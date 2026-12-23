@@ -4,6 +4,8 @@
 #include "engine/ChordController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesPresets.h"
+#include "engine/LeadInPlayback.h"
+#include "engine/LeadIns.h"
 #include "engine/MarkerController.h"
 #include "engine/PartFit.h"
 #include "engine/ProjectController.h"
@@ -45,7 +47,15 @@ void makeSong (AudioSession& session, const juce::File& folder)
     const char* names[] { "Intro", "Verse", "Chorus", "Verse", "Chorus", "Bridge", "Chorus", "Verse", "Chorus", "Outro" };
 
     for (int i = 0; i < kSections; ++i)
-        MarkerController::add (edit, names[i], i * kSectionBeats, kSectionBeats);
+    {
+        const auto section = MarkerController::add (edit, names[i], i * kSectionBeats, kSectionBeats);
+        if (i > 0)
+        {
+            auto leadIn = LeadIns::buildUp (edit, section.markerId);
+            leadIn[LeadInPart::stop] = 1.0;
+            LeadIns::set (edit, section.markerId, leadIn);
+        }
+    }
 
     const char* chords[] { "Am", "F", "C", "G", "Dm7", "E7" };
 
@@ -133,6 +143,14 @@ void runBigSongSelfTests (const CheckFn& check)
     check ("big song: 32 tracks, 150 bars, 360 takes",
            te::getAudioTracks (edit).size() == kPlayers + kAudioTracks + kMidiTracks && ChordController::getChords (edit).size() == kBars);
 
+    timed ("where the lead-ins are", 1.0, 20, [&] { LeadIns::places (edit); });
+    timed ("their sounds, read once", 1000.0, 1, [&] { LeadInPlayback::makeHits (edit, 48000.0); });
+    timed ("the lead-ins for a new graph", 20.0, 5, [&]
+    {
+        LeadInPlayback::makeHits (edit, 48000.0);
+        for (auto* track : te::getAudioTracks (edit))
+            LeadInPlayback::timesFor (edit, track->itemID, 48000.0);
+    });
     timed ("which parts still fit", 60.0, 3, [&] { PartFit::find (edit, project); });
     timed ("a picture of the song for Auris", 400.0, 3, [&] { SongPicture::take (edit, project); });
 

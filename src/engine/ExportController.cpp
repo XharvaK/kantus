@@ -5,6 +5,7 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/MediaFoundationAudio.h"
 #include "engine/GeneralMidi.h"
+#include "engine/LeadInPlayback.h"
 #include "engine/MarkerController.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/MidiSongImport.h"
@@ -427,7 +428,7 @@ bool ExportController::renderRange(const te::TimeRange& range,
             // A stem still needs the tracks that feed it: sidechain sources, their pre-fader key
             // buses and multi-out source tracks. They render muted, so they are in the graph but
             // never heard in the stem.
-            task = makeRenderTask("Kantus export", tracks, params);
+            task = makeRenderTask("Kantus export", tracks, params, true);
             if (task == nullptr) {
                 if (error != nullptr)
                     *error = te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit()
@@ -721,6 +722,9 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
                     stems.push_back({ track->itemID, track->getName(), index, {} });
                 ++index;
             }
+            // The snare rolls and cymbal swells are on no track, so they get a stem without one.
+            if (hasTracks && LeadInPlayback::hasSounds(edit))
+                stems.push_back({ {}, "Lead-ins", index, {} });
         })) {
         outcome.error = "Export cancelled";
         return outcome;
@@ -757,9 +761,20 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
             if (progress)
                 progress(renderShare * (static_cast<float>(done) + p) / totalStems);
         };
-        if (!renderRange(range, juce::Array<te::EditItemID> { stem.track }, false,
-                         settings.sampleRate,
-                         tempWav, &error, stemProgress, shouldCancel)) {
+        const auto renderLeadIns = [&] {
+            const double deviceRate = edit.engine.getDeviceManager().getSampleRate();
+            const double rate = settings.sampleRate > 7000.0 ? settings.sampleRate
+                                                             : (deviceRate > 7000.0 ? deviceRate : kFallbackSampleRate);
+            bool written = false;
+            const bool ran = analysis::runOnMessageThread([&] { written = LeadInPlayback::writeSounds(edit, range, rate, tempWav); });
+            if (! ran || ! written)
+                error = ran ? "Could not be written" : "Export cancelled";
+            return ran && written;
+        };
+        if (!(stem.track.isValid() ? renderRange(range, juce::Array<te::EditItemID> { stem.track }, false,
+                                                 settings.sampleRate,
+                                                 tempWav, &error, stemProgress, shouldCancel)
+                                   : renderLeadIns())) {
             outcome.error = stem.name + ": " + error;
             tempRoot.deleteRecursively();
             return outcome;

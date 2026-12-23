@@ -15,6 +15,7 @@
 #include "engine/PartWriter.h"
 #include "engine/PlayAsQueue.h"
 #include "engine/KomitesEngineService.h"
+#include "engine/LeadInPlayback.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -436,6 +437,8 @@ int readPersistedAudioThreads()
 AudioSession::AudioSession(bool openHardwareDevices)
     : hardwareDevicesOpened(openHardwareDevices)
 {
+    LeadInPlayback::install();
+
     // The saved worker count must be in place before the engine is built, because the
     // engine behaviour reads it when a playback context is created (plan 22 item 2H-B11).
     audioThreadsOverride.store(readPersistedAudioThreads(), std::memory_order_relaxed);

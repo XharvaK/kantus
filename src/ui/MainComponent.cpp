@@ -5132,6 +5132,7 @@ void MainComponent::setupSubViews()
     arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     arrangeView->onNotice = [this](const juce::String& message) { showNotice(message); };
     arrangeView->onRehearseSection = [this](int markerId) { startRehearsalForMarker(markerId); };
+    arrangeView->onPlayFrom = [this](double beat) { playFrom(beat); };
     arrangeView->onSectionSelected = [this](int markerId) {
         if (dockedSectionBandView != nullptr)
             dockedSectionBandView->setSelectedSection(markerId);
@@ -7519,6 +7520,10 @@ void MainComponent::openSectionsTab(int markerId)
             if (safeThis != nullptr)
                 safeThis->showNotice(message);
         };
+        dockedSectionBandView->onPlayFrom = [safeThis](double beat) {
+            if (safeThis != nullptr)
+                safeThis->playFrom(beat);
+        };
         dockedSectionBandView->onRehearseSection = [safeThis](int id) {
             if (safeThis != nullptr)
                 safeThis->startRehearsalForMarker(id);
@@ -8779,6 +8784,17 @@ void MainComponent::keepRehearsalLap()
     else
         showNotice("Keeping lap " + juce::String(lap) + ".");
 
+    syncFromSession();
+}
+
+void MainComponent::playFrom(double beat)
+{
+    auto& edit = session.getEdit();
+    if (session.isRecording())
+        return;
+    edit.getTransport().setPosition(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(juce::jmax(0.0, beat))));
+    if (! edit.getTransport().isPlaying())
+        session.togglePlay();
     syncFromSession();
 }
 

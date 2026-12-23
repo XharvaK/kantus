@@ -229,7 +229,9 @@ Request fade(const juce::String& s, const SongFacts& facts)
 
     const auto bars = fits(where, "(?:(first|last) )?(\\d+) bars?(?: of song)?");
     const auto range = fits(where, "bars? (\\d+) (?:to|and) (?:bar )?(\\d+)");
-    const auto places = where.isEmpty() || bars || range ? std::vector<std::size_t> {} : placesFor(where, facts);
+    // A fade at the end is over the last bars, not over all of the last section.
+    const bool atTheEnd = static_cast<bool>(fits(where, "(?:very )?end(?: of song)?"));
+    const auto places = where.isEmpty() || bars || range || atTheEnd ? std::vector<std::size_t> {} : placesFor(where, facts);
     if (juce::StringArray { "start", "beginning", "end", "very end", "ending", "end of song", "start of song", "beginning of song" }.contains(where) && places.size() != 1)
         where.clear();
     // "At the start" is the first bars, not the whole first section.

@@ -256,6 +256,11 @@ constexpr Example kUnderstood[] {
     { "use brushes", "Let Drums play with brushes" },
     { "let the bass walk", "Let Funky Bass play a walking line" },
     { "more swing on the drums", "Let Drums play with more swing" },
+    { "more groove on the drums", "Let Drums play groovier" },
+    { "make the drums bouncy", "Let Drums play bouncier" },
+    { "more groove", "Let Funky Bass play groovier" }, // the selected one
+    { "a bit funkier", "Let Funky Bass play funkier" },
+    { "it needs more bounce", "Let Funky Bass play bouncier" },
     { "change night rhodes to something softer", "Let Night Rhodes play softer" },
     { "change the drums to something jazzy", "Let Drums play jazzier" },
     { "make the bass reggae", "Let Funky Bass play reggae" },
@@ -418,6 +423,7 @@ constexpr Example kUnderstood[] {
 
 /** These need someone who understands the song, or name nothing in it. */
 constexpr const char* kLeftAlone[] {
+    "fade out before the chorus", "slow down before the chorus", "make the drums louder before the chorus", "only the drums before the chorus", "a crash on the chorus",
     "late-night deep house",
     "let the guitar be a trumpet", // which of the two
     "make the song 3 minutes long", "replace the trumpet with a violin", "let guitar 1 play the lead", "straighten the trumpet",

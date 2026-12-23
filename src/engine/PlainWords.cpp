@@ -296,7 +296,7 @@ std::vector<Track> Finder::oneName(juce::String words) const
 /** "Drums and Bass are", "Drums are", but "Bass is". */
 bool several(const juce::String& name)
 {
-    return name.endsWithIgnoreCase("s") && ! name.endsWithIgnoreCase("ss");
+    return name.endsWithIgnoreCase("s") && ! name.endsWithIgnoreCase("ss") && ! name.endsWithIgnoreCase("chorus");
 }
 
 bool several(const std::vector<Track>& tracks)
@@ -390,6 +390,15 @@ std::vector<std::size_t> placesFor(const juce::String& words, const SongFacts& f
         part = part.trim();
         if (juce::StringArray { "start", "beginning", "start of song", "beginning of song" }.contains(part) && ! facts.sections.empty()) {
             places.insert(0);
+            continue;
+        }
+        if (juce::StringArray { "end", "end of song", "last section", "last part" }.contains(part) && ! facts.sections.empty()) {
+            places.insert(facts.sections.size() - 1);
+            continue;
+        }
+        if (fits(part, "(?:every|each|all) (?:sections?|parts?)")) {
+            for (std::size_t i = 0; i < facts.sections.size(); ++i)
+                places.insert(i);
             continue;
         }
         const auto all = fits(part, "(?:every|each|all|both|all of|both of) (.+)");

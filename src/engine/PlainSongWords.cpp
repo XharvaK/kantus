@@ -1087,13 +1087,16 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
     };
 
     // Bigger or calmer.
-    static const juce::String more = "bigger|fuller|busier|stronger|heavier|wilder|more energetic|more intense|more powerful|more driving|more exciting|more epic";
+    static const juce::String more = "bigger|fuller|busier|stronger|heavier|wilder|harder|hit harder|hits harder|more energetic|more intense|more powerful|more driving|more exciting|more epic";
     static const juce::String less = "calmer|simpler|smaller|softer|sparser|lighter|gentler|emptier|less busy|less energetic|less intense|more relaxed|more intimate|more minimal|more open|more laid back";
     static const auto level = "(?:much |bit |little |lot |even |slightly )?(" + more + "|" + less + ")";
     static const auto levelIn = "(?:make |let |have )?(.+?) (?:play |plays |feel |sound |be |get )?" + level + " (?:in|during|for) (.+)";
     static const auto levelOf = "(?:make |let |have )(.+?) (?:feel |sound |be |get )?" + level;
     juce::String who, where, way;
-    if (const auto a = fits(s, levelIn.toRawUTF8())) {
+    if (const auto stripped = fits(s, "strip (?:back |down )?(.+?)(?: (?:back|down))?"); stripped && ! stripped[1].startsWith("back") && ! stripped[1].startsWith("down")) {
+        way = "calmer";
+        where = juce::StringArray { "it", "this", "things", "everything" }.contains(stripped[1]) ? juce::String("this section") : stripped[1];
+    } else if (const auto a = fits(s, levelIn.toRawUTF8())) {
         who = a[1];
         way = a[2];
         where = a[3];
@@ -1295,6 +1298,144 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
     return {};
 }
 
+namespace {
+
+struct Bars {
+    double startBeat = 0.0, endBeat = 0.0;
+    juce::String name; ///< "bar 8", "the last bar of Verse"
+};
+
+/** "bar 8", "bars 5 to 8", "the last 2 beats of the verse", "4 bars" from the playhead on. */
+std::optional<Bars> barsCalled(const juce::String& words, const SongFacts& facts)
+{
+    const auto between = [&facts](int first, int last) {
+        return Bars { facts.beatForBar(first), facts.beatForBar(last + 1), barsText(first, last) };
+    };
+    if (const auto range = fits(words, "bars? (\\d+)(?: (?:to|and|until|through) (?:bar )?(\\d+))?")) {
+        const int first = range[1].getIntValue(), last = range.has(2) ? range[2].getIntValue() : first;
+        return first >= 1 && last >= first && last < 10000 ? std::optional<Bars>(between(first, last)) : std::nullopt;
+    }
+    if (const auto part = fits(words, "(?:very )?(first|last|final) (?:(\\d+) )?(bar|beat)s?(?: (?:of|in) (.+))?")) {
+        const int count = part.has(2) ? part[2].getIntValue() : 1;
+        const double length = count * (part[3] == "bar" ? facts.beatsPerBar : 1.0);
+        double from = 0.0, to = facts.musicEndBeat;
+        juce::String where = "the song";
+        if (part.has(4) && ! isWholeSong(part[4])) {
+            const auto section = meantSection(part[4], facts, false);
+            if (! section.has_value())
+                return {};
+            from = section->startBeat;
+            to = section->endBeat;
+            where = called(*section, facts);
+        }
+        if (count < 1 || length > to - from + 0.01)
+            return {};
+        const bool first = part[1] == "first";
+        const auto name = juce::String(first ? "the first " : "the last ") + (count > 1 ? juce::String(count) + " " : juce::String()) + part[3] + (count > 1 ? "s" : "") + " of " + where;
+        return first ? Bars { from, from + length, name } : Bars { to - length, to, name };
+    }
+    if (const auto before = fits(words, "(?:(?:last )?(?:(\\d+) )?(bar|beat)s? )?(?:right |just )?before (.+)")) {
+        const auto section = meantSection(before[3], facts, false);
+        const int count = before.has(1) ? before[1].getIntValue() : 1;
+        const double length = count * (before[2] == "beat" ? 1.0 : facts.beatsPerBar);
+        if (! section.has_value() || count < 1 || section->startBeat < length - 0.01)
+            return {};
+        const auto name = juce::String("the last ") + (count > 1 ? juce::String(count) + " " : juce::String()) + (before[2] == "beat" ? "beat" : "bar") + (count > 1 ? "s" : "")
+                          + " before " + called(*section, facts);
+        return Bars { section->startBeat - length, section->startBeat, name };
+    }
+    if (const auto next = fits(words, "(?:next )?(\\d+) bars?")) {
+        const int first = facts.barForBeat(facts.playheadBeat + 0.001), count = next[1].getIntValue();
+        return count >= 1 && count <= 256 ? std::optional<Bars>(between(first, first + count - 1)) : std::nullopt;
+    }
+    return {};
+}
+
+} // namespace
+
+Request whoPlaysInBars(const juce::String& s, const SongFacts& facts)
+{
+    if (facts.beatForBar == nullptr || facts.barForBeat == nullptr)
+        return {};
+    const Finder finder(facts);
+    const auto steps = [](const std::vector<Track>& tracks, const Bars& bars, bool rests) {
+        std::vector<PlainRequest::Step> all;
+        for (const auto& track : tracks)
+            if (track.startBeat < bars.endBeat - 0.01 && track.endBeat > bars.startBeat + 0.01)
+                all.push_back({ "track.rest", object({ { "trackId", track.id }, { "startBeat", bars.startBeat }, { "endBeat", bars.endBeat }, { "rests", rests } }) });
+        return all;
+    };
+
+    // Who comes in at a bar: silent before it.
+    auto enter = fits(s, "(?:bring|let|have|make) (.+?) (?:come )?in (?:at|on|from) bar (\\d+)");
+    if (! enter)
+        enter = fits(s, "bring in (.+?) (?:at|on|from) bar (\\d+)");
+    if (! enter)
+        enter = fits(s, "(?:let |have |make )?(.+?) (?:come in|comes in|enter|enters|join|joins|start|starts|begin|begins)(?: playing)? (?:at|on|from) bar (\\d+)");
+    if (! enter)
+        enter = fits(s, "(?:no|without|keep out|leave out|wait with) (.+?) (?:until|before|till) bar (\\d+)");
+    if (enter && ! s.contains(" back ")) {
+        const auto tracks = finder.tracksFor(enter[1]);
+        const int bar = enter[2].getIntValue();
+        if (tracks.empty() || bar < 1 || bar >= 10000)
+            return {};
+        const auto names = listOf(namesOf(tracks));
+        const Bars before { 0.0, facts.beatForBar(bar), {} };
+        auto rests = steps(tracks, before, true);
+        if (rests.empty())
+            return nothingToDo(names + (several(tracks) ? " don't" : " doesn't") + " play before bar " + juce::String(bar) + " anyway.");
+        return change("Bring " + names + " in at bar " + juce::String(bar), names + (several(tracks) ? " come" : " comes") + " in at bar " + juce::String(bar) + " now.", std::move(rests));
+    }
+
+    // "Drop the bass on bar 1" wants the bass there, so "drop" takes fewer words after it.
+    juce::String who, where;
+    bool rests = true;
+    if (const auto a = fits(s, "(?:no|mute|silence|cut|skip|remove|lose|leave out|take out|without) (.+?) (?:in|during|for|on|over) (.+)")) {
+        who = a[1];
+        where = a[2];
+    } else if (const auto b = fits(s, "drop (.+?) (?:in|during|for|over) (.+)")) {
+        who = b[1];
+        where = b[2];
+    } else if (const auto c = fits(s, "(?:take|leave|keep|cut|drop|pull) (.+?) out (?:of|in|during|for|on|over) (.+)")) {
+        who = c[1];
+        where = c[2];
+    } else if (const auto d = fits(s, "(?:let |have |make )?(.+?) (?:rest|rests|pause|pauses|silent|out|off|be silent|is silent|are silent|stay silent|stays silent|stay out|stays out|"
+                                      "drop out|drops out|lay out|lays out|sit out|sits out|stop|stops) (?:in|during|for|on|over) (.+)")) {
+        who = d[1];
+        where = d[2];
+    } else if (const auto from = fits(s, "(?:no|mute|silence|cut|remove|leave out|take out|without) (.+?) from (bars? .+)")) {
+        who = from[1];
+        where = from[2];
+    } else if (const auto back = fits(s, "(?:bring|put|get|let|have|make) (.+?) (?:play |come )?(?:back )?(?:in|into|during|for|over) (.+)|(?:bring back|unmute) (.+?) (?:in|into|during|for|over) (.+)")) {
+        who = back[1] + back[3];
+        where = back[2] + back[4];
+        rests = false;
+        if (! fits(s, ".*\\b(?:play|back|unmute)\\b.*"))
+            return {};
+    }
+    // "Mute the drums before the chorus": the bar before it, when nobody says how long.
+    if (who.isEmpty() || ! barsCalled(where, facts).has_value())
+        if (const auto before = fits(s, "(?:mute|silence|cut|drop|stop|leave out|take out) (.+?) (?:for )?((?:(?:last )?(?:\\d+ )?(?:bar|beat)s? )?(?:right |just )?before .+)"
+                                        "|(?:let |have |make )?(.+?) (?:rests?|pauses?|drops? out|cuts? out|stops?|(?:is |are |be |stays? )?silent) (?:for )?((?:(?:last )?(?:\\d+ )?(?:bar|beat)s? )?(?:right |just )?before .+)")) {
+            who = before[1] + before[3];
+            where = before[2] + before[4];
+            rests = true;
+        }
+    if (who.isEmpty())
+        return {};
+    const auto bars = barsCalled(where, facts);
+    const auto tracks = finder.tracksFor(who);
+    if (! bars.has_value() || tracks.empty())
+        return {};
+    const auto names = listOf(namesOf(tracks));
+    auto all = steps(tracks, *bars, rests);
+    if (all.empty())
+        return nothingToDo(names + (several(tracks) ? " have" : " has") + " nothing to play in " + bars->name + ".");
+    if (! rests)
+        return change("Let " + names + " play in " + bars->name, names + (several(tracks) ? " play" : " plays") + " in " + bars->name + " now.", std::move(all));
+    return change("Leave " + names + " out of " + bars->name, names + (several(tracks) ? " are" : " is") + " silent in " + bars->name + " now.", std::move(all));
+}
+
 /** Sections with their music: copied, moved, played twice, or a new one between two others. */
 Request arrange(const juce::String& s, const SongFacts& facts)
 {
@@ -1324,9 +1465,9 @@ Request arrange(const juce::String& s, const SongFacts& facts)
     static const auto anotherWords = juce::String("(?:put|add|play|insert) (?:another|1 more|copy of|second) (.+?) ") + kPlace;
     static const auto againWords = juce::String("(?:put|add|play) (.+?) (?:again|once more|1 more time) ") + kPlace;
     static const auto moveWords = juce::String("(?:move|shift) (.+?) ") + kPlace;
-    static const auto newWords = juce::String("(?:put|add|start|insert|make)(?: new| empty)?(?: (\\d+) bars?)?(?: new| empty)? "
+    static const auto newWords = juce::String("(?:put|add|start|insert|make room for|make)(?: new| empty)?(?: (\\d+) bars?)?(?: new| empty)? "
                                               "(intro|verse|pre chorus|prechorus|chorus|hook|bridge|break|breakdown|build|build up|drop|solo|interlude|outro|ending)"
-                                              "(?: (\\d+))? ") + kPlace;
+                                              "(?: (\\d+))?(?: section)? ") + kPlace;
 
     for (const auto* words : { &copyWords, &anotherWords, &againWords })
         if (const auto caught = fits(s, words->toRawUTF8())) {

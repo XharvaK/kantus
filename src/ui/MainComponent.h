@@ -673,6 +673,8 @@ private:
     te::AudioTrack* resolveJamPlayer() const;
     void followJamState();
     void keepRehearsalLap();
+    /** Plays from a place in the song, wherever the play head was. */
+    void playFrom(double beat);
     void startRehearsalForMarker(int markerId);
     void updateRehearsalStrip();
     /** The one Keep: the Keep bar, Shift+R, pad 39 and Record > Keep all land here. It keeps the

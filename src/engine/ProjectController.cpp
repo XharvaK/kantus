@@ -22,6 +22,7 @@
 #include "engine/FreezeController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesPlugins.h"
+#include "engine/LeadIns.h"
 #include "engine/LegacyPlayerRegions.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/PluginHostManager.h"
@@ -680,10 +681,12 @@ void ProjectController::attachEditRevisionListener()
     editRevisionListener = std::make_unique<EditRevisionListener>(editStateRevision);
     listenedEditState = edit->state;
     listenedEditState.addListener(editRevisionListener.get());
+    leadInWatcher = std::make_unique<LeadInWatcher>(*edit);
 }
 
 void ProjectController::detachEditRevisionListener()
 {
+    leadInWatcher.reset();
     if (editRevisionListener != nullptr)
         listenedEditState.removeListener(editRevisionListener.get());
 
@@ -3642,7 +3645,7 @@ bool ProjectController::renderWavFile(const juce::File& outWav,
         // the graph back, so the task is parked for releaseOrphans() on the message thread.
         std::unique_ptr<te::Renderer::RenderTask> task;
         try {
-            task = makeRenderTask("Export WAV", RenderTracks::wholeSong(), params);
+            task = makeRenderTask("Export WAV", RenderTracks::wholeSong(), params, true);
             if (task == nullptr) {
                 tempWav.deleteFile();
                 return false;

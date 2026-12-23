@@ -54,6 +54,7 @@ struct SongFacts {
         juce::String name;
         double startBeat = 0.0;
         double endBeat = 0.0;
+        juce::StringArray leadIn {}; ///< what leads into it, by the names section.leadIn uses
     };
     struct Sound {
         juce::String id, name;

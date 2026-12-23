@@ -1,0 +1,48 @@
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+index 83e3cfb..085204b 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+@@ -1559,6 +1559,9 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
+ {
+     for (auto p : list)
+     {
++        if (EditNodeBuilder::insertStageBeforePlugin)
++            node = EditNodeBuilder::insertStageBeforePlugin (*p, std::move (node), params);
++
+         if (! params.forRendering && p->isFrozen())
+             continue;
+ 
+@@ -2056,6 +2059,9 @@ std::unique_ptr<tracktion::graph::Node> createMasterPluginsNode (Edit& edit,
+     if (! params.includeMasterPlugins)
+         return node;
+ 
++    if (EditNodeBuilder::insertStageBeforeMaster)
++        node = EditNodeBuilder::insertStageBeforeMaster (edit, std::move (node), params);
++
+     auto tempoTrack = edit.getTempoTrack();
+     auto tempoModList = tempoTrack != nullptr ? tempoTrack->getModifierList() : nullptr;
+ 
+@@ -2384,4 +2390,7 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+ std::function<std::unique_ptr<tracktion::graph::Node> (std::unique_ptr<tracktion::graph::Node>)> EditNodeBuilder::insertOptionalLastStageNode
+     = [] (std::unique_ptr<tracktion::graph::Node> input) { return input; };
+ 
++std::function<std::unique_ptr<graph::Node> (Plugin&, std::unique_ptr<graph::Node>, const CreateNodeParams&)> EditNodeBuilder::insertStageBeforePlugin;
++std::function<std::unique_ptr<graph::Node> (Edit&, std::unique_ptr<graph::Node>, const CreateNodeParams&)> EditNodeBuilder::insertStageBeforeMaster;
++
+ } // namespace tracktion::inline engine
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.h b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.h
+index b4dfda7..1644c22 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.h
+@@ -54,6 +54,11 @@ struct EditNodeBuilder
+         node which could be used to add copy-protection noise or similar.
+     */
+     static std::function<std::unique_ptr<graph::Node> (std::unique_ptr<tracktion::graph::Node>)> insertOptionalLastStageNode;
++
++    // Kantus: lets the app put a Node of its own in front of a plugin of a track, and in front
++    // of everything on the master. Both may be empty; both are called on the message thread.
++    static std::function<std::unique_ptr<graph::Node> (Plugin&, std::unique_ptr<graph::Node>, const CreateNodeParams&)> insertStageBeforePlugin;
++    static std::function<std::unique_ptr<graph::Node> (Edit&, std::unique_ptr<graph::Node>, const CreateNodeParams&)> insertStageBeforeMaster;
+ };
+ 
+ //==============================================================================

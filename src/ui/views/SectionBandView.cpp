@@ -9,6 +9,7 @@
 #include "engine/TempoGrid.h"
 #include "engine/PartWriter.h"
 #include "engine/UndoScope.h"
+#include "ui/LeadInMenu.h"
 #include "ui/TextFit.h"
 
 #include <algorithm>
@@ -166,6 +167,8 @@ struct SectionBandView::Impl final
     void movePlayheadToSection (int markerId);
     void loopSelectedSection();
     void rehearseSelectedSection();
+    void showLeadInMenu();
+    void chooseLeadIn (int markerId, int itemId);
     void applyEnergyForAll (int energy);
     void applyEnergyForPlayer (const juce::String& trackId, int energy);
     void showEnergyMenu (const juce::String& trackId, juce::Component& target);
@@ -190,7 +193,7 @@ struct SectionBandView::Impl final
     std::vector<PlayerInfo> players;
     int requestedMarkerId = 0;
     int resolvedMarkerId = 0;
-    juce::String emptyText, selectedLine, chordsLine;
+    juce::String emptyText, selectedLine, chordsLine, leadInLine, leadInObstacle;
     int litEnergy = -2;
 
     juce::String lastSignature;
@@ -203,11 +206,12 @@ struct SectionBandView::Impl final
 
     juce::TextButton loopButton { "Cycle it" };
     juce::TextButton rehearseButton { "Rehearse" };
+    juce::TextButton leadInButton { "Lead-in" };
     juce::TextButton writeAllButton { "Write every part" };
     std::array<juce::TextButton, 4> energyAllButtons;
     std::array<juce::Rectangle<int>, 4> energyAllBounds;
 
-    juce::Rectangle<int> pillsBounds, selectedLineBounds, chordsLineBounds;
+    juce::Rectangle<int> pillsBounds, selectedLineBounds, chordsLineBounds, leadInLineBounds;
     juce::Rectangle<int> loopBounds, rehearseBounds, writeAllBounds, energyAllLabelBounds;
     juce::Rectangle<int> emptyTextBounds;
 
@@ -367,7 +371,8 @@ void SectionBandView::Impl::refreshNow (bool force)
         signature << section.markerId << "," << section.name << "," << section.startBeat << ","
                   << section.endBeat << ";";
 
-    signature << "|c:";
+    const auto newLeadIn = resolved > 0 ? LeadIns::describe (session.getEdit(), resolved) : juce::String();
+    signature << "|l:" << newLeadIn << "|c:";
 
     for (const auto& chord : chords)
         signature << chord.name << "," << chord.startBeat << "," << chord.lengthBeats << ";";
@@ -393,6 +398,8 @@ void SectionBandView::Impl::refreshNow (bool force)
 
     selectedLine.clear();
     chordsLine.clear();
+    leadInLine.clear();
+    leadInObstacle.clear();
     emptyText.clear();
 
     if (sections.empty())
@@ -416,6 +423,8 @@ void SectionBandView::Impl::refreshNow (bool force)
                     names.add (chord.name);
             }
 
+            leadInLine = newLeadIn.isEmpty() ? juce::String() : "Lead-in: " + newLeadIn.substring (0, 1).toLowerCase() + newLeadIn.substring (1);
+            leadInObstacle = LeadIns::whyNot (session.getEdit(), section->markerId);
             chordsLine = names.isEmpty()
                              ? juce::String ("No chords here")
                              : juce::String ("Chords: ") + names.joinIntoString (middleDot());
@@ -499,6 +508,7 @@ void SectionBandView::Impl::updateComponents()
 
     loopButton.setVisible (haveSections);
     rehearseButton.setVisible (haveSections);
+    leadInButton.setVisible (haveSections);
     writeAllButton.setVisible (havePlayers);
 
     if (coloursDirty)
@@ -506,7 +516,7 @@ void SectionBandView::Impl::updateComponents()
         loopButton.setTooltip ("Repeat this section");
         rehearseButton.setTooltip ("Repeat this section with the players live and record every lap");
 
-        for (auto* button : { &loopButton, &rehearseButton })
+        for (auto* button : { &loopButton, &rehearseButton, &leadInButton })
         {
             button->setColour (juce::TextButton::buttonColourId,
                                NormaLookAndFeel::colour (theme.surface_raised));
@@ -526,6 +536,9 @@ void SectionBandView::Impl::updateComponents()
 
     loopButton.setEnabled (haveSections && selectedSection() != nullptr);
     rehearseButton.setEnabled (haveSections && selectedSection() != nullptr);
+    leadInButton.setEnabled (haveSections && selectedSection() != nullptr && leadInObstacle.isEmpty());
+    leadInButton.setTooltip (leadInObstacle.isNotEmpty() ? leadInObstacle
+                                                        : juce::String ("A build up, a stop or a tape stop right before this section"));
 
     // Energy for all players: lit only when every player has the same stored choice.
     litEnergy = -2;
@@ -748,6 +761,7 @@ int SectionBandView::Impl::layoutAll()
     pillsBounds = {};
     selectedLineBounds = {};
     chordsLineBounds = {};
+    leadInLineBounds = {};
     loopBounds = {};
     rehearseBounds = {};
     writeAllBounds = {};
@@ -776,6 +790,7 @@ int SectionBandView::Impl::layoutAll()
 
         loopButton.setBounds ({});
         rehearseButton.setBounds ({});
+        leadInButton.setBounds ({});
         writeAllButton.setBounds ({});
         for (auto& button : energyAllButtons)
             button.setBounds ({});
@@ -818,7 +833,14 @@ int SectionBandView::Impl::layoutAll()
     selectedLineBounds = { x, y, width, labelLine };
     y += labelLine + px (norma::core::space::s2);
     chordsLineBounds = { x, y, width, metaLine };
-    y += metaLine + px (norma::core::space::s8);
+    y += metaLine;
+    if (leadInLine.isNotEmpty())
+    {
+        y += px (norma::core::space::s2);
+        leadInLineBounds = { x, y, width, metaLine };
+        y += metaLine;
+    }
+    y += px (norma::core::space::s8);
 
     const int buttonGap = px (norma::core::space::s8);
     const int loopWidth = px (norma::core::space::s48 * 2.75f);
@@ -827,7 +849,9 @@ int SectionBandView::Impl::layoutAll()
     rehearseBounds = { x + loopWidth + buttonGap, y, rehearseWidth, controlSm };
     loopButton.setBounds (loopBounds);
     rehearseButton.setBounds (rehearseBounds);
-    writeAllBounds = rehearseBounds.translated (rehearseWidth + buttonGap, 0)
+    const auto leadInBounds = rehearseBounds.translated (rehearseWidth + buttonGap, 0);
+    leadInButton.setBounds (leadInBounds);
+    writeAllBounds = leadInBounds.translated (rehearseWidth + buttonGap, 0)
                          .withWidth (px (norma::core::space::s48 * 2.75f));
     writeAllButton.setBounds (writeAllBounds);
     y += controlSm + px (norma::core::space::s16);
@@ -968,6 +992,8 @@ void SectionBandView::Impl::paintAll (juce::Graphics& g)
     g.setFont (laf.makeFont (norma::core::text::label));
     g.setColour (NormaLookAndFeel::colour (theme.text_secondary));
     g.drawText (chordsLine, chordsLineBounds, juce::Justification::centredLeft, true);
+    if (leadInLine.isNotEmpty())
+        text_fit::drawSingleLine (g, leadInLine, leadInLineBounds, juce::Justification::centredLeft);
 
     if (players.empty())
         return;
@@ -1042,6 +1068,43 @@ void SectionBandView::Impl::rehearseSelectedSection()
 {
     if (resolvedMarkerId > 0 && view.onRehearseSection != nullptr)
         view.onRehearseSection (resolvedMarkerId);
+}
+
+void SectionBandView::Impl::showLeadInMenu()
+{
+    if (resolvedMarkerId <= 0)
+        return;
+
+    auto safeView = juce::Component::SafePointer<SectionBandView> (&view);
+    LeadInMenu::build (session.getEdit(), resolvedMarkerId)
+        .showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&leadInButton),
+                        [safeView, this, markerId = resolvedMarkerId] (int result)
+                        {
+                            if (safeView != nullptr && result != 0)
+                                chooseLeadIn (markerId, result);
+                        });
+}
+
+void SectionBandView::Impl::chooseLeadIn (int markerId, int itemId)
+{
+    auto& edit = session.getEdit();
+    if (itemId == LeadInMenu::kHearId)
+    {
+        if (const double beat = LeadInMenu::hearFrom (edit, markerId); beat >= 0.0 && view.onPlayFrom != nullptr)
+            view.onPlayFrom (beat);
+        return;
+    }
+
+    if (const auto done = LeadInMenu::choose (edit, markerId, itemId); ! done.ok)
+    {
+        if (view.onNotice != nullptr)
+            view.onNotice (done.message);
+        return;
+    }
+
+    refreshNow (true);
+    if (view.onChanged != nullptr)
+        view.onChanged();
 }
 
 void SectionBandView::Impl::writePart (const juce::String& trackId)
@@ -1311,6 +1374,10 @@ SectionBandView::SectionBandView (AudioSession& session, NormaLookAndFeel& laf)
     impl->rehearseButton.onClick = [this] { impl->rehearseSelectedSection(); };
     addAndMakeVisible (impl->rehearseButton);
 
+    impl->leadInButton.setClickingTogglesState (false);
+    impl->leadInButton.onClick = [this] { impl->showLeadInMenu(); };
+    addAndMakeVisible (impl->leadInButton);
+
     impl->writeAllButton.setClickingTogglesState (false);
     impl->writeAllButton.onClick = [this] { impl->writeAllParts(); };
     addAndMakeVisible (impl->writeAllButton);
@@ -1553,6 +1620,10 @@ void SectionBandView::clickLoopForTesting()
     if (impl->loopButton.onClick != nullptr)
         impl->loopButton.onClick();
 }
+
+juce::String SectionBandView::getLeadInLineForTesting() const { return impl->leadInLine; }
+juce::String SectionBandView::getLeadInObstacleForTesting() const { return impl->leadInObstacle; }
+void SectionBandView::chooseLeadInForTesting (int itemId) { impl->chooseLeadIn (impl->resolvedMarkerId, itemId); }
 
 void SectionBandView::clickRehearseForTesting()
 {

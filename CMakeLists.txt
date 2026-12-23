@@ -338,6 +338,8 @@ add_library(kantus_core STATIC
     src/engine/PatchLibrary.cpp
     src/engine/MarkerController.h
     src/engine/MarkerController.cpp
+    src/engine/LeadIns.cpp
+    src/engine/LeadInPlayback.cpp
     src/engine/ArrangementController.h
     src/engine/ArrangementController.cpp
     src/engine/RehearsalController.h
@@ -407,6 +409,7 @@ add_library(kantus_core STATIC
     src/ui/AskLineComponent.cpp
     src/ui/NextSteps.h
     src/ui/MagentaParts.cpp
+    src/ui/LeadInMenu.cpp
     src/ui/NextSteps.cpp
     src/ui/RecordingTempo.cpp
     src/ui/AurisCard.h
@@ -539,6 +542,7 @@ add_library(kantus_core STATIC
     src/engine/PlainReaders.h
     src/engine/PlainMixWords.cpp
     src/engine/PlainSongWords.cpp
+    src/engine/PlainLeadInWords.cpp
     src/engine/PlainPlayerWords.cpp
     src/engine/PlainMissing.cpp
     src/engine/VolumeShape.h
@@ -570,6 +574,7 @@ set(KANTUS_INSTRUMENTED_DSP_SOURCES
     src/dsp/MasterLimiterProcessor.cpp
     src/dsp/StarterInstrumentPlugin.cpp
     src/dsp/StudioFilterPlugin.cpp
+    src/dsp/LeadInStage.cpp
     src/dsp/StudioDrivePlugin.cpp
 )
 
@@ -689,6 +694,8 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveUiMainSelfTests.cpp
     src/tests/FirstStepsSelfTests.h
     src/tests/FirstStepsSelfTests.cpp
+    src/tests/LeadInSelfTests.h
+    src/tests/LeadInSelfTests.cpp
     src/tests/RecordOverSelfTests.h
     src/tests/RecordOverSelfTests.cpp
     src/tests/RoundTripSelfTests.h

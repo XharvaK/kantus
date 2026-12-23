@@ -45,7 +45,13 @@ Request moreOrFewerBars(const juce::String& s, const SongFacts& facts);
 Request moveRegions(const juce::String& s, const SongFacts& facts);
 Request section(const juce::String& s, const SongFacts& facts);
 Request whoPlays(const juce::String& typed, const juce::String& readableWords, const SongFacts& facts);
+/** The same by bars: "mute the drums in bar 8", "no bass for 4 bars", "the drums come in at bar 9". */
+Request whoPlaysInBars(const juce::String& s, const SongFacts& facts);
 Request arrange(const juce::String& s, const SongFacts& facts);
+
+// PlainLeadInWords.cpp
+/** "build up to the chorus", "stop everything for a beat before the drop", "no riser before the bridge". */
+Request leadIn(const juce::String& s, const SongFacts& facts);
 
 // PlainPlayerWords.cpp: tracks and who plays them.
 Request otherSound(const juce::String& s, const SongFacts& facts);

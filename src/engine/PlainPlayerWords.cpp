@@ -106,8 +106,9 @@ Request playDifferently(const juce::String& s, const SongFacts& facts)
         { "softer|soft|gentler|gentle|more gentle|lighter|light|more delicate|too hard|too heavy|too aggressive", "soft, gentle", "softer", "punchy, hard-hitting" },
         { "livelier|more lively|more energetic|energetic|wilder|wild|crazier|more exciting|too boring|boring", "energetic, lively", "livelier", "simple, sparse" },
         { "more melodic|melodic", "melodic", "more melodic", "" },
-        { "groovier|groovy|more groovy", "groovy", "groovier", "" },
-        { "funkier|more funky", "funky", "funkier", "" },
+        { "groovier|groovy|more groovy|more groove", "groovy", "groovier", "" },
+        { "bouncier|bouncy|more bouncy|more bounce", "bouncy", "bouncier", "" },
+        { "funkier|more funky|more funk", "funky", "funkier", "" },
         { "jazzier|more jazzy", "jazzy", "jazzier", "" },
         { "bluesier|more bluesy", "bluesy", "bluesier", "" },
         { "dreamier|more dreamy", "dreamy", "dreamier", "" },
@@ -258,6 +259,10 @@ Request playDifferently(const juce::String& s, const SongFacts& facts)
             caught = fits(s, "(?:(?:put|add|give|use) )?" + little + "(?=more )" + words + " (?:on|for|in|to|from) (.+)");
         if (caught)
             if (const auto tracks = playersCalled(caught[1]); ! tracks.empty())
+                return inManner(tracks, manner);
+        // "More groove", "a bit funkier": who is selected, or who else "it" is.
+        if (fits(s, "(?:(?:add|it needs|needs) )?" + little + "(?=more |[a-z]+ier$)" + words))
+            if (const auto tracks = playersCalled("it"); ! tracks.empty())
                 return inManner(tracks, manner);
         // "Use brushes": whoever that is for.
         if (juce::String(manner.style).contains("played with") || juce::String(manner.style).contains("side stick")) {

@@ -20,6 +20,7 @@ namespace kantus {
 
 namespace te = tracktion;
 
+class LeadInWatcher;
 class PluginHostManager;
 class TrimPlugin;
 
@@ -729,6 +730,7 @@ private:
         (plan 22 item E-05). Message thread only. */
     class EditRevisionListener;
     std::unique_ptr<EditRevisionListener> editRevisionListener;
+    std::unique_ptr<LeadInWatcher> leadInWatcher;
     // The tree the listener was added to. Held by value, so detaching never reads an Edit that
     // was destroyed before this controller (some tests reset the Edit first).
     juce::ValueTree listenedEditState;

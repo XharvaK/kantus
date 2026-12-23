@@ -18,6 +18,7 @@ Doc describes a song or a mood ("something slow and warm for a rainy evening", "
 - **Another key:** `song.transpose`. **Other chords:** `chord.write` over the old ones, or `chord.repeat` for the rest of the song.
 - **Longer or shorter:** `bars.insert`, `bars.delete` and `bars.copy`, or the `section.*` commands for whole sections.
 - **Something new in the chorus only:** `live.band` with `mode: add` and `onlyIn`, such as claps.
+- **The way into a chorus:** `section.leadIn` on the section it leads into: `buildUp: -1` builds up over the two bars before it, `stop: 1` silences the last beat, and `playsThrough` names who plays on, such as the vocals. One or two in a song say more than one before every section.
 - **An ending:** `level.fade` over the last four or eight bars.
 
 Then one `live.write` with `changed: true` writes just the bars that no longer fit. Everything else stays as Doc knows it.

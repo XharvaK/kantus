@@ -1,6 +1,7 @@
 #include "engine/RenderThreading.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/LeadInPlayback.h"
 
 #include <atomic>
 #include <memory>
@@ -109,10 +110,11 @@ juce::Array<te::Track*> RenderTracks::findWithSources(te::Edit& edit, juce::Arra
 }
 
 std::unique_ptr<te::Renderer::RenderTask> makeRenderTask(const juce::String& name, const RenderTracks& tracks,
-                                                         te::Renderer::Parameters params)
+                                                         te::Renderer::Parameters params, bool playLeadIns)
 {
     std::unique_ptr<te::Renderer::RenderTask> task;
     const auto build = [&] {
+        const LeadInPlayback::ScopedInRender leadIns(playLeadIns);
         const auto found = tracks.findWithSources(*params.edit, params.tracksToProcessWhileMuted);
         if (found.isEmpty())
             return;

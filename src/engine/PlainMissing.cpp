@@ -24,7 +24,7 @@ bool readsWith(const SongFacts& facts, const SentenceReader& read)
 juce::String addMissingSection(const juce::String& s, SongFacts& facts)
 {
     Caught caught;
-    for (const auto* one : { "intro", "verse", "pre chorus", "prechorus", "chorus", "hook", "bridge", "breakdown", "interlude", "outro", "ending" }) {
+    for (const auto* one : { "intro", "verse", "pre chorus", "prechorus", "chorus", "hook", "bridge", "breakdown", "interlude", "outro", "ending", "drop", "break" }) {
         // "Intro 8 bars" is no eighth intro.
         const auto found = fits(s, ".*?\\b(?:(first|second|third|fourth|1st|2nd|3rd|4th|last) )?(" + juce::String(one) + ")(?:e?s)?(?: (\\d)(?! bars?))?\\b.*");
         if (found && ! Finder(facts).sectionFor(found[1] + (found.has(1) ? " " : "") + found[2] + (found.has(3) ? " " + found[3] : juce::String())).has_value()) {

@@ -72,6 +72,12 @@ struct SongPicture {
     std::vector<Mark> tempos;
     std::vector<Mark> signatures;
     std::vector<Mark> sections;
+    /** What leads into a section, by the section's id. */
+    struct LeadIn {
+        juce::String section, words; ///< "Chorus", "Snare roll over 2 bars"
+        double startBeat = 0.0, endBeat = 0.0;
+    };
+    std::map<int, LeadIn> leadIns;
     std::vector<Mark> chords;
     float masterDb = 0.0f;
 
@@ -126,6 +132,7 @@ private:
     bool tempoTouched = false;
     bool signatureTouched = false;
     bool sectionsTouched = false;
+    bool leadInsTouched = false;
     bool chordsTouched = false;
     bool masterTouched = false;
 };

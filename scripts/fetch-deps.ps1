@@ -251,6 +251,11 @@ $patches = @(
     },
     @{
         Dep = "tracktion_engine"
+        File = "tracktion-app-stages.patch"
+        Why = "a stage behind each track's effects and one before the master play the lead-ins"
+    },
+    @{
+        Dep = "tracktion_engine"
         File = "tracktion-offset-across-tempo.patch"
         Why = "a region that was cut or trimmed past a tempo change plays the beats it shows"
     }

@@ -35,7 +35,7 @@ private:
     fills in `params.tracksToDo`. Null when none of them is in the song any more, or when this thread
     is asked to exit. */
 std::unique_ptr<te::Renderer::RenderTask> makeRenderTask(const juce::String& name, const RenderTracks& tracks,
-                                                         te::Renderer::Parameters params);
+                                                         te::Renderer::Parameters params, bool playLeadIns = false);
 
 /** Holds a te::Edit::ScopedRenderStatus that is acquired and released on the message thread.
     Tracktion frees the live playback context while a render runs, which must happen on the

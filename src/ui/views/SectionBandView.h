@@ -26,8 +26,8 @@ namespace te = tracktion;
         fill. A click selects the section; a double-click also moves the playhead to its
         start.
       - The selected section's line: "<Name>, bars <a>-<b>", then "Chords: Am . F . C . G"
-        (or "Chords: No chords"), then "Cycle it", "Rehearse" and "Write every part", which
-        asks every player that plays here for a part (PartWriter) and reads "Stop Writing"
+        (or "Chords: No chords") and what leads into it, when something does, then "Cycle it",
+        "Rehearse", "Lead-in" with its menu and "Write every part", which asks every player that plays here for a part (PartWriter) and reads "Stop Writing"
         while any is on its way.
       - "Everyone:" and a four-button segment Auto | Low | Med | High. No button
         is lit while the players differ.
@@ -63,6 +63,8 @@ public:
     std::function<void (const juce::String&)> onNotice;
     /** Rehearse asks the host to start the section's rehearsal (the section menu's path). */
     std::function<void (int markerId)> onRehearseSection;
+    /** Hear It in the Lead-in menu asks the host to play from this beat. */
+    std::function<void (double beat)> onPlayFrom;
 
     //==============================================================================================
     // Test seams (live-ui)
@@ -91,6 +93,10 @@ public:
     void clickWriteAllForTesting();
     void clickLoopForTesting();
     void clickRehearseForTesting();
+    juce::String getLeadInLineForTesting() const;
+    /** Why the Lead-in button is off, or empty. */
+    juce::String getLeadInObstacleForTesting() const;
+    void chooseLeadInForTesting (int itemId);
 
 private:
     void visibilityChanged() override;

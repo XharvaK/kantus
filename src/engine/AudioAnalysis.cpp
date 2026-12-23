@@ -2,6 +2,7 @@
 
 #include "dsp/MasteringChain.h"
 #include "engine/AudioSession.h"
+#include "engine/LeadInPlayback.h"
 #include "engine/ProjectController.h"
 #include "engine/RenderThreading.h"
 #include "engine/TrackStacks.h"
@@ -693,6 +694,7 @@ bool renderTrackInMemory(te::Edit& edit,
             cnp.allowClipSlots = edit.engine.getEngineBehaviour().areClipSlotsEnabled();
             cnp.tracksToProcessWhileMuted = sourceIds;
             const mastering_chain::ScopedLeaveOut leaveOut(withoutMastering);
+            const LeadInPlayback::ScopedInRender leadIns(useMasterPlugins);
             graphNode = te::createNodeForEdit(edit, cnp);
         }, cancelFlag) || graphNode == nullptr)
     {
@@ -887,7 +889,7 @@ bool renderTrackToFile(te::Edit& edit,
     bool cancelled = false;
     juce::String taskError;
     try {
-        auto task = makeRenderTask("Kantus measure", tracks, params);
+        auto task = makeRenderTask("Kantus measure", tracks, params, useMasterPlugins);
         if (task == nullptr)
             return false;
         task->setCancellationCheck([&shouldAbort] { return shouldAbort && shouldAbort(); });

@@ -1629,7 +1629,7 @@ void testSectionContextMenu(AudioSession& session, const CheckFn& check)
                 namesAtZero, sawSeparator, splitEnabledAtZero);
 
     bool ok = namesAtZero == juce::StringArray { "New Section Before", "Repeat Section", "Split at Playhead",
-                                                 "Go to Section", "Cycle Section", "Add Marker Here",
+                                                 "Lead-In", "Go to Section", "Cycle Section", "Add Marker Here",
                                                  "Clear Section" }
               && sawSeparator
               && ! splitEnabledAtZero;

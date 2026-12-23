@@ -32,6 +32,7 @@
 #include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 #include "ui/AutomationModeMenu.h"
+#include "ui/LeadInMenu.h"
 #include "ui/TextFit.h"
 #include "ui/TrackColours.h"
 
@@ -146,6 +147,7 @@ constexpr float kAlphaMutedFill = 0.55f;
 constexpr float kAlphaMutedWave = 0.40f;
 const char* const kSilentWord = "Silent";        // in the lane of a player, where it rests
 constexpr float kAlphaSilentTrackVeil = 0.62f;   // over the regions of a track that makes no sound now
+constexpr float kAlphaLeadIn = 0.24f;            // the wedge of a lead-in on the section before
 constexpr float kAlphaWaveform = 0.88f;
 constexpr float kAlphaFadeVeil = 0.35f;
 constexpr float kAlphaTakeDim = 0.14f;
@@ -2901,6 +2903,8 @@ juce::PopupMenu ArrangeTimelineComponent::buildArrangementSectionMenu(int marker
     }
     if (onShowBandForSection != nullptr)
         menu.addItem(14, "How the Players Play Here");
+    menu.addSubMenu("Lead-In", LeadInMenu::build(*edit, markerId), LeadIns::whyNot(*edit, markerId).isEmpty(), juce::Image(),
+                    ! LeadIns::get(*edit, markerId).isEmpty());
     menu.addSeparator();
     menu.addItem(15, "Go to Section");
     menu.addItem(16, "Cycle Section");
@@ -3026,6 +3030,23 @@ void ArrangeTimelineComponent::handleArrangementSectionMenuResult(int markerId, 
     if (itemId == 5) {
         if (onRehearseSection)
             onRehearseSection(markerId);
+        return;
+    }
+
+    if (itemId == LeadInMenu::kHearId) {
+        if (const double beat = LeadInMenu::hearFrom(*edit, markerId); beat >= 0.0 && onPlayFrom)
+            onPlayFrom(beat);
+        return;
+    }
+
+    if (LeadInMenu::isItem(itemId)) {
+        if (const auto done = LeadInMenu::choose(*edit, markerId, itemId); ! done.ok) {
+            if (onNotice)
+                onNotice(done.message);
+        } else if (onEditChanged) {
+            onEditChanged();
+        }
+        repaint();
         return;
     }
 
@@ -6661,6 +6682,8 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         }
     }
 
+    const auto leadIns = LeadIns::places(*edit); // once for all the rows
+
     // Row content and dividers sit above the zebra, so clips and marker chips
     // stay crisp while the lane backgrounds keep alternating.
     for (std::size_t idx = 0; idx < rowCount; ++idx) {
@@ -6734,6 +6757,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
                 g.setColour(NormaLookAndFeel::colour(t.surface_base).withAlpha(kAlphaSilentTrackVeil));
                 g.fillRect(laneRect);
             }
+            paintLeadInStops(g, leadIns, *audioTrack, laneRect);
 
             paintLaneNotes(g, *audioTrack, laneRect);
             paintLiveRecordingClip(g, *audioTrack, laneRect);
@@ -8361,6 +8385,7 @@ void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
         }
     }
 
+    paintLeadIns(g, laneRect);
     paintSongVolume(g, laneRect);
 
     // The names last, so a fade never dims them.
@@ -8396,6 +8421,104 @@ void ArrangeTimelineComponent::paintArrangementLane(juce::Graphics& g,
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(laneRect.getX(), laneRect.getBottom() - px(kBorderW),
                laneRect.getWidth(), px(kBorderW));
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getLeadInBounds(int markerId) const
+{
+    if (edit != nullptr)
+        for (const auto& place : LeadIns::places(*edit))
+            if (place.markerId == markerId)
+                return getArrangementSectionRect(place.from(), place.target);
+    return {};
+}
+
+juce::String ArrangeTimelineComponent::getTooltip()
+{
+    return getTooltipAt(getMouseXYRelative());
+}
+
+juce::String ArrangeTimelineComponent::getTooltipAt(juce::Point<int> position) const
+{
+    if (edit == nullptr || ! timelineBounds.contains(position) || ! isOnSectionBlocks(position.y))
+        return {};
+    for (const auto& place : LeadIns::places(*edit))
+        if (getArrangementSectionRect(place.from(), place.target).contains(position))
+            if (const auto* section = MarkerController::findMarker(*edit, place.markerId))
+                return "Into " + section->getName() + ": " + LeadIns::describe(*edit, place.markerId);
+    return {};
+}
+
+void ArrangeTimelineComponent::paintLeadIns(juce::Graphics& g, juce::Rectangle<int> laneRect)
+{
+    const auto& t = laf.theme();
+    const auto clip = laneRect.reduced(0, px(kSpace2)).getIntersection(timelineBounds.withY(laneRect.getY()).withHeight(laneRect.getHeight()));
+    const auto font = laf.makeFont(norma::core::text::label);
+
+    for (const auto& place : LeadIns::places(*edit)) {
+        const auto whole = getArrangementSectionRect(place.from(), place.target);
+        if (! whole.intersects(clip))
+            continue;
+
+        const juce::Graphics::ScopedSaveState state(g);
+        g.reduceClipRegion(clip);
+        const auto top = static_cast<float>(whole.getY()), bottom = static_cast<float>(whole.getBottom());
+        const float end = beatToX(place.end()), target = beatToX(place.target) - kBorderW;
+
+        // A build up opens like a crescendo, a tape stop closes.
+        double build = -1.0;
+        for (const double start : { place.roll, place.sweep, place.swell })
+            if (start >= 0.0)
+                build = build < 0.0 ? start : std::min(build, start);
+        g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(kAlphaLeadIn));
+        if (build >= 0.0) {
+            juce::Path wedge;
+            wedge.addTriangle(beatToX(build), bottom, end, top, end, bottom);
+            g.fillPath(wedge);
+        }
+        if (place.tape >= 0.0) {
+            juce::Path wedge;
+            wedge.addTriangle(beatToX(place.tape), top, beatToX(place.tape), bottom, end, bottom);
+            g.fillPath(wedge);
+        }
+        if (place.stop >= 0.0) {
+            g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+            g.fillRect(juce::Rectangle<float>::leftTopRightBottom(end, top, target, bottom));
+        }
+
+        // Its name, at the end of it and only where it leaves the section's own name alone.
+        const auto word = LeadInMenu::shortName(place.leadIn);
+        const float width = std::ceil(text_fit::widthOf(font, word));
+        const float right = (place.from() < place.end() ? end : target) - kSpace4;
+        const auto label = juce::Rectangle<float>(right - width, top, width, bottom - top).getSmallestIntegerContainer();
+        const auto blocks = ArrangementController::getSections(*edit);
+        const auto before = std::find_if(blocks.begin(), blocks.end(), [&place](const auto& section) {
+            return section.startBeat < place.target - kBeatEpsilon && section.endBeat > place.target - kBeatEpsilon * 2.0;
+        });
+        const float nameEnd = before != blocks.end() ? std::max(beatToX(before->startBeat), static_cast<float>(clip.getX())) + kSpace4
+                                                           + text_fit::widthOf(font, before->name)
+                                                     : static_cast<float>(clip.getX());
+        if (static_cast<float>(label.getX()) >= std::max(nameEnd + kSpace8, beatToX(place.from()))) {
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.setFont(font);
+            g.drawText(word, label, juce::Justification::centredRight, false);
+        }
+    }
+}
+
+void ArrangeTimelineComponent::paintLeadInStops(juce::Graphics& g, const std::vector<LeadIns::Place>& places, const te::AudioTrack& track,
+                                                juce::Rectangle<int> laneRect)
+{
+    if (ProjectController::isAuxBusTrack(track))
+        return;
+    for (const auto& place : places) {
+        const auto& through = place.leadIn.playsThrough;
+        if (place.stop < 0.0 || std::find(through.begin(), through.end(), track.itemID) != through.end())
+            continue;
+        g.setColour(NormaLookAndFeel::colour(laf.theme().surface_base).withAlpha(kAlphaSilentTrackVeil));
+        g.fillRect(juce::Rectangle<float>::leftTopRightBottom(beatToX(place.stop), static_cast<float>(laneRect.getY()), beatToX(place.target),
+                                                              static_cast<float>(laneRect.getBottom()))
+                       .getIntersection(timelineBounds.toFloat()));
+    }
 }
 
 void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
