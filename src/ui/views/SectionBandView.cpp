@@ -872,7 +872,10 @@ int SectionBandView::Impl::layoutAll()
     // 4. One row per Komites player.
     const int rowGap = px (norma::core::space::s4);
     const int tacetWidth = px (norma::core::space::s16 * 3.5f);
-    const int energyWidth = px (norma::core::space::s16 * 6.5f);
+    // The longest words it can say, so that it stays as wide while they change.
+    const int energyWidth = static_cast<int> (std::ceil (text_fit::widthOf (laf.makeFont (norma::core::text::label),
+                                                                           ui::energyButtonText (1, {}).replace ("Medium", "Auto (Medium)"))))
+                          + 2 * px (norma::core::space::s8);
     const int writeWidth = px (norma::core::space::s48 * 2.0f); // fits "Writing 100 %"
     const int nameColumnWidth = px (norma::core::space::s48 * 3.0f);
     const int badgeWidth = px (norma::core::space::s48 * 1.25f);

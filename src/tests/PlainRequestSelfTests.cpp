@@ -106,6 +106,20 @@ constexpr Example kUnderstood[] {
     { "verse 2 at bar 17", "Start the section \"Verse 2\" at bar 17" },
     { "new bridge at bar 29", "Start the section \"Bridge\" at bar 29" },
     { "put an outro after the last verse", "Start the section \"Outro\" at bar 29" },
+    // Sections with their music; "the verse" is the one at the playhead, or the first.
+    { "copy the verse after the chorus", "Copy Verse (bar 5) after Chorus" },
+    { "copy the chorus to the end", "Copy Chorus to the end" },
+    { "add another chorus at the end", "Copy Chorus to the end" },
+    { "play the chorus again at the end of the song", "Copy Chorus to the end" },
+    { "repeat the second verse before the chorus", "Copy Verse (bar 21) before Chorus" },
+    { "move the intro to the end", "Move Intro to the end" },
+    { "move the chorus before the first verse", "Move Chorus before Verse (bar 5)" },
+    { "play the chorus twice", "Play Chorus twice" },
+    { "duplicate the intro", "Play Intro twice" },
+    { "put a bridge after the chorus", "Make room for Bridge, 8 bars, after Chorus" },
+    { "add a 4 bar break before the chorus", "Make room for Break, 4 bars, before Chorus" },
+    { "add a new four bar pre-chorus before the chorus", "Make room for Pre chorus, 4 bars, before Chorus" },
+    { "rename the chorus to Big Hook", "Rename Chorus at bar 13 to Big Hook" },
     { "rename the drums to Big Kit", "Rename Drums to Big Kit" },
     { "call it Low End", "Rename Funky Bass to Low End" },
     { "make me a chill beat", "Add Magenta drums, chill" },
@@ -135,10 +149,10 @@ constexpr const char* kLeftAlone[] {
     "change night rhodes to something softer",
     "make the chorus feel bigger", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
     "make the drums play half time in the verse", "tempo 900", "loop the bridge", "what key is this in",
-    "why does the mix sound muddy", "copy the verse after the chorus", "louder", "the guitar", "drums", "make it better",
+    "why does the mix sound muddy", "copy the bridge after the chorus", "copy the verse", "louder", "the guitar", "drums", "make it better",
     "turn the guitar down", "add chorus to the trumpet", "write lyrics about rain", "go to the bridge", "chord", "am", "add", "a bad cafe",
     "add a bass that follows the trumpet", "chords for a sad song", "chords Am F in the bridge", "a b",
-    "delete the drums", "put a bridge after the chorus",
+    "delete the drums", "put the chorus after the intro", "move the chorus after the trumpet", "copy the drums to the end",
 };
 
 juce::String chordAt(const tracktion::Edit& edit, double beat)
@@ -277,6 +291,25 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
            MarkerController::getSectionMarkers(edit).size() == 1 && edit.getTransport().looping
                && juce::approximatelyEqual(tempoGrid::beatForBarNumber(edit.tempoSequence, 5),
                                            edit.tempoSequence.toBeats(edit.getTransport().getLoopRange().getStart()).inBeats()));
+
+    const auto sectionsNow = [&edit] {
+        juce::StringArray result;
+        for (const auto& section : MarkerController::getSectionMarkers(edit))
+            result.add(section.name + " " + juce::String(tempoGrid::barNumberForBeat(edit.tempoSequence, section.startBeat)));
+        return result.joinIntoString(", ");
+    };
+    say("start the chorus at bar 13");
+    before = undoSteps();
+    say("put a 4 bar bridge after the verse");
+    report("room for a new section opens where it was asked for, as one undo step (" + sectionsNow() + ")",
+           sectionsNow() == "Verse 5, Bridge 13, Chorus 17" && undoSteps() == before + 1);
+    before = undoSteps();
+    say("copy the bridge to the end");
+    report("a section is copied by name (" + sectionsNow() + ")",
+           sectionsNow() == "Verse 5, Bridge 13, Chorus 17, Bridge 25" && undoSteps() == before + 1);
+    say("undo");
+    say("undo");
+    report("undo takes them back one at a time (" + sectionsNow() + ")", sectionsNow() == "Verse 5, Chorus 13");
 
     before = undoSteps();
     say("make me a funky beat at 96 bpm");

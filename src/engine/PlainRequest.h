@@ -66,7 +66,7 @@ struct SongFacts {
 struct PlainRequest {
     struct Step {
         /** A command of the CommandService, or of the CommandRegistry when `isMenuCommand`. In
-            `args`, the text "$new" stands for the track that the step before made. */
+            `args`, the text "$new" stands for the track or section that a step before made. */
         juce::String id;
         juce::var args;
         bool isMenuCommand = false;

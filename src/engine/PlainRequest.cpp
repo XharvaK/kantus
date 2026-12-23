@@ -759,6 +759,112 @@ Request section(const juce::String& s, const SongFacts& facts)
                   { { "marker.add", object({ { "name", name }, { "kind", "section" }, { "bar", bar } }) } });
 }
 
+/** Sections with their music: copied, moved, played twice, or a new one between two others. */
+Request arrange(const juce::String& s, const SongFacts& facts)
+{
+    if (facts.sections.empty())
+        return {};
+    const Finder finder(facts);
+
+    // With two of one name, the bar tells which.
+    const auto called = [&facts](const Section& section) {
+        const auto same = std::count_if(facts.sections.begin(), facts.sections.end(),
+                                        [&](const Section& other) { return nameWords(other.name) == nameWords(section.name); });
+        return same > 1 ? section.name + " (bar " + juce::String(facts.barForBeat(section.startBeat)) + ")" : section.name;
+    };
+
+    // The one people mean: where the playhead is, or the first of that name.
+    const auto meant = [&](const juce::String& words) -> std::optional<Section> {
+        auto found = finder.sectionFor(words);
+        if (found.has_value() && ! fits(words, "(?:first|second|third|fourth|last|next|this|1st|2nd|3rd|4th) .+|.+ \\d+")) {
+            std::optional<Section> first;
+            for (const auto& section : facts.sections) {
+                if (! containsAll(nameWords(section.name), nameWords(words)))
+                    continue;
+                if (facts.playheadBeat >= section.startBeat - 0.001 && facts.playheadBeat < section.endBeat - 0.001)
+                    return section;
+                if (! first.has_value())
+                    first = section;
+            }
+            return first.has_value() ? first : found;
+        }
+        return found;
+    };
+
+    // A place between two sections: the id of the one that follows it, 0 at the end of the song.
+    struct Place {
+        int before = 0;
+        juce::String says;
+    };
+    const auto placeOf = [&](const juce::String& side, const juce::String& neighbour, const juce::String& edge) -> std::optional<Place> {
+        if (edge.isNotEmpty())
+            return edge == "end" ? Place { 0, "to the end" } : Place { facts.sections.front().id, "to the start" };
+        const auto found = meant(neighbour);
+        if (! found.has_value())
+            return {};
+        if (side == "before")
+            return Place { found->id, "before " + called(*found) };
+        const auto here = std::find_if(facts.sections.begin(), facts.sections.end(), [&](const Section& other) { return other.id == found->id; });
+        return Place { std::next(here) == facts.sections.end() ? 0 : std::next(here)->id, "after " + called(*found) };
+    };
+    constexpr const char* kPlace = "(?:right )?(?:(?:to )?(after|before) (.+)|(?:to|at|for|as) (?:very )?(end|start|beginning)(?: of song)?)";
+    static const auto copyWords = juce::String("(?:copy|duplicate|repeat) (.+?) ") + kPlace;
+    static const auto anotherWords = juce::String("(?:put|add|play|insert) (?:another|1 more|copy of|second) (.+?) ") + kPlace;
+    static const auto againWords = juce::String("(?:put|add|play) (.+?) (?:again|once more|1 more time) ") + kPlace;
+    static const auto moveWords = juce::String("(?:move|shift) (.+?) ") + kPlace;
+    static const auto newWords = juce::String("(?:put|add|start|insert|make)(?: new| empty)?(?: (\\d+) bars?)?(?: new| empty)? "
+                                              "(intro|verse|pre chorus|prechorus|chorus|hook|bridge|break|breakdown|build|build up|drop|solo|interlude|outro|ending)"
+                                              "(?: (\\d+))? ") + kPlace;
+
+    for (const auto* words : { &copyWords, &anotherWords, &againWords })
+        if (const auto caught = fits(s, words->toRawUTF8())) {
+            const auto what = meant(caught[1]);
+            const auto place = placeOf(caught[2], caught[3], caught[4]);
+            if (! what.has_value() || ! place.has_value())
+                return {};
+            return change("Copy " + called(*what) + " " + place->says, what->name + " is " + place->says.replace("to the", "at the") + " as well now.",
+                          { { "section.copy", object({ { "markerId", what->id }, { "beforeMarkerId", place->before } }) } });
+        }
+
+    if (const auto caught = fits(s, moveWords.toRawUTF8())) {
+        const auto what = meant(caught[1]);
+        const auto place = placeOf(caught[2], caught[3], caught[4]);
+        if (! what.has_value() || ! place.has_value() || place->before == what->id)
+            return {};
+        return change("Move " + called(*what) + " " + place->says, what->name + " is " + place->says.replace("to the", "at the") + " now.",
+                      { { "section.move", object({ { "markerId", what->id }, { "beforeMarkerId", place->before } }) } });
+    }
+
+    auto twice = fits(s, "(?:play|repeat|do) (.+?) (?:twice|2 times)");
+    if (! twice)
+        twice = fits(s, "(?:double|duplicate) (.+)");
+    if (twice) {
+        const auto what = meant(twice[1]);
+        if (! what.has_value())
+            return {};
+        return change("Play " + called(*what) + " twice", what->name + " is twice as long now, with its music repeated.",
+                      { { "section.double", object({ { "markerId", what->id } }) } });
+    }
+
+    if (const auto caught = fits(s, newWords.toRawUTF8())) {
+        const auto place = placeOf(caught[4], caught[5], caught[6]);
+        const auto name = capital(caught[2]) + (caught.has(3) ? " " + caught[3] : juce::String());
+        // "Put the chorus after the bridge" may mean the chorus that is there.
+        if (! place.has_value()
+            || std::any_of(facts.sections.begin(), facts.sections.end(),
+                           [&](const Section& other) { return nameWords(other.name) == nameWords(name); }))
+            return {};
+        const int bars = caught.has(1) ? caught[1].getIntValue() : 8;
+        if (bars < 1 || bars > 64)
+            return {};
+        return change("Make room for " + name + ", " + juce::String(bars) + (bars == 1 ? " bar" : " bars") + ", " + place->says.replace("to the", "at the"),
+                      name + " is there, " + juce::String(bars) + (bars == 1 ? " empty bar." : " empty bars."),
+                      { { "section.insert", object({ { "beforeMarkerId", place->before }, { "lengthBeats", bars * facts.beatsPerBar } }) },
+                        { "marker.rename", object({ { "markerId", "$new" }, { "name", name } }) } });
+    }
+    return {};
+}
+
 Request rename(const juce::String& typed, const juce::String& s, const SongFacts& facts)
 {
     const auto caught = fits(s, "(?:rename|call|name) (.+?)(?: (?:to|as))? (.+)");
@@ -768,12 +874,16 @@ Request rename(const juce::String& typed, const juce::String& s, const SongFacts
         const auto parts = fits(s, pattern);
         if (! parts)
             continue;
-        const auto tracks = Finder(facts).tracksFor(parts[1]);
-        if (tracks.size() != 1)
-            return {};
         // The new name keeps its capitals.
         const auto last = juce::jmax(0, typed.length() - parts[2].length());
         auto name = typed.substring(last).equalsIgnoreCase(parts[2]) ? typed.substring(last) : parts[2];
+        const auto tracks = Finder(facts).tracksFor(parts[1]);
+        if (const auto section = Finder(facts).sectionFor(parts[1]); tracks.empty() && section.has_value())
+            return change("Rename " + section->name + " at bar " + juce::String(facts.barForBeat(section->startBeat)) + " to " + capital(name),
+                          "It is called " + capital(name) + " now.",
+                          { { "marker.rename", object({ { "markerId", section->id }, { "name", capital(name) } }) } });
+        if (tracks.size() != 1)
+            return {};
         return change("Rename " + tracks[0].name + " to " + capital(name), "It is called " + capital(name) + " now.",
                       { { "track.rename", object({ { "trackId", tracks[0].id }, { "name", capital(name) } }) } });
     }
@@ -1142,6 +1252,8 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         return request;
     if (auto request = section(s, facts))
         return request;
+    if (auto request = arrange(s, facts))
+        return request;
     if (auto request = pan(s, facts))
         return request;
     if (auto request = muteOrSolo(s, facts))
@@ -1179,14 +1291,17 @@ juce::String PlainRequest::run(AudioSession& session, const std::function<bool(c
                 problem = "This does not work right now.";
         } else {
             auto args = step.args.clone();
-            if (args["trackId"].toString() == "$new")
-                setProp(args, "trackId", made);
+            for (const auto* id : { "trackId", "markerId" })
+                if (args[id].toString() == "$new")
+                    setProp(args, id, made);
             CommandService service(session);
             const auto result = service.execute(step.id, args, {}, std::nullopt, false, true);
             if (result.status == "rejected" || result.status == "needs_confirmation")
                 problem = result.errorMessage.isNotEmpty() ? result.errorMessage : juce::String("This does not work right now.");
             if (step.id == "track.create")
                 made = result.readback["trackId"];
+            else if (step.id == "section.insert")
+                made = result.readback["markerId"];
         }
         if (problem.isNotEmpty())
             break;
