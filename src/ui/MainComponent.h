@@ -197,6 +197,7 @@ public:
     void toggleRightPane();
     void showScreensetsMenu();
     void showUndoHistoryWindow();
+    void toggleCycle();
 
     /** Applies a Norma appearance to every window and colour this component owns. */
     void applyAppearance(Appearance newAppearance);

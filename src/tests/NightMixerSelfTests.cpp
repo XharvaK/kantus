@@ -1019,6 +1019,44 @@ void runNightMixerSelfTests(AudioSession& session,
         check("U3-03 a ten-step folder pan drag is one undo step", ok);
     }
 
+    // A knob or a fader moved with the arrow keys has an undo step of its own.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& e = *edit;
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), e);
+        NormaLookAndFeel laf;
+
+        auto* track = pc.addAudioTrack("Keys");
+        juce::StringArray said;
+        if (track != nullptr) {
+            ChannelStripComponent strip(e, host, pc, laf, false);
+            strip.setTrack(track);
+            strip.setBounds(0, 0, 180, 640);
+            const std::function<void(juce::Component&)> nudge = [&](juce::Component& parent) {
+                for (auto* child : parent.getChildren()) {
+                    if (auto* slider = dynamic_cast<juce::Slider*>(child); slider != nullptr && slider->getWantsKeyboardFocus()) {
+                        e.getUndoManager().clearUndoHistory();
+                        e.getUndoManager().beginNewTransaction("Rename Track");
+                        track->setName(track->getName() + "s");
+                        const auto before = slider->getValue();
+                        slider->keyPressed(juce::KeyPress(juce::KeyPress::leftKey));
+                        slider->keyPressed(juce::KeyPress(juce::KeyPress::rightKey));
+                        slider->keyPressed(juce::KeyPress(juce::KeyPress::leftKey));
+                        said.add((slider->getValue() != before ? "" : "stood still: ")
+                                 + e.getUndoManager().getUndoDescriptions().joinIntoString(", "));
+                    }
+                    nudge(*child);
+                }
+            };
+            nudge(strip);
+        }
+        const auto line = said.joinIntoString(" | ");
+        check("Slider_KeysMakeUndoStepsOfTheirOwn (" + line + ")",
+              said.size() == 2 && line.contains("Adjust Pan, Adjust Pan, Adjust Pan, Rename Track")
+                  && line.contains("Adjust Volume, Adjust Volume, Adjust Volume, Rename Track"));
+    }
+
     // U3-04: a click-only toggle is its own undo step instead of joining the insert.
     {
         auto edit = te::Edit::createSingleTrackEdit(session.getEngine());

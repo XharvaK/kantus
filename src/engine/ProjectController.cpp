@@ -3928,8 +3928,15 @@ void ProjectController::cancelAndWaitForExport()
 bool ProjectController::undo()
 {
     const ScopedMessageTask task("undo");
-    if (edit == nullptr || !edit->getUndoManager().canUndo())
+    if (! canUndo())
         return false;
+
+    if (edit->getTransport().isRecording() && endRecording) {
+        const auto before = undo::makeHistoryPositionSignature(edit->getUndoManager());
+        endRecording();
+        if (undo::makeHistoryPositionSignature(edit->getUndoManager()) == before)
+            return true; // nothing was recorded, and what came before stays
+    }
 
     undo::step(*edit, [this] { edit->undo(); return true; });
     return true;
@@ -3938,7 +3945,7 @@ bool ProjectController::undo()
 bool ProjectController::redo()
 {
     const ScopedMessageTask task("redo");
-    if (edit == nullptr || !edit->getUndoManager().canRedo())
+    if (! canRedo())
         return false;
 
     undo::step(*edit, [this] { edit->redo(); return true; });
@@ -3955,12 +3962,12 @@ void ProjectController::undoCurrentTransactionOnly()
 
 bool ProjectController::canUndo() const
 {
-    return edit != nullptr && edit->getUndoManager().canUndo();
+    return edit != nullptr && (edit->getUndoManager().canUndo() || edit->getTransport().isRecording());
 }
 
 bool ProjectController::canRedo() const
 {
-    return edit != nullptr && edit->getUndoManager().canRedo();
+    return edit != nullptr && edit->getUndoManager().canRedo() && ! edit->getTransport().isRecording();
 }
 
 juce::String ProjectController::getUndoDescription() const

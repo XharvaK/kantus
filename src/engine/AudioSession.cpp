@@ -506,6 +506,11 @@ AudioSession::AudioSession(bool openHardwareDevices)
             if (pluginHost != nullptr)
                 pluginHost->resumeLowLatencyBypass();
         });
+    projectController->endRecording = [this] {
+        const auto start = recordReturnTime;
+        stop(false);
+        edit->getTransport().setPosition(start);
+    };
     projectController->setRenderClaimHooks(
         [this] { return tryClaimRender(); },
         [this] { releaseRenderClaim(); });
@@ -1838,11 +1843,13 @@ bool AudioSession::isUsingAsio() const noexcept
     return getJuceDeviceManager().getCurrentAudioDeviceType().containsIgnoreCase("ASIO");
 }
 
-void AudioSession::nameTheRecording()
+void AudioSession::recordingAboutToStop(te::InputDeviceInstance&, te::EditItemID)
 {
     // Whatever was changed since Record was pressed, or the engine's own pause between steps, has
-    // ended the step that toggleRecord opened. What is recorded lands in one of its own.
-    if (edit->getTransport().isRecording() && ! RecordController::isInsideRecordPass(*edit))
+    // ended the step that toggleRecord opened. What is recorded lands in one of its own, whoever
+    // ends the recording: the engine does it too, when the playhead is moved for one.
+    if (edit != nullptr && ! std::exchange(recordingHasItsStep, true)
+        && ! (undo::hasOpenTransaction(edit->getUndoManager()) && RecordController::isInsideRecordPass(*edit)))
         RecordController::beginRecordPass(*edit);
 }
 
@@ -1854,7 +1861,6 @@ void AudioSession::togglePlay()
     getLastRoll(); // the last look before a stop
     // While a part is being mixed playback only rests, so this press means stop.
     const bool wasResting = partWriter != nullptr && partWriter->forgetPlayback();
-    nameTheRecording();
     if (transport.isPlaying())
         transport.stop(false, false);
     else if (! wasResting) {
@@ -1877,7 +1883,6 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
 
     auto& transport = edit->getTransport();
     const bool wasLooping = wasLoopingOnRecordStart || transport.looping.get();
-    nameTheRecording();
     if (stopPlayback)
         transport.stop(false, false);
     else
@@ -2483,16 +2488,9 @@ void AudioSession::tickRecordingGatesForTest()
         timerCallback();
 }
 
-void AudioSession::toggleCycle()
+bool AudioSession::toggleCycle()
 {
-    if (edit == nullptr)
-        return;
-
-    auto& transport = edit->getTransport();
-    transport.looping = !transport.looping.get();
-    if (sessionSafety != nullptr)
-        sessionSafety->markEdited();
-    notifySessionMutated();
+    return edit != nullptr && setCycleEnabled(! edit->getTransport().looping.get());
 }
 
 void AudioSession::toggleMetronome()
@@ -2691,14 +2689,15 @@ void AudioSession::panicSilence()
     notifySessionMutated();
 }
 
-void AudioSession::setBpm(double bpm)
+bool AudioSession::setBpm(double bpm)
 {
     if (edit == nullptr)
-        return;
+        return false;
 
     TempoMapController map(*edit);
-    map.setTempoAtIndex(0, bpm);
+    const bool done = map.setTempoAtIndex(0, bpm).ok;
     notifySessionMutated();
+    return done;
 }
 
 void AudioSession::setTimeSignature(int numerator, int denominator)
@@ -2721,15 +2720,16 @@ void AudioSession::setPositionBeats(double beats)
     edit->getTransport().setPosition(pos);
 }
 
-void AudioSession::setCycleEnabled(bool enabled)
+bool AudioSession::setCycleEnabled(bool enabled)
 {
-    if (edit == nullptr)
-        return;
+    if (edit == nullptr || edit->getTransport().isRecording())
+        return false;
 
     edit->getTransport().looping = enabled;
     if (sessionSafety != nullptr)
         sessionSafety->markEdited();
     notifySessionMutated();
+    return true;
 }
 
 void AudioSession::setCycleRangeBeats(double startBeat, double endBeat)

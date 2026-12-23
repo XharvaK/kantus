@@ -53,6 +53,8 @@ public:
     void redo();
     void takeBack();
     void bringBack();
+    /** Says so when a recording is running. */
+    bool refusesWhileRecording();
     /** The owner is happy with it: the card and the marks go. */
     void accept();
     void decideDeletion(bool shouldDelete);

@@ -424,6 +424,7 @@ public:
     ExportResult getLastExportResult() const { return lastExportResult; }
 
     // Undo / Redo
+    /** While recording, this ends the recording and takes back that alone. Redo returns it. */
     bool undo();
     bool redo();
     /** Reverts the open transaction; used by batch rollback, with the parameter re-projection. */
@@ -495,6 +496,8 @@ public:
     bool flattenTakeFolder(te::AudioTrack& track, double crossfadeSeconds = 0.010);
     /** Asked for each recorded audio lap; true leaves it out of the song. */
     std::function<bool(const te::AudioTrack&, const juce::File&)> isEmptyLap;
+    /** Stops a running recording as the Stop button does and goes back to where it began. */
+    std::function<void()> endRecording;
     bool ingestRecordedClips(te::AudioTrack& track,
                              const juce::Array<te::Clip*>& recordedClips,
                              bool wasCycleRecording,

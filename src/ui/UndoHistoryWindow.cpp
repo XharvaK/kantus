@@ -143,7 +143,7 @@ void UndoHistoryWindow::ensureSelectedRowVisible()
 
 bool UndoHistoryWindow::jumpToIndex(int index)
 {
-    if (edit == nullptr || entries.empty())
+    if (edit == nullptr || entries.empty() || (refuses && refuses()))
         return false;
 
     auto& undoManager = edit->getUndoManager();

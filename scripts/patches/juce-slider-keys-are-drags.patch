@@ -1,0 +1,50 @@
+diff --git a/modules/juce_gui_basics/widgets/juce_Slider.cpp b/modules/juce_gui_basics/widgets/juce_Slider.cpp
+index d5debb3..a5b8de9 100644
+--- a/modules/juce_gui_basics/widgets/juce_Slider.cpp
++++ b/modules/juce_gui_basics/widgets/juce_Slider.cpp
+@@ -1054,10 +1054,36 @@ public:
+         if (approximatelyEqual (valueChange, 0.0))
+             return false;
+ 
++        // Holding a key down is a drag, as turning the wheel is: without the notifications a change
++        // made with the keys would join whatever undo step happens to be open.
++        const Component::BailOutChecker checker (&owner);
++
++        if (! keyDragEnd.isTimerRunning())
++            sendDragStart();
++
++        if (checker.shouldBailOut())
++            return true;
++
+         setValue (getValue() + valueChange, sendNotificationSync);
++
++        if (checker.shouldBailOut())
++            return true;
++
++        draggingKey = key;
++        keyDragEnd.startTimer (30);
++        endKeyDragWhenReleased();
+         return true;
+     }
+ 
++    void endKeyDragWhenReleased()
++    {
++        if (draggingKey.isCurrentlyDown())
++            return;
++
++        keyDragEnd.stopTimer();
++        sendDragEnd();
++    }
++
+     void showPopupDisplay()
+     {
+         if (style == IncDecButtons)
+@@ -1328,6 +1354,8 @@ public:
+     Time lastMouseWheelTime;
+     Rectangle<int> sliderRect;
+     std::unique_ptr<ScopedDragNotification> currentDrag;
++    KeyPress draggingKey;
++    TimedCallback keyDragEnd { [this] { endKeyDragWhenReleased(); } };
+ 
+     TextEntryBoxPosition textBoxPos;
+     String textSuffix;

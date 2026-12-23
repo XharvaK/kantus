@@ -325,7 +325,9 @@ void AurisWork::undo()
     viewsAreOld = false;
     auto& controller = session.getProjectController();
 
-    for (int steps = undo::stepsInOneUndo(session.getEdit().getUndoManager()); --steps >= 0;)
+    // While recording, one Undo is for the recording alone.
+    const bool recording = session.getEdit().getTransport().isRecording();
+    for (int steps = recording ? 1 : undo::stepsInOneUndo(session.getEdit().getUndoManager()); --steps >= 0;)
         if (! controller.undo())
             break;
 
@@ -351,8 +353,19 @@ void AurisWork::redo()
     update();
 }
 
+bool AurisWork::refusesWhileRecording()
+{
+    if (session.isRecording() && window.notice)
+        window.notice("Stop recording first.");
+
+    return session.isRecording();
+}
+
 void AurisWork::takeBack()
 {
+    if (refusesWhileRecording())
+        return;
+
     leaveBefore();
 
     if (! requests.takeBack(shown) && window.notice)
@@ -369,6 +382,9 @@ void AurisWork::takeBack()
 
 void AurisWork::bringBack()
 {
+    if (refusesWhileRecording())
+        return;
+
     if (! requests.bringBack(shown) && window.notice)
         window.notice("The song changed since, so this cannot come back.");
 
@@ -460,12 +476,8 @@ void AurisWork::hearBefore()
     if (hearing || shown == 0)
         return;
 
-    if (session.isRecording()) {
-        if (window.notice)
-            window.notice("Stop recording first.");
-
+    if (refusesWhileRecording())
         return;
-    }
 
     heardRange = changedRange();
 

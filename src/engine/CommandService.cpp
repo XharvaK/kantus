@@ -3826,6 +3826,11 @@ CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
     auto& edit = session.getEdit();
     auto& undoManager = edit.getUndoManager();
     auto& controller = session.getProjectController();
+
+    // Undo would end the owner's recording.
+    if (session.isRecording())
+        return rejectedResult("rejected.busy", "Stop recording first.");
+
     int undone = 0;
     juce::String stopReason;
     juce::String blockingLabel;
@@ -3892,6 +3897,10 @@ CommandResult handleHistoryRedo(CommandService& service, const juce::var& args)
     auto& session = service.getSession();
     auto& edit = session.getEdit();
     auto& controller = session.getProjectController();
+
+    if (session.isRecording())
+        return rejectedResult("rejected.busy", "Stop recording first.");
+
     int redone = 0;
 
     // A redone step keeps its name, so a redone agent step is the agent's again and a redone
@@ -5068,8 +5077,8 @@ CommandResult handleCycleToggle(CommandService& service, const juce::var& args)
                              ? static_cast<bool>(argValue(args, "enabled"))
                              : ! session.isCycleEnabled();
 
-    session.setCycleEnabled(enabled);
-    session.getSessionSafety().markEdited();
+    if (! session.setCycleEnabled(enabled))
+        return rejectedResult("rejected.busy", "Stop recording first.");
 
     const auto loop = edit.getTransport().getLoopRange();
 

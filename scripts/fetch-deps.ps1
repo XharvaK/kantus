@@ -126,6 +126,11 @@ $patches = @(
     },
     @{
         Dep = "JUCE"
+        File = "juce-slider-keys-are-drags.patch"
+        Why = "a slider moved with the arrow keys says when that starts and ends, so it is one undo step of its own"
+    },
+    @{
+        Dep = "JUCE"
         File = "juce-stop-thread-priority.patch"
         Why = "a low priority thread that is asked to stop gets the time to do so on a busy computer, instead of being killed"
     },

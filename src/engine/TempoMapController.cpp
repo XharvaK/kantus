@@ -423,9 +423,15 @@ void TempoMapController::normaliseOrder()
 }
 
 //==============================================================================
+// The bars that a recording is played to stay as they are until it has stopped.
+static constexpr const char* kStopRecordingFirst = "Stop recording first.";
+
 TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, double bpm, std::optional<float> curve)
 {
     const juce::String id("kantus.tempo.add");
+
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
 
     if (!std::isfinite(beat) || beat < 0.0)
         return Result::failure(id, "beatOutOfRange", "Tempo position must be a finite beat at or after beat 0.");
@@ -478,6 +484,9 @@ TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double
 {
     const juce::String id("kantus.tempo.setBpm");
 
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
+
     if (index < 0 || index >= edit.tempoSequence.getNumTempos())
         return Result::failure(id, "pointMissing", "No tempo point at index " + juce::String(index) + ".");
 
@@ -512,6 +521,9 @@ TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double
 TempoMapController::Result TempoMapController::moveTempoPoint(int index, double newStartBeat)
 {
     const juce::String id("kantus.tempo.move");
+
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
 
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
@@ -561,6 +573,9 @@ TempoMapController::Result TempoMapController::removeTempoPoint(int index)
 {
     const juce::String id("kantus.tempo.remove");
 
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
+
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
                                "The tempo at beat 0 is required and cannot be deleted.");
@@ -588,6 +603,9 @@ TempoMapController::Result TempoMapController::removeTempoPoint(int index)
 TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, int numerator, int denominator)
 {
     const juce::String id("kantus.timeSignature.add");
+
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
 
     if (!std::isfinite(beat) || beat < 0.0)
         return Result::failure(id, "beatOutOfRange",
@@ -663,6 +681,9 @@ TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, in
 {
     const juce::String id("kantus.timeSignature.set");
 
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
+
     if (index < 0 || index >= edit.tempoSequence.getNumTimeSigs())
         return Result::failure(id, "pointMissing", "No time signature point at index " + juce::String(index) + ".");
 
@@ -695,6 +716,9 @@ TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, in
 TempoMapController::Result TempoMapController::moveSignaturePoint(int index, double newStartBeat)
 {
     const juce::String id("kantus.timeSignature.move");
+
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
 
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
@@ -744,6 +768,9 @@ TempoMapController::Result TempoMapController::removeSignaturePoint(int index)
 {
     const juce::String id("kantus.timeSignature.remove");
 
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
+
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
                                "The time signature at beat 0 is required and cannot be deleted.");
@@ -772,6 +799,9 @@ TempoMapController::Result TempoMapController::replaceMap(const std::vector<Temp
                                                          const std::vector<SignaturePoint>& signatures)
 {
     const juce::String id("kantus.tempo.replaceMap");
+
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", kStopRecordingFirst);
 
     if (tempos.empty() || signatures.empty()
         || std::abs(tempos.front().startBeat) > kBeatEpsilon

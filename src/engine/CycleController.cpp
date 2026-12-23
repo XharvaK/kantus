@@ -77,6 +77,10 @@ CycleController::Result CycleController::setRange(te::Edit& edit,
 {
     const juce::String id("kantus.cycle.setRange");
 
+    // The laps of a take are cut by the cycle it was played to.
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", "Stop recording first.");
+
     if (!std::isfinite(startBeat) || !std::isfinite(endBeat))
         return Result::failure(id, "invalidArgument", "Cycle range beats must be finite numbers.");
 
@@ -110,6 +114,9 @@ CycleController::Result CycleController::moveRange(te::Edit& edit,
                                                    double deltaBeats)
 {
     const juce::String id("kantus.cycle.move");
+
+    if (edit.getTransport().isRecording())
+        return Result::failure(id, "recording", "Stop recording first.");
 
     if (!std::isfinite(deltaBeats))
         return Result::failure(id, "invalidArgument", "Cycle move delta must be a finite number.");

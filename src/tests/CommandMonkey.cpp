@@ -375,6 +375,11 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
 
         if (saved)
             edit.flushState();
+        // The engine sorts moved regions a moment later, or an Undo before that does it. Half of the
+        // time it has already happened.
+        const bool settled = result.undone % 2 == 0;
+        if (settled)
+            undo::sealOpenTransaction(edit);
         const auto after = edit.state.createCopy();
         const auto goesTo = outputsOf(edit);
         int steps = 0;
@@ -384,13 +389,16 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
         }
         if (steps != 1)
             complain("took " + juce::String(steps) + " undo steps");
-        if (const auto difference = differenceBetween(before, edit.state, {}); difference.isNotEmpty())
+        // Settings beside the tracks have no order, and the sort may have moved them.
+        if (const auto difference = differenceBetween(inOrder(before), inOrder(edit.state), {}); difference.isNotEmpty())
             complain("undo left " + difference);
         if (const auto now = outputsOf(edit); now != wentTo)
             complain("undo sent tracks elsewhere: \"" + wentTo + "\" became \"" + now + "\"");
         for (int i = 0; i < steps; ++i)
             session.getProjectController().redo();
-        if (const auto difference = differenceBetween(after, edit.state, {}); difference.isNotEmpty())
+        if (const auto difference = settled ? differenceBetween(after, edit.state, {})
+                                            : differenceBetween(inOrder(after), inOrder(edit.state), {});
+            difference.isNotEmpty())
             complain("redo left " + difference);
         if (const auto now = outputsOf(edit); now != goesTo)
             complain("redo sent tracks elsewhere: \"" + goesTo + "\" became \"" + now + "\"");

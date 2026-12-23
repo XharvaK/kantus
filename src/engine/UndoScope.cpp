@@ -303,7 +303,14 @@ bool step(te::Edit& edit, const std::function<bool()>& undoOrRedo)
     auto& undoManager = edit.getUndoManager();
     auto& transport = edit.getTransport();
     const bool soundWasReady = transport.isPlayContextActive();
+
+    // The engine sorts moved regions a moment later. That belongs to the step that moved them. Later
+    // it would be a new step, and the redo steps would be gone.
+    if (hasOpenTransaction(undoManager))
+        sortTracksAndClips(edit, &undoManager);
+
     const bool worked = undoOrRedo();
+    sortTracksAndClips(edit, nullptr);
 
     // A track that others listen to takes the playback graph with it, and without one a live
     // keyboard is silent.

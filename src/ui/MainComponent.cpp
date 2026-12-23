@@ -3263,7 +3263,8 @@ void MainComponent::setupCommands()
          [this, dropPassingNotice] { dropPassingNotice(); aurisWork->redo(); },
          [this] { return session.getProjectController().canRedo(); });
     commandRegistry.bindLabel("kantus.edit.undo", [this] {
-        const auto name = session.getEdit().getUndoManager().getUndoDescription();
+        const auto name = session.getEdit().getTransport().isRecording() ? juce::String("Record")
+                                                                         : session.getEdit().getUndoManager().getUndoDescription();
         return name.isEmpty() ? juce::String("Undo") : "Undo " + name;
     });
     commandRegistry.bindLabel("kantus.edit.redo", [this] {
@@ -3703,7 +3704,7 @@ void MainComponent::setupCommands()
              return track != nullptr && komites::KomitesController::isPlayerTrack(*track);
          });
     bind("kantus.transport.toggleCycle",
-         [this] { session.toggleCycle(); syncFromSession(); updateWindowTitle(); },
+         [this] { toggleCycle(); },
          {},
          [this] { return session.isCycleEnabled(); });
     bind("kantus.transport.toggleMetronome",
@@ -4876,11 +4877,7 @@ void MainComponent::setupControls()
         session.toggleRecord(selectedTrackIndex);
         syncFromSession();
     };
-    cycleBtn.onClick = [this] {
-        session.toggleCycle();
-        syncFromSession();
-        updateWindowTitle();
-    };
+    cycleBtn.onClick = [this] { toggleCycle(); };
     clickBtn.onClick = [this] {
         session.toggleMetronome();
         syncFromSession();
@@ -4933,7 +4930,7 @@ void MainComponent::setupControls()
         if (masterVolumeGestureOpen) {
             session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
         } else {
-            // Keys and the wheel have no drag, so each change is its own undo step.
+            // A change without a drag is its own undo step.
             session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
             session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
             refreshAfterCommand();
@@ -5164,17 +5161,16 @@ void MainComponent::setupSubViews()
         syncFromSession();
         updateWindowTitle();
     };
-    arrangeView->onCycleToggleRequested = [this] {
-        session.toggleCycle();
-        syncFromSession();
-    };
+    arrangeView->onCycleToggleRequested = [this] { toggleCycle(); };
     arrangeView->onCycleRangeChanged = [this](double startBeat, double endBeat, std::optional<bool> enabled) {
         auto args = std::make_unique<juce::DynamicObject>();
         args->setProperty("startBeat", startBeat);
         args->setProperty("endBeat", endBeat);
         if (enabled.has_value())
             args->setProperty("enabled", *enabled);
-        CycleController::applyCommand(session, "kantus.cycle.setRange", juce::var(args.release()));
+        if (const auto result = CycleController::applyCommand(session, "kantus.cycle.setRange", juce::var(args.release()));
+            result.errorCode == "recording")
+            showNotice(result.message);
         syncFromSession();
     };
     arrangeView->onPunchRangeChanged = [this](double startBeat,
@@ -10577,7 +10573,8 @@ void MainComponent::mouseDrag(const juce::MouseEvent& event)
             session.getEdit().getUndoManager().beginNewTransaction("Set Tempo");
             lcdDragTransactionOpen = true;
         }
-        session.setBpm(juce::jlimit(20.0, 300.0, lcdDragStartValue + deltaY * 0.25));
+        if (! session.setBpm(juce::jlimit(20.0, 300.0, lcdDragStartValue + deltaY * 0.25)))
+            showNotice("Stop recording first.");
     } else {
         session.setPositionBeats(juce::jmax(0.0, lcdDragStartValue + deltaY * 0.25));
     }
@@ -14703,6 +14700,14 @@ void MainComponent::showScreensetsMenu()
     });
 }
 
+void MainComponent::toggleCycle()
+{
+    if (! session.toggleCycle())
+        showNotice("Stop recording first.");
+    syncFromSession();
+    updateWindowTitle();
+}
+
 void MainComponent::showUndoHistoryWindow()
 {
     if (undoHistoryWindow != nullptr) {
@@ -14713,6 +14718,7 @@ void MainComponent::showUndoHistoryWindow()
 
     auto* history = new UndoHistoryWindow(session.getEdit(), laf);
     history->onJumped = [this] { refreshAfterCommand(); };
+    history->refuses = [this] { return aurisWork->refusesWhileRecording(); };
     undoHistoryWindow = openToolWindow("Undo history", history, [this] {
         if (undoHistoryWindow != nullptr)
             undoHistoryWindow->setVisible(false);

@@ -2,11 +2,13 @@
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/CycleController.h"
 #include "engine/ExportController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/RehearsalController.h"
+#include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -656,6 +658,144 @@ void testRehearsalOverAPart(const TempDir& temp, const CheckFn& check)
     }
 }
 
+/** Records for real and does something else than Stop in the middle of it. */
+void testEndedAnotherWay(const TempDir& temp, const CheckFn& check)
+{
+    const auto old = temp.makeLevel("old", 2.0, 0.25f);
+
+    struct Recording
+    {
+        Song song;
+        juce::String error;
+        bool runs = false;
+
+        explicit Recording(const juce::File& file, bool cycle)
+        {
+            addWave(*song.track, file, 12.0, 16.0); // a region far behind, which stays
+            auto& edit = song.edit();
+            edit.getUndoManager().clearUndoHistory();
+            edit.getUndoManager().beginNewTransaction("Before");
+            song.session.setCountInMode(RecordController::CountInMode::off());
+            song.track->setName("Singer");
+            CycleController::setRange(edit, nullptr, 0.0, 4.0, cycle);
+            if (! song.session.startHostedAudio(kRate, kBlock, &error))
+                return;
+            song.project().setTrackArmed(*song.track, true);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+            song.session.toggleRecord(te::getAudioTracks(edit).indexOf(song.track));
+            runs = true;
+        }
+        ~Recording() { song.session.stopHostedAudio(); }
+
+        void hear(double seconds)
+        {
+            juce::AudioBuffer<float> buffer(2, kBlock);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < static_cast<int>(seconds * kRate / kBlock); ++i) {
+                for (int channel = 0; channel < 2; ++channel)
+                    juce::FloatVectorOperations::fill(buffer.getWritePointer(channel), 0.5f, kBlock);
+                midi.clear();
+                song.session.processHostedBlock(buffer, midi);
+                if (i % 8 == 0)
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil(1);
+            }
+        }
+        void settle() { juce::MessageManager::getInstance()->runDispatchLoopUntil(300); }
+        bool recording() { return song.edit().getTransport().isRecording(); }
+        int regions() { return song.track->getClips().size(); }
+        int takes()
+        {
+            int count = 0;
+            for (const auto& folder : song.project().getTakeFolders(*song.track))
+                count += static_cast<int>(folder.takes.size());
+            return count;
+        }
+        juce::String steps() { return song.edit().getUndoManager().getUndoDescriptions().joinIntoString("|"); }
+    };
+
+    {
+        Recording take(old, false);
+        take.hear(2.0);
+        const bool wasRecording = take.recording();
+        const bool could = take.song.project().canUndo() && ! take.song.project().canRedo();
+        take.song.project().undo();
+        const int afterUndo = take.regions();
+        const bool stopped = ! take.recording() && ! take.song.edit().getTransport().isPlaying();
+        const double at = take.song.edit().getTransport().getPosition().inSeconds();
+        take.settle();
+        const auto steps = take.steps();
+        check("record-over: Undo while recording ends it and takes back that alone (" + take.error + juce::String(afterUndo) + " region, " + steps + ")",
+              wasRecording && could && stopped && afterUndo == 1 && steps == "Before" && take.song.track->getName() == "Singer");
+        check("record-over: ... and the playhead is back where it began (" + juce::String(at, 2) + " s)", std::abs(at) < 0.01);
+        const bool redone = take.song.project().redo();
+        take.settle();
+        check("record-over: ... and Redo brings the take back (" + juce::String(take.regions()) + " regions, " + take.steps() + ")",
+              redone && take.regions() == 2 && take.steps().startsWith("Record") && take.steps().endsWith("|Before"));
+    }
+    {
+        Recording take(old, true);
+        take.hear(1.5);
+        const bool refused = ! take.song.session.toggleCycle() && ! take.song.session.setCycleEnabled(false)
+                             && CycleController::setRange(take.song.edit(), nullptr, 0.0, 8.0, true).errorCode == "recording"
+                             && CycleController::moveRange(take.song.edit(), nullptr, 4.0).errorCode == "recording"
+                             && TempoMapController(take.song.edit()).setTempoAtBeat(0.0, 90.0).errorCode == "recording"
+                             && ! take.song.session.setBpm(90.0);
+        const bool goesOn = take.recording() && take.song.session.isCycleEnabled();
+        take.hear(3.0);
+        take.song.session.stop();
+        take.settle();
+        check("record-over: the cycle and the tempo wait until the recording has stopped", refused && goesOn);
+        check("record-over: ... and its laps are takes (" + juce::String(take.takes()) + ")", take.takes() >= 2);
+        const auto steps = take.steps();
+        take.song.project().undo();
+        check("record-over: ... one Undo takes them back (" + steps + ")", take.takes() == 0 && take.regions() == 1 && take.steps() == "Before");
+        check("record-over: ... and then the cycle can be switched", take.song.session.toggleCycle() && ! take.song.session.isCycleEnabled());
+    }
+    {
+        Recording take(old, false);
+        take.hear(1.0);
+        auto& edit = take.song.edit();
+        edit.getUndoManager().beginNewTransaction("Rename Track");
+        take.song.track->setName("Choir");
+        take.hear(1.0);
+        edit.getTransport().setPosition(beatTime(8.0)); // the engine ends the recording by itself
+        take.settle();
+        const auto steps = take.steps();
+        const int recorded = take.regions();
+        take.song.project().undo();
+        check("record-over: a recording that the engine ends has a step of its own (" + juce::String(recorded) + " regions, " + steps + ")",
+              ! take.recording() && recorded == 2 && steps.startsWith("Record") && steps.endsWith("|Rename Track|Before")
+                  && take.regions() == 1 && take.song.track->getName() == "Choir");
+    }
+}
+
+/** Undo just after a region has moved past another: the engine has not sorted them yet. */
+void testUndoBeforeTheSort(const TempDir& temp, const CheckFn& check)
+{
+    const auto file = temp.makeLevel("part", 1.0, 0.25f);
+    Song song;
+    auto& edit = song.edit();
+    auto first = addWave(*song.track, file, 0.0, 2.0);
+    addWave(*song.track, file, 4.0, 6.0);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+    edit.getUndoManager().clearUndoHistory();
+    edit.getUndoManager().beginNewTransaction("Rename Track");
+    song.track->setName("Singer");
+    edit.getUndoManager().beginNewTransaction("Move Region");
+    first->setStart(beatTime(8.0), false, true);
+    song.project().undo();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+    const bool back = first->getPosition().getStart() == beatTime(0.0);
+    const bool canRedo = song.project().redo();
+    song.project().undo();
+    first->setStart(beatTime(8.0), false, true); // in no step yet, and not sorted yet
+    song.project().undo();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+    const auto steps = edit.getUndoManager().getUndoDescriptions();
+    check("record-over: Undo right after a move keeps Redo and leaves no step without a name (" + steps.joinIntoString("|") + ")",
+          back && canRedo && ! steps.contains(juce::String()) && edit.getUndoManager().canRedo());
+}
+
 } // namespace
 
 void runRecordOverSelfTests(const CheckFn& check)
@@ -668,6 +808,8 @@ void runRecordOverSelfTests(const CheckFn& check)
     testSilentWhileRecording(temp, check);
     testStartsAfterTheCountIn(check);
     testRehearsalOverAPart(temp, check);
+    testEndedAnotherWay(temp, check);
+    testUndoBeforeTheSort(temp, check);
 }
 
 } // namespace kantus::tests

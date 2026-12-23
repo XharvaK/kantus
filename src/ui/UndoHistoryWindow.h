@@ -35,6 +35,8 @@ public:
     bool jumpToIndex(int index);
     /** The song changed by a jump: the other views have to follow. */
     std::function<void()> onJumped;
+    /** True, after it has said why, when nothing can be undone now. */
+    std::function<bool()> refuses;
     int getCurrentRow() const noexcept { return currentRow; }
     int getSelectedRow() const noexcept { return selectedRow; }
 

@@ -247,7 +247,8 @@ public:
     bool discardRecording();
     /** Discards the active pass and starts a new one on the same track from the same place. */
     bool retryRecording();
-    void toggleCycle();
+    /** False, with nothing changed, while recording: the laps of a take are cut by the cycle it was played to. */
+    bool toggleCycle();
     void toggleMetronome();
     void toggleCountIn();
     void setCountInMode(const RecordController::CountInMode& mode);
@@ -274,10 +275,10 @@ public:
     /** Drives the count-in and punch gates once; tests call this with a seeded playhead. */
     void tickRecordingGatesForTest();
 
-    void setBpm(double bpm);
+    bool setBpm(double bpm); // false while recording
     void setTimeSignature(int numerator, int denominator);
     void setPositionBeats(double beats);
-    void setCycleEnabled(bool enabled);
+    bool setCycleEnabled(bool enabled); // false while recording
     void setCycleRangeBeats(double startBeat, double endBeat);
     void moveCycleRangeBeats(double deltaBeats);
 
@@ -596,7 +597,7 @@ private:
     void attachMasterLevelClient();
     void detachMasterLevelClient();
     void finishActiveRecording(bool stopPlayback);
-    void nameTheRecording();
+    bool recordingHasItsStep = false; // one undo step for all tracks of a recording
     void beginRecordAtPlayhead(bool quickPunch = false);
     /** Lets the engine deal with tracks that were armed just now, before recording starts. */
     void settleArming();
@@ -649,6 +650,8 @@ private:
                                      std::int64_t recordPassTime);
     void handleRecordedClips(te::EditItemID targetID,
                              const juce::ReferenceCountedArray<te::Clip>& recordedClips);
+    void recordingAboutToStart(te::InputDeviceInstance&, te::EditItemID) override { recordingHasItsStep = false; }
+    void recordingAboutToStop(te::InputDeviceInstance&, te::EditItemID) override;
     void recordingFinished(te::InputDeviceInstance& instance,
                            te::EditItemID targetID,
                            const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
