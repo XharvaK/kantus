@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace kantus {
 
@@ -201,12 +202,12 @@ void PlayPartsWindow::landed(Part& part, AudioImitation& region, const juce::Str
     if (error.isNotEmpty()) {
         part.problem = error;
     } else {
-        part.takes = juce::jmax(part.takes, region.getTakeCount());
         if (part.wanted <= 0)
             ++playedThisRound;
         // A part in several regions stays one part.
         for (auto& other : part.regions)
             other->useTrack(region.getTrackId());
+        countTakes();
         if (onChanged)
             onChanged();
     }
@@ -240,10 +241,29 @@ void PlayPartsWindow::finishRound()
                                                 : juce::String("Done. Play the song, or try again for other takes.");
 }
 
+bool PlayPartsWindow::countTakes()
+{
+    bool changed = false;
+    for (auto& part : parts) {
+        int takes = 0;
+        for (const auto& region : part->regions)
+            takes = juce::jmax(takes, region->countTakesInSong());
+        changed = std::exchange(part->takes, takes) != takes || changed;
+    }
+    return changed;
+}
+
 void PlayPartsWindow::timerCallback()
 {
-    if (! running)
+    if (! running) {
+        if (countTakes()) {
+            // The last line spoke of what an Undo has just taken back, or a Redo brought back.
+            said.clear();
+            saidIsProblem = false;
+            refresh();
+        }
         return;
+    }
 
     if (current.region != nullptr && (! current.region->isRunning() || current.region->isReady()))
         nextTurn();
@@ -300,7 +320,7 @@ void PlayPartsWindow::refresh()
     else if (wordless)
         text = "Say what each part should sound like.";
     else if (said.isEmpty())
-        text = "Nothing has changed yet.";
+        text = again ? "The new tracks are in the song. Try again for other takes." : "Nothing has changed yet.";
     const bool isProblem = ! running && saidIsProblem && text == said;
     status.setText(text, juce::dontSendNotification);
     status.setTooltip(isProblem ? text : juce::String());

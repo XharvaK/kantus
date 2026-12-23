@@ -69,6 +69,7 @@ private:
     bool statusIsError = false;
     bool shownRunning = false;
     bool shownHeld = false;
+    int takesInSong = 0;
     double shownProgress = -1.0;
     juce::Rectangle<int> progressBounds;
 

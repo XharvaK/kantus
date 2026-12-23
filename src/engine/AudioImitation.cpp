@@ -614,6 +614,19 @@ void AudioImitation::place (std::shared_ptr<Job> job)
     finish ({});
 }
 
+int AudioImitation::countTakesInSong() const
+{
+    if (folderId.isEmpty())
+        return 0;
+
+    for (auto* track : te::getAudioTracks (session.getEdit()))
+        if (track->itemID.toString() == trackId)
+            if (const auto folder = session.getProjectController().getTakeFolder (*track, folderId))
+                return static_cast<int> (folder->takes.size());
+
+    return 0;
+}
+
 void AudioImitation::finish (const juce::String& error)
 {
     current.reset();

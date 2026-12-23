@@ -645,8 +645,17 @@ void runPartsChecks (const CheckFn& check)
 
     view.getCommandRegistry().invoke ("kantus.edit.undo");
     check ("live-imitate parts: one Undo takes all of it back", rig.numTracks() == before && ! bass->isMuted() && ! beat->isMuted() && ! keys->isMuted());
+    const auto says = [&] (const juce::String& state, const juce::String& button)
+    {
+        return [=] { return window->getStateForTest (0) == state && window->getPlayButtonForTest().getButtonText() == button; };
+    };
+    waitFor (rig.service, says ({}, "Play them"), 2000);
+    check ("live-imitate parts: then the window no longer says Done: " + window->getStatusForTest(),
+           says ({}, "Play them")() && window->getStatusForTest() == "Nothing has changed yet.");
     view.getCommandRegistry().invoke ("kantus.edit.redo");
     check ("live-imitate parts: and one Redo brings all of it back", rig.numTracks() == before + 3 && bass->isMuted() && keys->isMuted());
+    waitFor (rig.service, says ("Done", "Try again"), 2000);
+    check ("live-imitate parts: and the window says so: " + window->getStatusForTest(), says ("Done", "Try again")());
 
     // Again, only one of them.
     window->getTickForTest (0).setToggleState (false, juce::sendNotificationSync);

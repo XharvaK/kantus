@@ -284,7 +284,8 @@ void GeneratedAudioPanel::updateRunning()
     shownRunning = running;
     shownHeld = false;
     closeButton.setButtonText (running ? "Stop" : "Close");
-    generateButton.setButtonText (imitation.getTakeCount() > 0 ? "Try again" : "Play it");
+    takesInSong = imitation.countTakesInSong();
+    generateButton.setButtonText (takesInSong > 0 ? "Try again" : "Play it");
 
     for (juce::Component* c : { (juce::Component*) &beatboxButton, (juce::Component*) &melodyButton,
                                 (juce::Component*) &promptEditor, (juce::Component*) &closenessSlider,
@@ -314,6 +315,14 @@ void GeneratedAudioPanel::timerCallback()
     if (! imitation.isRunning())
     {
         shownProgress = -1.0;
+
+        // The last line speaks of a take that an Undo has just taken back, or a Redo brought back.
+        if (const int now = imitation.countTakesInSong(); std::exchange (takesInSong, now) != now)
+        {
+            generateButton.setButtonText (now > 0 ? "Try again" : "Play it");
+            setStatus (now > 0 ? "It's on the new track. Try again for another take." : "Nothing has changed yet.", false);
+        }
+
         return;
     }
 
@@ -323,7 +332,7 @@ void GeneratedAudioPanel::timerCallback()
     if (held != shownHeld)
     {
         shownHeld = held;
-        generateButton.setButtonText (held ? "Add it" : imitation.getTakeCount() > 0 ? "Try again" : "Play it");
+        generateButton.setButtonText (held ? "Add it" : takesInSong > 0 ? "Try again" : "Play it");
         generateButton.setEnabled (held);
     }
 

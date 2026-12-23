@@ -51,7 +51,7 @@ private:
         AudioImitation::Source source = AudioImitation::Source::melody;
         std::vector<std::unique_ptr<AudioImitation>> regions;
         int wanted = 0; ///< regions of this round that have not landed yet
-        int takes = 0;
+        int takes = 0;  ///< that are in the song now
         juce::String problem;
         juce::ToggleButton tick;
         juce::TextEditor words;
@@ -67,6 +67,8 @@ private:
     void landed(Part& part, AudioImitation& region, const juce::String& error);
     void finishRound();
     void refresh();
+    /** Counts the takes that are in the song; true when an Undo or a Redo changed that. */
+    bool countTakes();
     void applyThemeColours();
     int numTicked() const;
     int rowHeight() const noexcept;
