@@ -26,6 +26,7 @@ const juce::Identifier kSavedItemIdProp("id");
 const juce::Identifier kSavedMutedProp("muted");
 const juce::Identifier kSavedEnabledProp("enabled");
 const juce::Identifier kFrozenProp("frozen");
+const juce::Identifier kOffWhileFreezingProp("kantusOffWhileFreezing");
 const juce::Identifier kFileProp("file");
 const juce::Identifier kStartProp("startBeat");
 const juce::Identifier kLengthProp("lengthBeats");
@@ -118,6 +119,7 @@ struct ScopedRenderBypass final {
 
             if (shouldBypass) {
                 bypassed.add(plugin);
+                plugin->state.setProperty(kOffWhileFreezingProp, true, nullptr);
                 plugin->state.setProperty(te::IDs::enabled, false, nullptr);
             }
         }
@@ -132,7 +134,7 @@ struct ScopedRenderBypass final {
     {
         for (int i = 0; i < bypassed.size(); ++i)
             if (auto* p = bypassed[i].get())
-                p->state.setProperty(te::IDs::enabled, true, nullptr);
+                FreezeController::switchOnAfterFreezing(p->state);
         bypassed.clear();
     }
 
@@ -140,6 +142,16 @@ struct ScopedRenderBypass final {
 };
 
 } // namespace
+
+void FreezeController::switchOnAfterFreezing(juce::ValueTree node)
+{
+    if (node.hasProperty(kOffWhileFreezingProp)) {
+        node.removeProperty(kOffWhileFreezingProp, nullptr);
+        node.setProperty(te::IDs::enabled, true, nullptr);
+    }
+    for (auto child : node)
+        switchOnAfterFreezing(child);
+}
 
 struct FreezeController::Work final : public juce::Thread {
     Work(FreezeController& ownerRef, te::EditItemID trackIdIn, bool preFaderIn, bool sourceOnlyIn,

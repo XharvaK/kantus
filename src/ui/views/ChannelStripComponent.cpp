@@ -5350,8 +5350,7 @@ void ChannelStripComponent::toggleRecordArm()
     if (updatingControls || edit == nullptr || track == nullptr)
         return;
 
-    edit->getUndoManager().beginNewTransaction("Ready to Record");
-    projectController.setTrackArmed(*track, recordBtn->getToggleState());
+    projectController.clickTrackArmed(*track, recordBtn->getToggleState());
     refreshFromTrack();
     notifyValueChanged();
 }
@@ -5362,9 +5361,7 @@ void ChannelStripComponent::toggleInputMonitor()
     if (updatingControls || edit == nullptr || track == nullptr)
         return;
 
-    edit->getUndoManager().beginNewTransaction(isPlayerStrip() ? (monitorBtn->getToggleState() ? "Play Live" : "Play the Takes")
-                                                             : "Hear the Input");
-    projectController.setTrackMonitoring(*track, monitorBtn->getToggleState());
+    projectController.clickTrackMonitoring(*track, monitorBtn->getToggleState());
     refreshFromTrack();
     notifyValueChanged();
 }

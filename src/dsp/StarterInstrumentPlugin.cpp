@@ -3073,7 +3073,7 @@ void StarterInstrumentPlugin::midiPanic()
 
 void StarterInstrumentPlugin::flushPluginStateToValueTree()
 {
-    presetIndexValue = getPreset();
+    state.setProperty(kPresetIndexProp, getPreset(), nullptr); // what already is: nothing to undo
     te::Plugin::flushPluginStateToValueTree();
 }
 

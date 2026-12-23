@@ -183,12 +183,6 @@ void beginBatchTransaction(te::Edit& edit, const juce::String& label)
     edit.getUndoManager().beginNewTransaction(title.isNotEmpty() ? title : label);
 }
 
-void beginUnnamedTransaction(te::Edit& edit)
-{
-    if (! isBatchActive())
-        edit.getUndoManager().beginNewTransaction();
-}
-
 namespace {
 
 // The order Tracktion's ClipOwner::ClipList::sortClips gives a clip owner's children, which it
@@ -222,15 +216,32 @@ struct TracktionClipOrder {
     }
 };
 
+/** Does now the two sorts Tracktion runs later, after a track or a clip was added. Left for later they
+    would open a step of their own, and the first Undo would seem to do nothing. */
+void sortTracksAndClips(te::Edit& edit, juce::UndoManager* undoManager)
+{
+    te::TrackList::sortTracksByType(edit.state, undoManager);
+    TracktionClipOrder clipOrder;
+    for (auto* track : te::getClipTracks(edit))
+        track->state.sort(clipOrder, undoManager, true);
+}
+
 } // namespace
+
+void beginUnnamedTransaction(te::Edit& edit)
+{
+    if (isBatchActive())
+        return;
+
+    auto& undoManager = edit.getUndoManager();
+    if (undoManager.getNumActionsInCurrentTransaction() > 0)
+        sortTracksAndClips(edit, &undoManager);
+    undoManager.beginNewTransaction();
+}
 
 void clearHistory(te::Edit& edit)
 {
-    // Do now, without undo, the two sorts Tracktion would otherwise run later with undo.
-    te::TrackList::sortTracksByType(edit.state, nullptr);
-    TracktionClipOrder clipOrder;
-    for (auto* track : te::getClipTracks(edit))
-        track->state.sort(clipOrder, nullptr, true);
+    sortTracksAndClips(edit, nullptr);
 
     auto& undoManager = edit.getUndoManager();
     undoManager.clearUndoHistory();
@@ -242,11 +253,7 @@ void sealOpenTransaction(te::Edit& edit)
     auto& undoManager = edit.getUndoManager();
 
     if (! isBatchActive() && undoManager.getNumActionsInCurrentTransaction() > 0) {
-        // Tracktion sorts a track's children on an async update after a clip is added. Left for
-        // later it would open a step of its own, and the first Undo would seem to do nothing.
-        TracktionClipOrder clipOrder;
-        for (auto* track : te::getClipTracks(edit))
-            track->state.sort(clipOrder, &undoManager, true);
+        sortTracksAndClips(edit, &undoManager);
 
         // Close the open transaction, so the next action starts a new undo step. Nothing
         // waits for the wall clock here: the history position signature reads the open

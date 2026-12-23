@@ -368,6 +368,8 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
             continue;
         }
 
+        if (history.getUndoDescription().isEmpty())
+            complain("nameless: the undo step says nothing");
         if (outcome.errorCode.isNotEmpty())
             complain("refused but left an undo step \"" + history.getUndoDescription() + "\", " + outcome.errorMessage);
 

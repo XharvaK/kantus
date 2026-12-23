@@ -33,6 +33,10 @@ public:
     explicit FreezeController(te::Edit& editToUse);
     ~FreezeController();
 
+    /** While a track is frozen its fader and sends are off in the song's data. A copy of the song made
+        meanwhile, such as an autosave, gets them back on with this. */
+    static void switchOnAfterFreezing(juce::ValueTree node);
+
     static bool isFrozen(const te::AudioTrack&);
     static State getState(const te::AudioTrack&);
 

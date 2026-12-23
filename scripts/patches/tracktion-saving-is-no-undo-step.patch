@@ -1,0 +1,139 @@
+diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
+index 3d96b8c..97e315e 100644
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
+@@ -318,12 +318,12 @@ void AutomatableEditItem::saveChangedParametersToState()
+     }
+ 
+     stream.flush();
+-    auto um = &edit.getUndoManager();
+ 
++    // Writing down what already is, as every save does, is nothing to undo
+     if (stream.getDataSize() > 0)
+-        elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
++        elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), nullptr);
+     else
+-        elementState.removeProperty (IDs::parameters, um);
++        elementState.removeProperty (IDs::parameters, nullptr);
+ }
+ 
+ void AutomatableEditItem::restoreChangedParametersFromState()
+diff --git a/modules/tracktion_engine/model/clips/tracktion_WarpTimeManager.cpp b/modules/tracktion_engine/model/clips/tracktion_WarpTimeManager.cpp
+index 7c3a193..5d8eee4 100644
+--- a/modules/tracktion_engine/model/clips/tracktion_WarpTimeManager.cpp
++++ b/modules/tracktion_engine/model/clips/tracktion_WarpTimeManager.cpp
+@@ -227,8 +227,9 @@ private:
+ WarpTimeManager::WarpTimeManager (AudioClipBase& c)
+     : edit (c.edit), clip (&c), sourceFile (c.edit.engine)
+ {
+-    state = c.state.getOrCreateChildWithName (IDs::WARPTIME, &edit.getUndoManager());
+-    auto markersTree = state.getOrCreateChildWithName (IDs::WARPMARKERS, &edit.getUndoManager());
++    // The first look at a clip makes this, so it is nothing to undo
++    state = c.state.getOrCreateChildWithName (IDs::WARPTIME, nullptr);
++    auto markersTree = state.getOrCreateChildWithName (IDs::WARPMARKERS, nullptr);
+     markers = std::make_unique<WarpMarkerList> (markersTree);
+ 
+     const auto clipLen = toPosition (TimeDuration::fromSeconds (AudioFile (c.edit.engine, clip->getOriginalFile()).getLength()));
+@@ -236,9 +237,13 @@ WarpTimeManager::WarpTimeManager (AudioClipBase& c)
+     // If this is the first time that we've built the Manager
+     if (markers->isEmpty())
+     {
+-        insertMarker (WarpMarker());
+-        insertMarker (WarpMarker (clipLen, clipLen));
+-        setWarpEndMarkerTime (clipLen);
++        for (const auto time : { TimePosition(), clipLen })
++            markersTree.appendChild (createValueTree (IDs::WARPMARKER,
++                                                      IDs::sourceTime, time.inSeconds(),
++                                                      IDs::warpTime, time.inSeconds()), nullptr);
++
++        if (clipLen > 0.0s)
++            state.setProperty (IDs::warpEndMarkerTime, clipLen.inSeconds(), nullptr);
+     }
+ 
+     editLoadedCallback = std::make_unique<Edit::LoadFinishedCallback<WarpTimeManager>> (*this, edit);
+diff --git a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp
+index 3acd880..39bf75c 100644
+--- a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp
++++ b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp
+@@ -221,8 +221,6 @@ void AirWindowsPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v
+ 
+ void AirWindowsPlugin::flushPluginStateToValueTree()
+ {
+-    auto* um = getUndoManager();
+-
+     Plugin::flushPluginStateToValueTree();
+ 
+     void* data = nullptr;
+@@ -230,13 +228,13 @@ void AirWindowsPlugin::flushPluginStateToValueTree()
+ 
+     if (data != nullptr)
+     {
+-        state.setProperty (IDs::state, juce::Base64::toBase64 (data, size_t (size)), um);
++        state.setProperty (IDs::state, juce::Base64::toBase64 (data, size_t (size)), nullptr);
+ 
+         free (data);
+     }
+     else
+     {
+-        state.removeProperty (IDs::state, um);
++        state.removeProperty (IDs::state, nullptr);
+     }
+ }
+ 
+diff --git a/modules/tracktion_engine/plugins/effects/tracktion_FourOscPlugin.cpp b/modules/tracktion_engine/plugins/effects/tracktion_FourOscPlugin.cpp
+index 5285ed6..f8cd8d1 100644
+--- a/modules/tracktion_engine/plugins/effects/tracktion_FourOscPlugin.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_FourOscPlugin.cpp
+@@ -1393,7 +1393,7 @@ void FourOscPlugin::flushPluginStateToValueTree()
+ {
+     juce::ScopedValueSetter<bool> svs (flushingState, true);
+ 
+-    auto um = getUndoManager();
++    juce::UndoManager* um = nullptr; // writing down what already is, as every save does, is nothing to undo
+ 
+     auto vt = state.getChildWithName (IDs::MODMATRIX);
+     if (vt.isValid())
+diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
+index 9b10781..7926761 100644
+--- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
++++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
+@@ -1053,7 +1053,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
+ {
+     Plugin::flushPluginStateToValueTree();
+ 
+-    auto* um = getUndoManager();
++    juce::UndoManager* um = nullptr; // writing down what already is, as every save does, is nothing to undo
+ 
+     if (desc.fileOrIdentifier.isNotEmpty())
+     {
+@@ -1084,7 +1084,12 @@ void ExternalPlugin::flushPluginStateToValueTree()
+         else
+             state.removeProperty (IDs::state, um);
+ 
+-        flushBusesLayoutToValueTree();
++        const juce::ScopedValueSetter<bool> svs (isFlushingLayoutToState, true);
++
++        if (auto mb = createBusesLayoutProperty (pi->getBusesLayout()); mb.getSize() > 0)
++            state.setProperty (IDs::layout, mb, um);
++        else
++            state.removeProperty (IDs::layout, um);
+     }
+ }
+ 
+diff --git a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp b/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
+index f16500e..3a7bc9e 100644
+--- a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
++++ b/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
+@@ -995,10 +995,8 @@ void Plugin::flushPluginStateToValueTree()
+ 
+     if (windowState->lastWindowBounds && ! windowState->lastWindowBounds->isEmpty())
+     {
+-        auto um = getUndoManager();
+-
+-        state.setProperty (IDs::windowX, windowState->lastWindowBounds->getX(), um);
+-        state.setProperty (IDs::windowY, windowState->lastWindowBounds->getY(), um);
++        state.setProperty (IDs::windowX, windowState->lastWindowBounds->getX(), nullptr);
++        state.setProperty (IDs::windowY, windowState->lastWindowBounds->getY(), nullptr);
+     }
+ }
+ 

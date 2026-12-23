@@ -593,6 +593,7 @@ private:
     void attachMasterLevelClient();
     void detachMasterLevelClient();
     void finishActiveRecording(bool stopPlayback);
+    void nameTheRecording();
     void beginRecordAtPlayhead(bool quickPunch = false);
     /** Lets the engine deal with tracks that were armed just now, before recording starts. */
     void settleArming();

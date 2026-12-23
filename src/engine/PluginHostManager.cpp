@@ -2676,6 +2676,9 @@ private:
         instance->updateHostDisplay(juce::AudioProcessorListener::ChangeDetails()
                                         .withProgramChanged(true)
                                         .withParameterInfoChanged(true));
+
+        // What the song keeps of the plugin goes along.
+        external->flushPluginStateToValueTree();
         return true;
     }
 
@@ -2810,9 +2813,8 @@ bool loadExternalPreset(te::ExternalPlugin& external, const PresetEntry& entry, 
                                     .withProgramChanged(true)
                                     .withParameterInfoChanged(true));
 
-    // The action records the instance state and program index; the flush then records the state
-    // property and programNum through the edit UndoManager, so undo and redo keep the tree and the
-    // instance in step.
+    // The action holds the plugin's state and program before and after. Undo and redo give them to the
+    // plugin and write down in the song what it has then.
     undo::beginTransaction(external.edit, "Load Preset " + entry.name);
     external.edit.getUndoManager().perform(new ExternalPresetStateAction(external.edit, external.itemID,
                                                                          std::move(before), std::move(after),

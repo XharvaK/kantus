@@ -1835,6 +1835,14 @@ bool AudioSession::isUsingAsio() const noexcept
     return getJuceDeviceManager().getCurrentAudioDeviceType().containsIgnoreCase("ASIO");
 }
 
+void AudioSession::nameTheRecording()
+{
+    // Whatever was changed since Record was pressed, or the engine's own pause between steps, has
+    // ended the step that toggleRecord opened. What is recorded lands in one of its own.
+    if (edit->getTransport().isRecording() && ! RecordController::isInsideRecordPass(*edit))
+        RecordController::beginRecordPass(*edit);
+}
+
 void AudioSession::togglePlay()
 {
     auto& transport = edit->getTransport();
@@ -1843,6 +1851,7 @@ void AudioSession::togglePlay()
     getLastRoll(); // the last look before a stop
     // While a part is being mixed playback only rests, so this press means stop.
     const bool wasResting = partWriter != nullptr && partWriter->forgetPlayback();
+    nameTheRecording();
     if (transport.isPlaying())
         transport.stop(false, false);
     else if (! wasResting) {
@@ -1865,6 +1874,7 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
 
     auto& transport = edit->getTransport();
     const bool wasLooping = wasLoopingOnRecordStart || transport.looping.get();
+    nameTheRecording();
     if (stopPlayback)
         transport.stop(false, false);
     else
@@ -2188,8 +2198,9 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     }
 
     // Arm the chosen track when needed. Arming never turns monitoring on.
-    if (!controller->isTrackArmed(*targetTrack))
-        controller->setTrackArmed(*targetTrack, true);
+    if (!controller->isTrackArmed(*targetTrack)) {
+        controller->clickTrackArmed(*targetTrack, true);
+    }
 
     // Arming binds the track's input. If it still is not armed, the input is missing: say which,
     // instead of letting the engine refuse with its generic message.
@@ -2654,8 +2665,9 @@ void AudioSession::panicSilence()
 
     // Turn off all track input monitoring and hardware monitor modes.
     if (projectController != nullptr) {
+        undo::beginTransaction(*edit, "Silence Everything");
         for (auto* track : te::getAudioTracks(*edit)) {
-            if (track != nullptr)
+            if (track != nullptr && projectController->isTrackMonitoring(*track))
                 projectController->setTrackMonitoring(*track, false);
         }
     }

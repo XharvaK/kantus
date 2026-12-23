@@ -199,6 +199,48 @@ void testTracksGoWhileTheyAreHeard(const std::function<void(const juce::String&,
 }
 
 /** Kantus closes, whatever is still busy. */
+/** Saving writes the settings of every plugin into the song. That is nothing to undo: autosave comes at any
+    time, and a step of its own would take Redo away and make the next Undo seem to do nothing. */
+void testSavingIsNothingToUndo(const std::function<void(const juce::String&, bool)>& check)
+{
+    AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+    auto& history = edit.getUndoManager();
+    auto* track = project.addMidiTrack("Synth");
+    const auto add = [&](const juce::String& type) {
+        auto plugin = edit.getPluginCache().createNewPlugin(type, {});
+        track->pluginList.insertPlugin(plugin, 0, nullptr);
+        return plugin;
+    };
+    auto synth = add(te::FourOscPlugin::xmlTypeName);
+    auto air = add(te::AirWindowsAir::xmlTypeName);
+    auto* fader = track->getVolumePlugin()->volParam.get();
+    fader->getCurve().addPoint(te::TimePosition(), 0.2f, 0.0f, nullptr);
+    fader->getCurve().addPoint(te::TimePosition::fromSeconds(4.0), 0.7f, 0.0f, nullptr);
+
+    const auto save = [&](const juce::String& what) {
+        undo::clearHistory(edit);
+        undo::beginTransaction(edit, "Rename One");
+        track->state.setProperty(te::IDs::name, "One, " + what, &history);
+        undo::beginTransaction(edit, "Rename Two");
+        track->state.setProperty(te::IDs::name, "Two, " + what, &history);
+        project.undo();
+        undo::sealOpenTransaction(edit);
+        fader->updateToFollowCurve(te::TimePosition::fromSeconds(3.0));
+        const auto steps = history.getUndoDescriptions(), again = history.getRedoDescriptions();
+        const bool written = project.createSaveSnapshotXml() != nullptr;
+        check("Session safety: saving " + what + " adds no undo step and keeps Redo (" + steps.joinIntoString("|") + " / "
+                  + again.joinIntoString("|") + " became " + history.getUndoDescriptions().joinIntoString("|") + " / " + history.getRedoDescriptions().joinIntoString("|") + ")",
+              written && steps.size() == 1 && again.size() == 1 && history.getUndoDescriptions() == steps && history.getRedoDescriptions() == again);
+    };
+    save("for the first time");
+    air->getAutomatableParameter(0)->setParameter(0.9f, juce::dontSendNotification);
+    save("after an effect was changed");
+    synth->getAutomatableParameter(0)->setParameter(0.4f, juce::dontSendNotification);
+    save("after a synth was changed");
+}
+
 void testClosing(const std::function<void(const juce::String&, bool)>& check)
 {
     struct Sleeper final : juce::Thread {
@@ -1044,6 +1086,7 @@ void runSessionSafetySelfTests(AudioSession& session,
     }
 
     testTracksGoWhileTheyAreHeard(check);
+    testSavingIsNothingToUndo(check);
     testClosing(check);
 }
 

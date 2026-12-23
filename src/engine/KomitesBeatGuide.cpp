@@ -61,27 +61,27 @@ BeatGuideTimeline buildBeatGuideTimeline (const te::Edit& edit, double deviceRat
 void BeatGuideSounds::prepare (double sampleRate)
 {
     const auto samples = [sampleRate] (double seconds) { return (int) std::ceil (seconds * sampleRate); };
-    constexpr double tickSeconds = 0.03, brushSeconds = 0.02, kickSeconds = 0.18, fadeSeconds = 0.02;
+    constexpr double hatSeconds = 0.1, hatAttack = 0.001, kickSeconds = 0.18, fadeSeconds = 0.02;
 
+    // A quiet hi-hat on every beat. A metronome's click holds the tempo no better, and Magenta often
+    // plays a click along: it does so three times less with a sound that belongs to music.
     std::minstd_rand random (1);
     std::uniform_real_distribution<float> white (-1.0f, 1.0f);
-    std::vector<float> tick ((std::size_t) samples (tickSeconds));
-    float last = 0.0f;
+    std::vector<float> hat ((std::size_t) samples (hatSeconds));
+    juce::IIRFilter bright;
+    bright.setCoefficients (juce::IIRCoefficients::makeHighPass (sampleRate, 7000.0));
 
-    for (int i = 0; i < (int) tick.size(); ++i)
+    for (int i = 0; i < (int) hat.size(); ++i)
     {
         const double t = i / sampleRate;
-        const float now = white (random);
-        const double brush = t < brushSeconds ? 0.5 * (now - last) * std::exp (-6.0 * t / brushSeconds) : 0.0;
-        const double ping = std::sin (juce::MathConstants<double>::twoPi * 2400.0 * t) * std::exp (-5.0 * t / tickSeconds);
-        tick[(std::size_t) i] = (float) (0.12 * brush + 0.1 * ping);
-        last = now;
+        hat[(std::size_t) i] = (float) (0.1 * std::min (1.0, t / hatAttack) * std::exp (-60.0 * t)
+                                        * bright.processSingleSampleRaw (white (random)));
     }
 
     for (const auto kind : { Kind::beat, Kind::strong, Kind::first })
     {
         auto& sound = sounds[(std::size_t) kind];
-        sound = tick;
+        sound = hat;
 
         if (kind == Kind::beat)
             continue;

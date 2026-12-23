@@ -12,7 +12,7 @@ class Edit;
 
 namespace kantus::komites {
 
-/** A quiet beat that only a Magenta player hears: a soft kick on the strong beats, a tick on every
+/** A quiet beat that only a Magenta player hears: a soft kick on the strong beats, a hi-hat on every
     beat.
 
     The model takes its tempo from what it hears. With nothing rhythmic to hear it picks one of its

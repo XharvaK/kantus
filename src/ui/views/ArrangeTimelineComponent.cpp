@@ -3844,6 +3844,10 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->volumeSlider.setDoubleClickReturnValue(true, unityPos);
             w->volumeSlider.setWantsKeyboardFocus(true);
             w->volumeSlider.setTooltip("Volume of the group (double-click for 0.0 dB)");
+            w->volumeSlider.onDragStart = [this] {
+                if (edit != nullptr)
+                    undo::beginTransaction(*edit, "Adjust Volume");
+            };
             w->volumeSlider.onValueChange = [this, tid, w] {
                 if (edit == nullptr)
                     return;
@@ -3906,6 +3910,10 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->volumeSlider.setDoubleClickReturnValue(true, unityPos);
             w->volumeSlider.setWantsKeyboardFocus(true);
             w->volumeSlider.setTooltip("Volume (double-click for 0.0 dB)");
+            w->volumeSlider.onDragStart = [this] {
+                if (edit != nullptr)
+                    undo::beginTransaction(*edit, "Adjust Volume");
+            };
             w->volumeSlider.onValueChange = [this, tid, w] {
                 if (edit == nullptr)
                     return;
@@ -5169,7 +5177,7 @@ bool ArrangeTimelineComponent::isTrackArmed(const te::AudioTrack& track) const
 void ArrangeTimelineComponent::setTrackArmed(te::AudioTrack& track, bool armed)
 {
     if (controller != nullptr)
-        controller->setTrackArmed(track, armed);
+        controller->clickTrackArmed(track, armed);
 }
 
 bool ArrangeTimelineComponent::isTrackMonitoring(const te::AudioTrack& track) const
@@ -5180,7 +5188,7 @@ bool ArrangeTimelineComponent::isTrackMonitoring(const te::AudioTrack& track) co
 void ArrangeTimelineComponent::setTrackMonitoring(te::AudioTrack& track, bool monitoring)
 {
     if (controller != nullptr)
-        controller->setTrackMonitoring(track, monitoring);
+        controller->clickTrackMonitoring(track, monitoring);
 }
 
 bool ArrangeTimelineComponent::canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const

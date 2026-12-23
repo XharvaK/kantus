@@ -228,6 +228,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-arm-before-record.patch"
         Why = "arming a track and recording at once no longer starts the recording again inside the count-in, and a graph rebuilt while recording lets nothing of a silenced track through"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-saving-is-no-undo-step.patch"
+        Why = "a save writes down the settings of the plugins without a step to undo, so it never takes Redo away, and so does the first look at a recording's warp markers"
     }
 )
 

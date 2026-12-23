@@ -281,18 +281,36 @@ void testFreezeCancelRestoresBypass(AudioSession& session, const juce::File& tem
             const bool started = freeze.freezeAsync(*track, true, false);
             bool bypassSet = false;
             bool restored = false;
+            bool savedAsOn = false;
 
             if (started) {
                 bypassSet = ! volume->isEnabled() && ! send->isEnabled();
+                // A save that comes while the track is freezing keeps the fader and the send.
+                if (const auto xml = controller.createSaveSnapshotXml()) {
+                    const auto saved = juce::ValueTree::fromXml(*xml);
+                    savedAsOn = true;
+                    for (auto* plugin : { static_cast<te::Plugin*>(volume), static_cast<te::Plugin*>(send) }) {
+                        const std::function<juce::ValueTree(const juce::ValueTree&)> find = [&](const juce::ValueTree& node) {
+                            if (node.hasType(te::IDs::PLUGIN) && te::EditItemID::fromID(node) == plugin->itemID)
+                                return node;
+                            for (const auto& child : node)
+                                if (auto found = find(child); found.isValid())
+                                    return found;
+                            return juce::ValueTree();
+                        };
+                        const auto node = find(saved);
+                        savedAsOn = savedAsOn && node.isValid() && static_cast<bool>(node.getProperty(te::IDs::enabled, true)) && ! plugin->isEnabled();
+                    }
+                }
                 freeze.cancelFreeze();
                 restored = pumpUntil([volume, send] {
                     return volume->isEnabled() && send->isEnabled();
                 }, 3000);
             }
 
-            ok = started && bypassSet && restored;
+            ok = started && bypassSet && restored && savedAsOn;
             if (! ok)
-                reason = "started=" + juce::String(started ? 1 : 0)
+                reason = "savedAsOn=" + juce::String(savedAsOn ? 1 : 0) + " started=" + juce::String(started ? 1 : 0)
                          + " bypassSet=" + juce::String(bypassSet ? 1 : 0)
                          + " restored=" + juce::String(restored ? 1 : 0);
         }

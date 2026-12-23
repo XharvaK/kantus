@@ -23,6 +23,7 @@
 #include <iostream>
 #include <mutex>
 #include <regex>
+#include <set>
 #include <typeinfo>
 
 namespace kantus::tests {
@@ -786,6 +787,38 @@ private:
 
     static bool isMenu(juce::Component& window) { return juce::String(typeid(window).name()).contains("MenuWindow"); }
 
+    /** What the newest undo step changed in the song's data, in a few words. */
+    struct ChangeLog final : juce::ValueTree::Listener {
+        juce::ValueTree song;
+        juce::StringArray what;
+        juce::UndoManager* history = nullptr;
+        juce::int64 step = 0;
+
+        void follow(const juce::ValueTree& state)
+        {
+            what.clear();
+            if (song == state)
+                return;
+            song.removeListener(this);
+            song = state;
+            song.addListener(this);
+        }
+        void note(const juce::String& words)
+        {
+            // A change is heard of before it is in the history, so the last one belongs to the new step.
+            if (const auto now = history->getTimeOfUndoTransaction().toMilliseconds(); std::exchange(step, now) != now && what.size() > 1)
+                what.removeRange(0, what.size() - 1);
+            if (what.size() >= 8)
+                what.remove(what.size() - 1);
+            what.addIfNotAlreadyThere(words);
+        }
+        void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& name) override { note(tree.getType() + "." + name); }
+        void valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child) override { note(parent.getType() + " + " + child.getType()); }
+        void valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int) override { note(parent.getType() + " - " + child.getType()); }
+        void valueTreeChildOrderChanged(juce::ValueTree& parent, int, int) override { note(parent.getType() + " sorted"); }
+        ~ChangeLog() override { song.removeListener(this); }
+    };
+
     juce::String monkey(int count, int seed, const juce::File& scriptFolder)
     {
         juce::Random random(seed);
@@ -807,6 +840,8 @@ private:
         const auto song = out.getChildFile("monkey").withFileExtension("kantus");
         int slow = 0;
         double memory = memoryInUse();
+        std::set<juce::int64> nameless; // when each undo step without a name began
+        ChangeLog changes;
 
         for (int turn = 1; turn <= count; ++turn) {
             if (const double now = memoryInUse(); now > memory + 150.0) {
@@ -819,6 +854,8 @@ private:
             if (windows.empty())
                 return "every window is gone";
             const auto started = juce::Time::getMillisecondCounter();
+            changes.history = &session.getEdit().getUndoManager();
+            changes.follow(session.getEdit().state);
             const auto tell = [&](const juce::String& what) { say("      " + juce::String(turn).paddedLeft(' ', 4) + "  " + what); };
             const auto placeIn = [&random](juce::Component& window) {
                 return juce::Point<float>(static_cast<float>(random.nextInt(juce::jmax(1, window.getWidth()))),
@@ -931,6 +968,9 @@ private:
             }
 
             pump(random.nextInt(12) == 0 ? 400 : 15);
+            if (auto& history = session.getEdit().getUndoManager(); history.canUndo() && history.getUndoDescription().isEmpty()
+                && nameless.insert(history.getTimeOfUndoTransaction().toMilliseconds()).second)
+                say("      NAMELESS undo step: " + changes.what.joinIntoString(", "));
             if (const auto took = juce::Time::getMillisecondCounter() - started; took > 2500) {
                 ++slow;
                 say("      SLOW " + juce::String(took) + " ms");

@@ -18,6 +18,7 @@
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/FreezeController.h"
 #include "engine/KomitesController.h"
 #include "engine/KomitesPlugins.h"
 #include "engine/LegacyPlayerRegions.h"
@@ -1984,6 +1985,20 @@ te::Track& ProjectController::getMuteSoloTarget(te::Track& track)
     return resolveKitMainTrack(track);
 }
 
+void ProjectController::clickTrackArmed(te::AudioTrack& track, bool armed)
+{
+    undo::beginTransaction(track.edit, armed ? "Ready to Record" : "Not Ready to Record");
+    setTrackArmed(track, armed);
+}
+
+void ProjectController::clickTrackMonitoring(te::AudioTrack& track, bool monitoring)
+{
+    undo::beginTransaction(track.edit, komites::KomitesController::isPlayerTrack(track) ? (monitoring ? "Play Live" : "Play the Takes")
+                                       : monitoring                                     ? "Hear the Input"
+                                                                                        : "Mute the Input");
+    setTrackMonitoring(track, monitoring);
+}
+
 void ProjectController::setTrackMuted(te::Track& track, bool muted)
 {
     if (edit == nullptr)
@@ -2632,6 +2647,7 @@ std::unique_ptr<juce::XmlElement> ProjectController::createSaveSnapshotXml(const
         for (auto pluginId : runtimeBypassedPluginIdsProvider())
             forcePluginEnabledInSnapshot(snapshot, pluginId);
     }
+    FreezeController::switchOnAfterFreezing(snapshot);
 
     // Patch the snapshot copy only: the live Edit is repointed after the write succeeds.
     if (repoint != nullptr) {

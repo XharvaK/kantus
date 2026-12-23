@@ -136,6 +136,9 @@ public:
         Auto Input Monitoring (off by default) never lights it. MIDI tracks: live MIDI play. */
     bool isTrackMonitoring(const te::AudioTrack& track) const;
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
+    /** Both start an undo step with a name of its own, for a button or a key. */
+    void clickTrackArmed(te::AudioTrack& track, bool armed);
+    void clickTrackMonitoring(te::AudioTrack& track, bool monitoring);
 
     /** Set by AudioSession when real audio hardware is open. Tracktion frees its playback context
         when the transport stops, and without one the edit has no input devices at all: arming

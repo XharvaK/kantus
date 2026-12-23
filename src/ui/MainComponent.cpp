@@ -1595,6 +1595,15 @@ MainComponent::~MainComponent()
 {
     // An open file window lets messages through while it closes, so it goes while everything is there.
     projectFileChooser.reset();
+    // A window that waits for an answer draws with this window's look, and nobody can answer it now.
+    while (juce::Component::SafePointer<juce::Component> open = juce::Component::getCurrentlyModalComponent()) {
+        if (auto* window = dynamic_cast<juce::DocumentWindow*>(open.getComponent()))
+            window->closeButtonPressed();
+        if (open != nullptr) {
+            open->exitModalState(0);
+            open->setVisible(false);
+        }
+    }
     if (startup_settings::songBeingOpened(ui_settings::file()).isNotEmpty())
         startup_settings::setSongBeingOpened(ui_settings::file(), {}); // closed by hand, not by a bad song
     // Stop new alerts and callouts from resolving to this window's look while it is torn down.
@@ -2708,12 +2717,12 @@ bool MainComponent::handleKomitesPadEvent(const AudioSession::MidiLearnEvent& ev
 
     switch (note) {
         case 36:
-            project.setTrackMonitoring(*player, !project.isTrackMonitoring(*player));
+            project.clickTrackMonitoring(*player, !project.isTrackMonitoring(*player));
             refresh();
             return true;
 
         case 37:
-            project.setTrackArmed(*player, !project.isTrackArmed(*player));
+            project.clickTrackArmed(*player, !project.isTrackArmed(*player));
             refresh();
             return true;
 
@@ -3545,29 +3554,29 @@ void MainComponent::setupCommands()
     bind("kantus.track.toggleMute",
          [this] {
              if (auto* track = getSelectedTrack()) {
-                 session.getEdit().getUndoManager().beginNewTransaction("Toggle Track Mute");
-                 track->setMute(!track->isMuted(false));
+                 // As the M button does: a drum kit is silenced as a whole.
+                 auto& controller = session.getProjectController();
+                 controller.setTrackMuted(*track, ! controller.isTrackMuted(*track));
                  refreshAfterCommand();
              }
          },
          selectedTrackEnabled,
-         [this] { auto* track = getSelectedTrack(); return track != nullptr && track->isMuted(false); });
+         [this] { auto* track = getSelectedTrack(); return track != nullptr && session.getProjectController().isTrackMuted(*track); });
     bind("kantus.track.toggleSolo",
          [this] {
              if (auto* track = getSelectedTrack()) {
-                 session.getEdit().getUndoManager().beginNewTransaction("Toggle Track Solo");
-                 track->setSolo(!track->isSolo(false));
+                 auto& controller = session.getProjectController();
+                 controller.setTrackSoloed(*track, ! controller.isTrackSoloed(*track));
                  refreshAfterCommand();
              }
          },
          selectedTrackEnabled,
-         [this] { auto* track = getSelectedTrack(); return track != nullptr && track->isSolo(false); });
+         [this] { auto* track = getSelectedTrack(); return track != nullptr && session.getProjectController().isTrackSoloed(*track); });
     bind("kantus.track.toggleArm",
          [this] {
              if (auto* track = getSelectedTrack()) {
-                 session.getEdit().getUndoManager().beginNewTransaction("Toggle Record Arm");
                  const bool armed = session.getProjectController().isTrackArmed(*track);
-                 session.getProjectController().setTrackArmed(*track, !armed);
+                 session.getProjectController().clickTrackArmed(*track, !armed);
                  refreshAfterCommand();
              }
          },
@@ -3576,9 +3585,8 @@ void MainComponent::setupCommands()
     bind("kantus.track.toggleInputMonitor",
          [this] {
              if (auto* track = getSelectedTrack()) {
-                 session.getEdit().getUndoManager().beginNewTransaction("Toggle Input Monitoring");
                  const bool monitoring = session.getProjectController().isTrackMonitoring(*track);
-                 session.getProjectController().setTrackMonitoring(*track, !monitoring);
+                 session.getProjectController().clickTrackMonitoring(*track, !monitoring);
                  refreshAfterCommand();
              }
          },
@@ -7517,24 +7525,18 @@ void MainComponent::freezeTrackInBackground(te::AudioTrack& track)
 {
     // A running freeze owns the controller. Replacing it would stop that worker.
     if (freezeController != nullptr && freezeController->isRunning()) {
-        if (!headlessDialogMode)
-            juce::AlertWindow::showAsync(
-                juce::MessageBoxOptions()
-                    .withIconType(juce::MessageBoxIconType::InfoIcon)
-                    .withTitle("Freezing")
-                    .withMessage("Wait until this freeze is done, or stop it first.")
-                    .withButton("OK", 1),
-                nullptr);
+        showNotice("Kantus is freezing another track. Wait until it is done, or choose Stop Freezing in the Track menu.");
         return;
     }
 
     // A frozen player can't be live: take it off live before its audio is rendered.
     const bool isPlayer = komites::KomitesController::isPlayerTrack(track);
-    if (isPlayer) {
-        if (auto* controller = session.getKomitesController())
+    if (isPlayer)
+        if (auto* controller = session.getKomitesController()) {
+            undo::beginTransaction(track.edit, "Play the Takes");
             controller->takeOffLiveForFreeze(track);
-        showNotice("Freezing " + track.getName() + "...");
-    }
+        }
+    showNotice("Freezing " + track.getName() + "...");
 
     if (freezeController == nullptr)
         freezeController = std::make_unique<FreezeController>(session.getEdit());
@@ -7542,30 +7544,22 @@ void MainComponent::freezeTrackInBackground(te::AudioTrack& track)
     juce::Component::SafePointer<MainComponent> safeThis(this);
     const auto name = track.getName();
     freezeController->freezeAsync(track, true, false,
-                                  [safeThis, isPlayer, name](bool ok, juce::String error) {
+                                  [safeThis, name](bool ok, juce::String error) {
                                       if (safeThis == nullptr)
                                           return;
 
                                       safeThis->refreshAfterCommand();
 
-                                      if (isPlayer)
-                                          safeThis->showNotice(ok ? "Froze " + name
-                                                                  : (error.isNotEmpty() ? error
-                                                                                        : "Could not freeze " + name + "."));
+                                      safeThis->showNotice(ok ? name + " is frozen now."
+                                                           : error.isNotEmpty() ? error
+                                                                                : "Could not freeze " + name + ".");
                                   });
 }
 
 void MainComponent::unfreezeTrack(te::AudioTrack& track)
 {
     if (freezeController != nullptr && freezeController->isRunning()) {
-        if (!headlessDialogMode)
-            juce::AlertWindow::showAsync(
-                juce::MessageBoxOptions()
-                    .withIconType(juce::MessageBoxIconType::InfoIcon)
-                    .withTitle("Freezing")
-                    .withMessage("Wait until this freeze is done, or stop it first.")
-                    .withButton("OK", 1),
-                nullptr);
+        showNotice("Kantus is freezing another track. Wait until it is done, or choose Stop Freezing in the Track menu.");
         return;
     }
 
@@ -7718,7 +7712,8 @@ void MainComponent::openJamImpl(te::AudioTrack* player)
 
     if (player != nullptr) {
         lastKomitesPlayerId = player->itemID;
-        session.getProjectController().setTrackMonitoring(*player, true);
+        if (! session.getProjectController().isTrackMonitoring(*player))
+            session.getProjectController().clickTrackMonitoring(*player, true);
     }
 
     jamTabActive = true;
