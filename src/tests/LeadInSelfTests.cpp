@@ -1078,6 +1078,7 @@ void testWords(const CheckFn& check)
         { "make the chorus hit harder", "(not plain)" }, // nobody there plays by an energy
         { "no bass before the chorus", "(Bring Bass in at Chorus)" },
         { "stop", "(Stop)" },
+        { "stop the music", "(Stop)" },
     };
     for (const auto& one : cases) {
         const auto got = after(one.words);

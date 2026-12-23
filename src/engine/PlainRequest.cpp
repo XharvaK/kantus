@@ -112,8 +112,8 @@ Request menuCommand(const juce::String& typed, const juce::String& s, const Song
 {
     struct Phrase { const char* pattern; const char* command; const char* says; };
     static const Phrase phrases[] {
-        { "play|start|start playing|play it|play song|hit play", "kantus.transport.togglePlay", "Play" },
-        { "stop|pause|stop playing|stop it", "kantus.transport.stop", "Stop" },
+        { "play|start|start playing|play it|play song|play music|start music|start song|hit play", "kantus.transport.togglePlay", "Play" },
+        { "stop|pause|stop playing|stop it|stop music|stop song|stop playback|stop here|pause it|pause music|pause song|pause playback|pause here", "kantus.transport.stop", "Stop" },
         { "record|start recording|rec|hit record", "kantus.transport.toggleRecord", "Record" },
         { "undo|undo that|undo it|take that back|take it back|go back one step", "kantus.edit.undo", "Undo" },
         { "redo|redo that|redo it", "kantus.edit.redo", "Redo" },
