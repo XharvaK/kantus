@@ -25,6 +25,7 @@
 #include "engine/LowLatencyMigration.h"
 #include "engine/RegionController.h"
 #include "engine/SessionSafety.h"
+#include "engine/SongRepair.h"
 #include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 
@@ -923,6 +924,8 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track, bool co
                         automation.setPoints(*copy.parameter, automation.getPoints(*source.parameter));
     }
 
+    // Where the automation is switched off, the copied curves are silent too.
+    AutomationController(*edit).refreshAllBypass();
     return newTrack.get();
 }
 
@@ -3196,7 +3199,13 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     if (!editFile.existsAsFile() || editFile.getSize() <= 0)
         return nullptr;
 
-    auto loaded = te::loadEditFromFile(*engine, editFile, te::Edit::EditRole::forEditing);
+    auto state = te::loadEditFromFile(*engine, editFile, te::ProjectItemRef(te::ProjectItemID {}));
+    if (! state.isValid())
+        return nullptr;
+
+    const int putRight = song_repair::putRight(state);
+    auto loaded = te::Edit::createEdit({ *engine, state, te::ProjectItemID::createNewID(te::ProjectID {}), te::Edit::EditRole::forEditing,
+                                         nullptr, te::Edit::getDefaultNumUndoLevels(), [editFile] { return editFile; }, {} });
     if (loaded == nullptr)
         return nullptr;
 
@@ -3243,6 +3252,11 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
                                     + juce::String(kProjectFormatVersion)
                                     + ", so some data may not load correctly."
                               : juce::String {};
+    if (putRight > 0)
+        loadedFormatWarning = juce::StringArray { loadedFormatWarning,
+                                                  "This song's file is damaged. Kantus put " + juce::String(putRight)
+                                                      + (putRight == 1 ? " value" : " values") + " right, so listen before you save it." }
+                                  .joinIntoString("\n").trim();
     return loaded;
 }
 

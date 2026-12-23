@@ -69,6 +69,11 @@ namespace startup_settings {
 /** Reopen Last Project at Launch: on by default, stored in <Startup reopenLastProject="..."/>. */
 bool reopenLastProject(const juce::File& settingsFile);
 bool setReopenLastProject(const juce::File& settingsFile, bool enabled);
+
+/** The song that is being opened at launch. If Kantus doesn't live to clear it, the next launch
+    finds it there and starts with an empty song, so that one bad song can't keep Kantus shut. */
+juce::String songBeingOpened(const juce::File& settingsFile);
+bool setSongBeingOpened(const juce::File& settingsFile, const juce::String& path);
 }
 
 namespace midi_follow {
@@ -412,6 +417,8 @@ public:
     void checkForRecoveryOnStartup();
     /** Reopens the first recent project at launch when the Startup setting is on. */
     void reopenLastProjectOnStartup();
+    /** What there is to say about the song that was just opened: its version, damage, missing files. */
+    juce::StringArray noticesForOpenedSong();
     /** What Kantus shows when it opens without a song: the start screen. */
     void startEmptySong();
 

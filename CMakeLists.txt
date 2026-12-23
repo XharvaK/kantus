@@ -365,6 +365,8 @@ add_library(kantus_core STATIC
     src/engine/ProjectController.cpp
     src/engine/PunchController.h
     src/engine/PunchController.cpp
+    src/engine/SongRepair.h
+    src/engine/SongRepair.cpp
     src/engine/RecordController.h
     src/engine/RecordController.cpp
     src/engine/TakeController.h

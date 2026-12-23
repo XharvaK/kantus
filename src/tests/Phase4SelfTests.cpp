@@ -310,6 +310,25 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
     auto& controller = session.getProjectController();
     CommandService service(session);
 
+    // While automation is off for the whole song, a curve made on a new track is silent, and so
+    // is the one on a copy of that track.
+    {
+        auto other = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController project(session.getEngine(), *other);
+        AutomationController automation(*other);
+        automation.setMode(AutomationController::Mode::off);
+        const auto silent = [](te::AudioTrack* track) {
+            auto* volume = track != nullptr ? track->getVolumePlugin() : nullptr;
+            return volume != nullptr && volume->volParam->getCurve().getNumPoints() == 1
+                   && static_cast<bool>(volume->volParam->getCurve().bypass.get());
+        };
+        auto* track = other->insertNewAudioTrack(te::TrackInsertPoint(nullptr, nullptr), nullptr).get();
+        const bool written = track != nullptr && track->getVolumePlugin() != nullptr
+                             && automation.addPoint(*track->getVolumePlugin()->volParam, 2.0, 0.5f);
+        auto* copy = written ? project.duplicateTrack(*track, true, "Duplicate Track") : nullptr;
+        check("4A_OffForTheWholeSong_KeepsNewAndCopiedCurvesSilent", written && silent(track) && silent(copy));
+    }
+
     // 4A. Per-track automation modes survive save and reload, and Off bypasses
     // playback without deleting any points.
     {

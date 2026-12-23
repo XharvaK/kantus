@@ -548,6 +548,9 @@ private:
             return main.openProjectFileForTest(out.getChildFile(step["open"].toString()).withFileExtension("kantus"))
                        ? juce::String() : "it did not open";
 
+        if (step.hasProperty("damaged"))
+            return openDamaged(out.getChildFile(step["of"].toString()).withFileExtension("kantus"), step["damaged"], step["seed"]);
+
         if (step.hasProperty("auris")) {
             main.getAgentBridgeForTest().injectLineForTest(juce::JSON::toString(step["auris"], true));
             return {};
@@ -877,6 +880,107 @@ private:
         }
 
         return slow > 0 ? juce::String(slow) + " of them took longer than 2.5 s" : juce::String();
+    }
+
+    /** A few random things that a bad disk, another version or a hand could do to a song's file. */
+    static juce::String damage(juce::XmlElement& song, juce::Random& random)
+    {
+        std::vector<std::pair<juce::XmlElement*, juce::XmlElement*>> all; // each with what holds it
+        const std::function<void(juce::XmlElement&)> gather = [&](juce::XmlElement& parent) {
+            for (auto* child : parent.getChildIterator()) {
+                all.emplace_back(child, &parent);
+                gather(*child);
+            }
+        };
+        gather(song);
+        if (all.empty())
+            return {};
+
+        auto [element, parent] = all[static_cast<std::size_t>(random.nextInt(static_cast<int>(all.size())))];
+        const auto tag = element->getTagName();
+        const int kind = random.nextInt(10);
+
+        if (kind == 0) {
+            parent->removeChildElement(element, true);
+            return "without a " + tag;
+        }
+        if (kind == 1) {
+            parent->addChildElement(new juce::XmlElement(*element));
+            return "one more " + tag;
+        }
+        if (kind == 2) {
+            auto& other = *all[static_cast<std::size_t>(random.nextInt(static_cast<int>(all.size())))].first;
+            other.addChildElement(new juce::XmlElement(*element));
+            return tag + " in " + other.getTagName();
+        }
+        if (element->getNumAttributes() == 0)
+            return damage(song, random);
+
+        const auto name = element->getAttributeName(random.nextInt(element->getNumAttributes()));
+        if (kind == 3) {
+            element->removeAttribute(name);
+            return tag + " without " + name;
+        }
+
+        static const juce::StringArray values { "", "-1", "0", "1", "nan", "inf", "-1e30", "1e30", "99999999999999", "-7.5", "0.000001", "nothing", "\xe2\x99\xaa" };
+        const auto value = values[random.nextInt(values.size())];
+        element->setAttribute(name, value);
+        return tag + "." + name + "=\"" + value + "\"";
+    }
+
+    juce::String openDamaged(const juce::File& song, int count, int seed)
+    {
+        const auto whole = juce::parseXML(song.getChildFile("project.tracktionedit"));
+        if (whole == nullptr)
+            return "there is no such song";
+
+        juce::Random random(seed);
+        const auto broken = out.getChildFile("damaged.kantus");
+        int opened = 0, problems = 0;
+        broken.deleteRecursively();
+        song.copyDirectoryTo(broken);
+
+        for (int turn = 1; turn <= count; ++turn) {
+            juce::XmlElement copy(*whole);
+            juce::StringArray what;
+            for (int i = 1 + random.nextInt(5); --i >= 0;)
+                what.add(damage(copy, random));
+            auto text = copy.toString();
+            if (random.nextInt(20) == 0) {
+                text = text.substring(0, random.nextInt(text.length()));
+                what.add("cut off");
+            }
+            say("      " + juce::String(turn) + "  " + what.joinIntoString(", "));
+            broken.getChildFile("project.tracktionedit").replaceWithText(text);
+
+            const auto started = juce::Time::getMillisecondCounter();
+            opened += main.openProjectFileForTest(broken) ? 1 : 0;
+            pump(60);
+            card.takePeak();
+            card.takeBroken();
+            session.togglePlay();
+            pump(250);
+            const float loudest = card.takePeak();
+            const int noNumbers = card.takeBroken();
+            session.stop();
+            pump(20);
+
+            for (auto* window : windowsFrontToBack())
+                if (window->isCurrentlyModal())
+                    window->exitModalState(0);
+
+            const auto wrong = noNumbers > 0                                              ? juce::String("the sound is no number")
+                               : loudest > 2.0f                                           ? juce::String("the sound is far too loud")
+                               : juce::Time::getMillisecondCounter() - started > 4000 ? juce::String("it took very long")
+                                                                                          : juce::String();
+            if (wrong.isNotEmpty()) {
+                ++problems;
+                say("      PROBLEM " + juce::String(turn) + ": " + wrong);
+            }
+        }
+
+        say("      " + juce::String(opened) + " of " + juce::String(count) + " opened");
+        return problems == 0 ? juce::String() : juce::String(problems) + " of them went wrong";
     }
 
     juce::String makeSounds(int count, const juce::var& only)

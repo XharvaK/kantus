@@ -4,6 +4,7 @@
 #include "engine/CommandService.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
+#include "engine/SongRepair.h"
 #include "engine/UndoScope.h"
 
 #include <cmath>
@@ -407,6 +408,8 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
     } else {
         const auto here = edit.state.createCopy();
         const auto goes = outputsOf(edit);
+        if (auto looked = here.createCopy(); song_repair::putRight(looked) > 0)
+            result.problems.add("a healthy song would be called damaged: " + differenceBetween(here, looked, {}));
         if (const auto opened = project.loadProjectBundle(bundle); opened == nullptr) {
             result.problems.add("the saved song could not be opened");
         } else {

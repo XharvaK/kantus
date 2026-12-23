@@ -38,6 +38,8 @@ namespace kantus::tests {
       { "sounds": 74 }              what Listen plays for the first so many of Magenta's sounds that
                                     are not in the output folder yet, into it; "only" names some
       { "tape": "name", "for": 8000 }   records what comes out for so long, into the output folder
+      { "damaged": 40, "seed": 1, "of": "name" }   opens the song saved under this name so many times,
+                                    each time with a few other things broken in its file, and plays it
       { "auris": { } }              one message from Auris, as the bridge sends it
       { "hear": "file.wav", "notes": false }   prints the tempo, bars, key and chords Kantus finds in it
       { "monkey": 500, "seed": 1 }  so many random clicks, drags, keys, words and commands; each one

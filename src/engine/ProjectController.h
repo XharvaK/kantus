@@ -282,7 +282,8 @@ public:
     /** Format version of the project last loaded into this controller. A different edit
         (a new project) reports the current version. */
     int getLoadedFormatVersion() const;
-    /** Empty unless the loaded project was saved by a newer Kantus build, then it says so. */
+    /** Empty unless the loaded project was saved by a newer Kantus build or its file is damaged,
+        then it says so. */
     juce::String getLoadedFormatWarning() const;
     /** Names of clip, take and sampler source files that do not exist, plus plugins
         Tracktion could not create or that are missing. Empty when all references resolve. */

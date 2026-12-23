@@ -223,6 +223,8 @@ private:
     static bool writeRegionPoints(te::Clip& clip, const juce::String& paramId,
                                   const std::vector<RegionPoint>& points);
     void refreshTrackBypass(const te::Track& track);
+    /** A curve that has just got its first point follows the mode its track is in. */
+    void refreshCurveBypass(te::AutomatableParameter& parameter);
     void refreshRecordManager();
 
     te::Edit& edit;

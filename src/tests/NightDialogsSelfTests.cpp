@@ -17,6 +17,7 @@
 #include "ui/MusicalTypingWindow.h"
 #include "ui/NewTracksDialog.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/RecentProjects.h"
 #include "ui/TextFit.h"
 #include "ui/UiSettingsFile.h"
 #include "ui/views/ChannelStripComponent.h"
@@ -667,6 +668,14 @@ void runNightDialogsSelfTests(AudioSession& session,
 
         check("P0-B5 reopen-last is on by default and saves",
               defaultOn && savedOff && readOff && savedOn && readOn);
+
+        const bool nothingYet = startup_settings::songBeingOpened(settingsFile).isEmpty();
+        startup_settings::setSongBeingOpened(settingsFile, "Songs/One & two.kantus");
+        const bool noted = startup_settings::songBeingOpened(settingsFile) == "Songs/One & two.kantus"
+                           && startup_settings::reopenLastProject(settingsFile);
+        startup_settings::setSongBeingOpened(settingsFile, {});
+        check("The song being opened at launch is noted, and forgotten once it is open",
+              nothingYet && noted && startup_settings::songBeingOpened(settingsFile).isEmpty());
     }
 
     // P0-B6: the Key row appears only when a key source is assigned.
@@ -959,6 +968,39 @@ void runNightDialogsSelfTests(AudioSession& session,
         ui_settings::setFileOverrideForTest(previousSettings);
 
         check("P0-F3 a project with saved comments opens unchanged and names them", ok);
+    }
+
+    // The song from last time opens at launch, except when it took Kantus down the last time.
+    {
+        ScopedTempDir temp("Launch");
+        const auto settings = temp.dir.getChildFile("settings.xml");
+        const auto previousSettings = ui_settings::file();
+        ui_settings::setFileOverrideForTest(settings);
+
+        const auto bundle = temp.dir.getChildFile("Last song.kantus");
+        auto source = te::Edit::createSingleTrackEdit(session.getEngine());
+        const bool saved = ProjectController(session.getEngine(), *source).saveProjectBundle(bundle);
+        recent_projects::add(settings, bundle);
+
+        juce::String notedMeanwhile;
+        const auto launch = [&settings, &notedMeanwhile] {
+            AudioSession fresh(false);
+            MainComponent view(fresh);
+            view.setHeadlessDialogMode(true);
+            view.reopenLastProjectOnStartup();
+            notedMeanwhile = startup_settings::songBeingOpened(settings);
+            return view.getLastNoticeForTest();
+        };
+
+        const auto first = launch();
+        const bool noted = notedMeanwhile == bundle.getFullPathName() && startup_settings::songBeingOpened(settings).isEmpty();
+        startup_settings::setSongBeingOpened(settings, bundle.getFullPathName()); // as a crash leaves it
+        const auto afterCrash = launch();
+        const auto afterThat = launch();
+        ui_settings::setFileOverrideForTest(previousSettings);
+
+        check("The last song opens at launch, but not right after it took Kantus down (" + first + " | " + afterCrash + " | " + afterThat + ")",
+              saved && noted && first.startsWith("Opened Last song") && afterCrash.contains("closed unexpectedly") && afterThat == first);
     }
 }
 

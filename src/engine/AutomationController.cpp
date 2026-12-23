@@ -499,6 +499,15 @@ void AutomationController::refreshTrackBypass(const te::Track& track)
     applyRegionBypass(const_cast<te::Track&>(track), bypassed);
 }
 
+void AutomationController::refreshCurveBypass(te::AutomatableParameter& parameter)
+{
+    if (const auto* track = parameter.getTrack(); track != nullptr) {
+        const bool bypassed = getTrackMode(*track) == Mode::off;
+        if (auto& curve = parameter.getCurve(); static_cast<bool>(curve.bypass.get()) != bypassed)
+            curve.bypass = bypassed;
+    }
+}
+
 void AutomationController::refreshAllBypass()
 {
     for (auto* track : te::getAllTracks(edit))
@@ -1061,6 +1070,7 @@ void AutomationController::setPoints(te::AutomatableParameter& parameter,
         const auto position = positionForBeat(curve, edit, point.beat);
         curve.addPoint(position, parameterValueFor(parameter, point.value), point.curve, &um);
     }
+    refreshCurveBypass(parameter);
     parameter.curveHasChanged();
 }
 
@@ -1074,8 +1084,10 @@ bool AutomationController::addPoint(te::AutomatableParameter& parameter,
     const auto position = positionForBeat(curve, edit, juce::jmax(0.0, beat));
     const int index = curve.addPoint(position, parameterValueFor(parameter, normalizedValue),
                                      0.0f, &undoManager());
-    if (index >= 0)
+    if (index >= 0) {
+        refreshCurveBypass(parameter);
         parameter.curveHasChanged();
+    }
     return index >= 0;
 }
 

@@ -338,6 +338,48 @@ void runNightDataSelfTests(AudioSession& session,
                               + " savedVersion=" + juce::String(savedVersion)
                               + " warning=" + warning),
               ok);
+
+        // A file with values that no song can have opens all the same, and says so.
+        const auto damaged = tempRoot.getChildFile("Damaged.kantus");
+        const auto damagedFile = damaged.getChildFile("project.tracktionedit");
+        auto* track = te::getAudioTracks(s.getEdit()).getFirst();
+        const bool written = track != nullptr
+                             && track->insertMIDIClip("Good", { te::TimePosition::fromSeconds(1.0), te::TimePosition::fromSeconds(3.0) }, nullptr) != nullptr
+                             && track->insertMIDIClip("Bad", { te::TimePosition::fromSeconds(5.0), te::TimePosition::fromSeconds(7.0) }, nullptr) != nullptr
+                             && controller.saveProjectBundle(damaged);
+        auto healthy = written ? controller.loadProjectBundle(damaged) : nullptr;
+        const bool opensHealthy = healthy != nullptr;
+        if (opensHealthy)
+            s.replaceEdit(std::move(healthy));
+        const bool quiet = opensHealthy && ! controller.getLoadedFormatWarning().contains("damaged");
+        if (auto xml = juce::parseXML(damagedFile)) {
+            const std::function<void(juce::XmlElement&)> spoil = [&spoil](juce::XmlElement& element) {
+                if (element.getStringAttribute("name") == "Bad" && element.hasTagName("MIDICLIP"))
+                    element.setAttribute("length", "-1");
+                if (element.hasTagName("TEMPO"))
+                    element.setAttribute("bpm", "nan");
+                for (auto* child : element.getChildIterator())
+                    spoil(*child);
+            };
+            spoil(*xml);
+            damagedFile.replaceWithText(xml->toString());
+        }
+        auto opened = controller.loadProjectBundle(damaged);
+        double good = -1.0, bad = -1.0, bpm = 0.0;
+        if (opened != nullptr) {
+            bpm = opened->tempoSequence.getTempo(0)->getBpm();
+            for (auto* t : te::getAudioTracks(*opened))
+                for (auto* clip : t->getClips())
+                    (clip->getName() == "Good" ? good : clip->getName() == "Bad" ? bad : bpm) = clip->getName() == "Good" || clip->getName() == "Bad"
+                                                                                                     ? clip->getPosition().getLength().inSeconds()
+                                                                                                     : bpm;
+        }
+        if (opened != nullptr)
+            s.replaceEdit(std::move(opened));
+        check("A song with impossible values in its file opens, and Kantus says that it is damaged (" + juce::String(good) + " " + juce::String(bad)
+                  + " " + juce::String(bpm) + " " + controller.getLoadedFormatWarning() + ")",
+              quiet && std::abs(good - 2.0) < 1.0e-6 && std::abs(bad - 1.0) < 1.0e-6 && std::abs(bpm - 120.0) < 1.0e-6
+                  && controller.getLoadedFormatWarning().contains("damaged"));
         juce::ignoreUnused(edit);
     }
 

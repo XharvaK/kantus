@@ -126,6 +126,22 @@ bool setReopenLastProject(const juce::File& settingsFile, bool enabled)
     });
 }
 
+juce::String songBeingOpened(const juce::File& settingsFile)
+{
+    const auto section = UserSettingsStore::readChildCopy(settingsFile, "Startup");
+    return section == nullptr ? juce::String() : section->getStringAttribute("songBeingOpened");
+}
+
+bool setSongBeingOpened(const juce::File& settingsFile, const juce::String& path)
+{
+    return UserSettingsStore::updateChild(settingsFile, "Startup", [&path](juce::XmlElement& section) {
+        if (path.isEmpty())
+            section.removeAttribute("songBeingOpened");
+        else
+            section.setAttribute("songBeingOpened", path);
+    });
+}
+
 } // namespace startup_settings
 
 namespace midi_follow {
@@ -1575,6 +1591,8 @@ MainComponent::~MainComponent()
 {
     // An open file window lets messages through while it closes, so it goes while everything is there.
     projectFileChooser.reset();
+    if (startup_settings::songBeingOpened(ui_settings::file()).isNotEmpty())
+        startup_settings::setSongBeingOpened(ui_settings::file(), {}); // closed by hand, not by a bad song
     // Stop new alerts and callouts from resolving to this window's look while it is torn down.
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     juce::Desktop::getInstance().removeDarkModeSettingListener(this);
@@ -8221,6 +8239,20 @@ std::unique_ptr<te::Edit> MainComponent::replaceDocumentEdit(std::unique_ptr<te:
     return session.replaceEdit(std::move(loaded));
 }
 
+juce::StringArray MainComponent::noticesForOpenedSong()
+{
+    juce::StringArray notices { session.getProjectController().getLoadedFormatWarning(),
+                                session.getProjectController().getMissingReferencesNotice() };
+    if (! review_comments::isShown(ui_settings::file())) {
+        auto& edit = session.getEdit();
+        CommentStore commentStore(edit, CommentStore::pathForEdit(edit));
+        commentStore.load();
+        notices.add(hiddenReviewCommentsNotice(static_cast<int>(commentStore.getAll().size())));
+    }
+    notices.removeEmptyStrings();
+    return notices;
+}
+
 bool MainComponent::openProjectFile(const juce::File& target)
 {
     const ScopedMessageTask task("open project");
@@ -8235,23 +8267,7 @@ bool MainComponent::openProjectFile(const juce::File& target)
         recent_projects::add(ui_settings::file(), target);
         refreshViewsAfterDocumentChange(true);
 
-        juce::StringArray notices;
-        const auto formatWarning = session.getProjectController().getLoadedFormatWarning();
-        if (formatWarning.isNotEmpty())
-            notices.add(formatWarning);
-        const auto missingNotice = session.getProjectController().getMissingReferencesNotice();
-        if (missingNotice.isNotEmpty())
-            notices.add(missingNotice);
-        if (! review_comments::isShown(ui_settings::file())) {
-            auto& edit = session.getEdit();
-            CommentStore commentStore(edit, CommentStore::pathForEdit(edit));
-            commentStore.load();
-            const auto hiddenNotice = hiddenReviewCommentsNotice(
-                static_cast<int>(commentStore.getAll().size()));
-            if (hiddenNotice.isNotEmpty())
-                notices.add(hiddenNotice);
-        }
-        if (!notices.isEmpty())
+        if (const auto notices = noticesForOpenedSong(); ! notices.isEmpty())
             showNotice(notices.joinIntoString("\n"));
 
         const auto recovery = SessionSafety::findRecovery(target);
@@ -8348,14 +8364,7 @@ bool MainComponent::recoverAutosave(const SessionSafety::RecoveryInfo& info)
     refreshViewsAfterDocumentChange(true);
     updateWindowTitle();
 
-    juce::StringArray notices;
-    const auto formatWarning = session.getProjectController().getLoadedFormatWarning();
-    if (formatWarning.isNotEmpty())
-        notices.add(formatWarning);
-    const auto missingNotice = session.getProjectController().getMissingReferencesNotice();
-    if (missingNotice.isNotEmpty())
-        notices.add(missingNotice);
-    if (!notices.isEmpty())
+    if (const auto notices = noticesForOpenedSong(); ! notices.isEmpty())
         showNotice(notices.joinIntoString("\n"));
     return true;
 }
@@ -8384,8 +8393,24 @@ void MainComponent::reopenLastProjectOnStartup()
         return; // moved or deleted: start as usual, without an error at launch
 
     const auto projectName = target.getFileNameWithoutExtension();
+    const auto settings = ui_settings::file();
 
-    if (openProjectFile(target))
+    if (startup_settings::songBeingOpened(settings) == target.getFullPathName()) {
+        startup_settings::setSongBeingOpened(settings, {});
+        showNotice("Kantus closed unexpectedly while it opened " + projectName
+                   + ", so it starts with an empty song this time. File > Open Recent opens it again.");
+        return;
+    }
+
+    startup_settings::setSongBeingOpened(settings, target.getFullPathName());
+    // Its sound starts a moment later, and that can go wrong too.
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::Timer::callAfterDelay(5000, [safeThis, settings] {
+        if (safeThis != nullptr)
+            startup_settings::setSongBeingOpened(settings, {});
+    });
+
+    if (openProjectFile(target) && noticesForOpenedSong().isEmpty())
         showNotice("Opened " + projectName + ". Ctrl+N starts a new song.");
 }
 
