@@ -1,0 +1,40 @@
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_TrackUtils.cpp b/modules/tracktion_engine/model/tracks/tracktion_TrackUtils.cpp
+index 8d08a57..3d55586 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_TrackUtils.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_TrackUtils.cpp
+@@ -202,9 +202,35 @@ Track* TrackList::createNewObject (const juce::ValueTree& v)
+     return {};
+ }
+ 
++// Undo can take away a track that other tracks listen to. The playback graph can then be the last
++// to hold it (or its folder), and the track's destructor frees the playback context, which would
++// wait for ever for the graph that is being cleared. So here the context goes before the track.
++static void freeContextIfOthersListenTo (Edit& edit, Track& t)
++{
++    auto isListenedTo = [] (AudioTrack& at)
++    {
++        return at.getWaveInputDevice().isEnabled() || at.getMidiInputDevice().isEnabled();
++    };
++
++    bool found = false;
++
++    if (auto at = dynamic_cast<AudioTrack*> (&t))
++        found = isListenedTo (*at);
++    else if (auto ft = dynamic_cast<FolderTrack*> (&t))
++        for (auto sub : ft->getAllAudioSubTracks (true))
++            found = found || isListenedTo (*sub);
++
++    if (found)
++        edit.getTransport().freePlaybackContext();
++}
++
+ void TrackList::deleteObject (Track* t)
+ {
+     jassert (t != nullptr);
++
++    if (edit.getUndoManager().isPerformingUndoRedo())
++        freeContextIfOthersListenTo (edit, *t);
++
+     t->decReferenceCount();
+     edit.updateTrackStatusesAsync();
+ }

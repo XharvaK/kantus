@@ -656,6 +656,7 @@ set(KANTUS_TEST_SOURCES
     src/tests/LiveGpuCheck.cpp
     src/tests/Walkthrough.h
     src/tests/CommandMonkey.cpp
+    src/tests/HangWatch.cpp
     src/tests/Walkthrough.cpp
     src/tests/LiveUiSelfTests.h
     src/tests/LiveUiSelfTests.cpp

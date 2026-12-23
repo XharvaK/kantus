@@ -977,7 +977,15 @@ bool ProjectController::deleteTrack(te::Track& track)
         PluginHostManager::cleanupSidechainForDeletedTrack(*edit, dying->itemID);
     }
 
+    auto& transport = edit->getTransport();
+    const bool soundWasReady = transport.isPlayContextActive();
     edit->deleteTrack(&track);
+
+    // The lead track of a stack or a kit takes the playback graph with it, and without one the
+    // other tracks' live inputs are silent and look switched off.
+    if (soundWasReady && ! transport.isPlayContextActive())
+        transport.ensureContextAllocated();
+
     recalculatePlayInStopEnabled();
     return true;
 }

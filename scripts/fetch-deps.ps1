@@ -208,6 +208,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-undoable-bus-names.patch"
         Why = "undo gives a bus its old name back, and a list of names that undo took away is not written to"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-undone-input-track.patch"
+        Why = "undoing a track that other tracks listen to frees the playback graph first, so clearing that graph cannot wait for itself"
     }
 )
 

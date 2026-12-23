@@ -223,6 +223,31 @@ void runNightArrangeSelfTests(AudioSession& session,
         check("U2-05 arrange tools edit a MIDI summing stack conductor's clip", toolEdited);
     }
 
+    // The conductor feeds its stack, so its destructor frees the playback graph. After an undo the
+    // graph could be the last to hold it, and clearing the graph then never ended.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        juce::Array<te::Track*> members { controller.addMidiTrack("Undone Stack One"), controller.addMidiTrack("Undone Stack Two") };
+        auto* stack = TrackStacks::createStack(*edit, members, TrackStacks::Kind::midiSumming, "Undone Stack");
+        auto* conductor = stack != nullptr ? TrackStacks::findConductor(*stack) : nullptr;
+        const bool listenedTo = conductor != nullptr && conductor->getMidiInputDevice().isEnabled();
+        const auto id = conductor != nullptr ? conductor->itemID : te::EditItemID();
+
+        auto& transport = edit->getTransport();
+        transport.ensureContextAllocated();
+        const bool hadSound = transport.isPlayContextActive();
+        const bool undone = controller.undo() && te::findAudioTrackForID(*edit, id) == nullptr;
+        const bool soundIsBack = transport.isPlayContextActive();
+        if (auto* context = edit->getCurrentPlaybackContext())
+            const te::EditPlaybackContext::ScopedDeviceListReleaser soundCardChanges(*context, false);
+        transport.freePlaybackContext();
+        const bool redone = controller.redo() && te::findAudioTrackForID(*edit, id) != nullptr;
+
+        check("Undoing a stack while its sound is ready neither hangs nor leaves the song silent",
+              listenedTo && hadSound && undone && soundIsBack && redone);
+    }
+
     // U2-06: bar snapping and bar nudging follow the real bar length in 5/4 and 7/8.
     {
         auto nudgeInMeter = [&session](int numerator, int denominator, double expectedStep) {
