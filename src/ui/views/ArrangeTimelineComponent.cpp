@@ -1477,6 +1477,23 @@ bool ArrangeTimelineComponent::findRegionAutomationPointAt(te::Track& track,
     return false;
 }
 
+bool ArrangeTimelineComponent::isRegionNameAt(const DisplayRow& row,
+                                              juce::Rectangle<int> laneRect,
+                                              juce::Point<int> pos) const
+{
+    if (row.kind == RowKind::audioTrack && controller != nullptr && edit != nullptr)
+        if (auto* track = te::findAudioTrackForID(*edit, row.trackId))
+            for (const auto& folder : controller->getTakeFolders(*track)) {
+                const auto folderRect = getTakeFolderRect(folder, laneRect);
+                if (getTakeFolderHeaderHitRect(folderRect).contains(pos)
+                    || getTakeFolderChooserHitRect(folderRect, folder).contains(pos))
+                    return true;
+            }
+
+    juce::Rectangle<int> clipRect;
+    return findClipAt(pos, row, clipRect) != nullptr && pos.y - clipRect.getY() <= px(kClipHeaderH);
+}
+
 bool ArrangeTimelineComponent::isAutomationPointAt(te::Track& track,
                                                    te::AutomatableParameter& parameter,
                                                    juce::Rectangle<int> laneRect,
@@ -4354,6 +4371,10 @@ void ArrangeTimelineComponent::applyThemeColours()
 {
     const auto& t = laf.theme();
     const auto& d = laf.daw();
+
+    // Its text says whether it is on.
+    catchBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.surface_raised));
+    catchBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
 
     for (auto* w : headerWidgets) {
         if (w == nullptr)
@@ -9669,7 +9690,8 @@ juce::String ArrangeTimelineComponent::secondaryToolTooltip() const
 
 void ArrangeTimelineComponent::updateShortcutTooltips()
 {
-    automationBtn.setTooltip(withShortcutHint("Automation", "kantus.view.automation"));
+    automationBtn.setTooltip(withShortcutHint("Automation: click in a lane to add a point, double-click a point to remove it",
+                                              "kantus.view.automation"));
     addTrackBtn.setTooltip(withShortcutHint("New track", "kantus.track.new"));
     duplicateTrackBtn.setTooltip(withShortcutHint("New track with the same settings", "kantus.track.duplicate"));
     globalTracksBtn.setTooltip("Sections, chords and tempo (G)");
@@ -10189,6 +10211,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     const auto pos = event.getPosition();
     clearMarkerSelection();
     dragMode = DragMode::none;
+    firstClickAddedPoint = firstClickAddedPoint && event.getNumberOfClicks() > 1;
     dragStartPos = pos;
     dragCurrentPos = pos;
     dragStartBeat = xToBeat(static_cast<float>(pos.x));
@@ -10550,7 +10573,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     // 3. Timeline Automation Overlay editing (guards double-click on MIDI clips!)
-    if (automationVisible && !event.mods.isCommandDown()) {
+    if (automationVisible && !event.mods.isCommandDown() && activeTool != ArrangeTool::marquee) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
             const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
             if (activeRef.parameter != nullptr) {
@@ -10572,11 +10595,11 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
                     juce::Rectangle<int> regionClipRect;
                     auto* regionClipUnder = findClipAt(pos, *row, regionClipRect);
-                    const bool inRegionHeader = regionClipUnder != nullptr
-                                                && (pos.y - regionClipRect.getY()) <= px(kClipHeaderH);
 
                     // A single click on a clip body adds a clip-local point at the snapped beat.
-                    if (event.getNumberOfClicks() == 1 && regionClipUnder != nullptr && !inRegionHeader) {
+                    if (event.getNumberOfClicks() == 1 && regionClipUnder != nullptr
+                        && !isRegionNameAt(*row, laneRect, pos)) {
+                        firstClickAddedPoint = true;
                         const double b = snapBeat(dragStartBeat, ignoreSnap);
                         const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
                         addRegionAutomationPoint(*regionClipUnder, *activeRef.parameter, b, normVal);
@@ -10603,15 +10626,10 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                         return;
                     }
 
-                    juce::Rectangle<int> clipRect;
-                    auto* clipUnder = findClipAt(pos, *row, clipRect);
-                    const bool inClipHeader = (clipUnder != nullptr && (pos.y - clipRect.getY()) <= px(kClipHeaderH));
-                    const float curveY = evaluateAutomationYAt(curve, *activeRef.parameter, dragStartBeat, laneRect);
-                    const bool nearCurveLine = std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone;
-
-                    // Only create a new point on single-click when on empty lane or directly on the automation line
-                    // (never on double-click or clip header so double-clicking a MIDI clip opens Piano Roll!)
-                    if (event.getNumberOfClicks() == 1 && !inClipHeader && (clipUnder == nullptr || nearCurveLine)) {
+                    // A click anywhere below the regions' names puts a point there. The names still select,
+                    // move and open their regions.
+                    if (event.getNumberOfClicks() == 1 && !isRegionNameAt(*row, laneRect, pos)) {
+                        firstClickAddedPoint = true;
                         const double b = snapBeat(dragStartBeat, ignoreSnap);
                         const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
                         const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
@@ -11687,6 +11705,9 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
 
     // Double-click existing automation node removes it cleanly
     if (automationVisible) {
+        if (std::exchange(firstClickAddedPoint, false))
+            return;
+
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
             const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
             if (activeRef.parameter != nullptr) {
@@ -11906,6 +11927,9 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                                 if (std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone) {
                                     hoverTarget = HoverTarget::automationLine;
                                     hoverTrackId = row->trackId;
+                                    standardCursor = juce::MouseCursor::CrosshairCursor;
+                                    handled = true;
+                                } else if (primaryTool != ArrangeTool::marquee && !isRegionNameAt(*row, laneRect, pos)) {
                                     standardCursor = juce::MouseCursor::CrosshairCursor;
                                     handled = true;
                                 }

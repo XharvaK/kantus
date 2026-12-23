@@ -208,7 +208,8 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
         view->refreshFromEdit();
 
         check("UX audit labels arrange: no provider means no shortcut hint in the automation tooltip",
-              view->getAutomationButtonTooltipForTest() == "Automation");
+              view->getAutomationButtonTooltipForTest().startsWith("Automation:")
+                  && !view->getAutomationButtonTooltipForTest().containsChar('('));
         check("UX audit labels arrange: no provider means no shortcut hint in a label",
               view->getShortcutLabelForTest("Cycle the Selection", "kantus.edit.cycleToSelection")
                   == "Cycle the Selection");
@@ -225,7 +226,8 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
               view->getShortcutLabelForTest("Cycle the Selection", "kantus.edit.cycleToSelection")
                   == "Cycle the Selection (Ctrl+U)");
         check("UX audit labels arrange: a command the provider does not know gets no hint",
-              view->getAutomationButtonTooltipForTest() == "Automation");
+              view->getAutomationButtonTooltipForTest().startsWith("Automation:")
+                  && !view->getAutomationButtonTooltipForTest().containsChar('('));
         check("UX audit labels arrange: the provider reaches the mute tooltip of a track",
               track != nullptr && view->getTrackMuteTooltipForTest(track->itemID) == "Mute Track (M)");
     }

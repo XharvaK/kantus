@@ -252,6 +252,59 @@ int runUxAuditArrangeSelfTests(AudioSession& session,
         report("UX audit arrange: Region scope removes the clip point and leaves the track curve alone", regionOk);
     }
 
+    // 5b. In the automation view a click on a region adds a point; only its name selects it.
+    {
+        ArrangeAuditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        auto& controller = fixture.getController();
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(edit, controller, laf);
+        view.setSize(1024, 680);
+
+        auto* track = controller.addMidiTrack("UX audit arrange curve clicks");
+        auto* clip = track != nullptr ? createAuditClip(edit, *track, 0.0, 8.0) : nullptr;
+        const auto volume = track != nullptr ? AutomationController(edit).getActiveAutomationParameter(*track)
+                                             : AutomationController::ParameterRef();
+        bool pointAdded = false, doubleClickKeepsIt = false, nameSelects = false, secondDoubleClickRemovesIt = false;
+
+        if (clip != nullptr && volume.parameter != nullptr) {
+            view.setAutomationVisible(true);
+            view.resized();
+            view.refreshFromEdit();
+
+            const auto lane = view.getTrackLaneBounds(te::getAudioTracks(edit).indexOf(track));
+            const auto press = [&view](juce::Point<int> at, int clicks) {
+                const auto now = juce::Time::getCurrentTime();
+                const juce::MouseEvent event(juce::Desktop::getInstance().getMainMouseSource(), at.toFloat(), {},
+                                             1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &view, &view, now, at.toFloat(), now,
+                                             clicks, false);
+                view.mouseDown(event);
+                view.mouseUp(event);
+                if (clicks == 2)
+                    view.mouseDoubleClick(event);
+            };
+            const auto points = [&] { return AutomationController(edit).getPoints(*volume.parameter).size(); };
+            const int x = juce::roundToInt(view.getBeatXInCanvas(4.0));
+            const juce::Point<int> body(x, lane.getBottom() - 8), name(x, lane.getY() + 6);
+
+            press(body, 1);
+            pointAdded = points() == 1 && !view.isClipSelectedForTest(clip->itemID);
+            press(body, 2);
+            doubleClickKeepsIt = points() == 1;
+            press(body, 1);
+            press(body, 2);
+            secondDoubleClickRemovesIt = points() == 0;
+            press(name, 1);
+            nameSelects = points() == 0 && view.isClipSelectedForTest(clip->itemID);
+        }
+
+        report("UX audit arrange: A click on a region in the automation view adds a point and does not select the region",
+               pointAdded);
+        report("UX audit arrange: A double-click that adds a point leaves it there, and one on a point removes it",
+               doubleClickKeepsIt && secondDoubleClickRemovesIt);
+        report("UX audit arrange: The name of a region still selects it in the automation view", nameSelects);
+    }
+
     // 6. Copy with a marquee range leaves the region count and the undo history unchanged.
     {
         ArrangeAuditFixture fixture(session.getEngine());

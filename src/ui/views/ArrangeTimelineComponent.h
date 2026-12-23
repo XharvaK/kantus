@@ -1045,6 +1045,9 @@ private:
                                      juce::Point<int> pos,
                                      te::Clip*& clipOut,
                                      int& indexOut) const;
+    /** In the automation view the name strip of a region and of a recording with takes still belongs
+        to the region; the rest of the lane belongs to the curve. */
+    bool isRegionNameAt(const DisplayRow& row, juce::Rectangle<int> laneRect, juce::Point<int> pos) const;
     /** True when pos hits an automation point of the active parameter in the current scope. */
     bool isAutomationPointAt(te::Track& track,
                              te::AutomatableParameter& parameter,
@@ -1329,6 +1332,7 @@ private:
     te::EditItemID previewMenuTrackId;
     juce::String previewMenuFolderId;
     int activeAutomationPointIndex = -1;
+    bool firstClickAddedPoint = false; ///< so that the second click of a double-click leaves it there
     float activeAutomationValue = 0.0f;
     te::EditItemID activeFlexClipId;
     int activeFlexMarkerIndex = -1;
