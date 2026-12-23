@@ -452,6 +452,8 @@ add_library(kantus_core STATIC
     src/ui/StemSeparationWindow.cpp
     src/ui/HumToBandDialog.h
     src/ui/HumToBandDialog.cpp
+    src/ui/PlayPartsWindow.h
+    src/ui/PlayPartsWindow.cpp
     src/ui/RecordingDialog.h
     src/ui/RecordingDialog.cpp
     src/ui/UndoHistoryWindow.h

@@ -892,6 +892,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Give the selected Magenta track another sound. Listen to them first, or save its own."));
     add(makeCommand("kantus.komites.playNotes", "Play It with Magenta...", "Magenta",
                     "Magenta plays the selected MIDI region as a real instrument."));
+    add(makeCommand("kantus.komites.playParts", "Play the Parts with Magenta...", "Magenta",
+                    "Magenta plays your MIDI parts, all or the ones you tick, as real instruments."));
     add(makeCommand("kantus.komites.vary", "Try Another Version", "Magenta",
                     "The selected Magenta player tries its part another way.",
                     { key('V', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));

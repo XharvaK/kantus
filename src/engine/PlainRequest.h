@@ -113,7 +113,8 @@ struct PlainRequest {
         /** A command of the CommandService, or of the CommandRegistry when `isMenuCommand`. In
             `args`, the text "$new" stands for the track or section that a step before made. */
         juce::String id;
-        /** Of a menu command only the track it is for: "trackId". */
+        /** Of a menu command the track it is for, "trackId", or several, "trackIds", and what they
+            should sound like, "as". */
         juce::var args;
         bool isMenuCommand = false;
     };
@@ -132,7 +133,7 @@ struct PlainRequest {
 
     static std::optional<PlainRequest> understand(const juce::String& words, const SongFacts& facts);
     /** Runs the steps as one entry in the undo history. Returns what went wrong, or nothing. */
-    juce::String run(AudioSession& session, const std::function<bool(const juce::String& menuCommand, const juce::String& trackId)>& runMenuCommand) const;
+    juce::String run(AudioSession& session, const std::function<bool(const juce::String& menuCommand, const juce::var& args)>& runMenuCommand) const;
 
     /** Sentences that work in this song, for someone who has typed nothing yet. The most useful two
         come first; the others take turns. */

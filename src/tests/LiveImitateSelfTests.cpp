@@ -15,6 +15,7 @@
 #include "ui/HumToBandDialog.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/PlayPartsWindow.h"
 #include "ui/RecordingDialog.h"
 #include "ui/TrackColours.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -480,7 +481,7 @@ void runWindowChecks (const CheckFn& check)
 
     panel.setSourceForTest (AudioImitation::Source::melody);
     const bool swapped = panel.getSettings().prompt == AudioImitation::defaultPrompt (AudioImitation::Source::melody);
-    panel.setPromptForTest ("a choir of angry kazoos");
+    panel.setPrompt ("a choir of angry kazoos");
     panel.setSourceForTest (AudioImitation::Source::beatbox);
     check ("live-imitate window: changing the kind swaps a suggestion but keeps your own words",
            swapped && panel.getSettings().prompt == "a choir of angry kazoos");
@@ -529,6 +530,153 @@ void runWindowChecks (const CheckFn& check)
                && sketch->isSketchMode() && sketch->getCreateButtonTextForTest() == "Make the song");
 }
 
+/** Notes on a track, one step a beat, played by the built-in synth. Without a track they get a new one. */
+te::MidiClip* addPart (Rig& rig, const juce::String& name, int preset, const std::vector<std::vector<int>>& steps,
+                       double startBeat = 4.0, te::AudioTrack* track = nullptr)
+{
+    auto& edit = rig.session.getEdit();
+    const bool isNew = track == nullptr;
+    if (isNew)
+        track = rig.session.getProjectController().addMidiTrack (name);
+    const auto beats = [&] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)); };
+    auto clip = track->insertMIDIClip (name, { beats (startBeat), beats (startBeat + (double) steps.size()) }, nullptr);
+
+    for (std::size_t step = 0; step < steps.size(); ++step)
+        for (const int pitch : steps[step])
+            clip->getSequence().addNote (pitch, te::BeatPosition::fromBeats ((double) step), te::BeatDuration::fromBeats (0.5),
+                                         60 + 10 * (int) (step % 4), 0, nullptr);
+
+    if (isNew)
+    {
+        auto plugin = edit.getPluginCache().createNewPlugin (StarterInstrumentPlugin::create());
+        track->pluginList.insertPlugin (plugin, 0, nullptr);
+        if (auto* synth = dynamic_cast<StarterInstrumentPlugin*> (plugin.get()))
+            synth->setPreset (preset);
+    }
+
+    return clip.get();
+}
+
+int presetNamed (const juce::String& word)
+{
+    const auto names = StarterInstrumentPlugin::getPresetNames();
+    for (int i = 0; i < names.size(); ++i)
+        if (names[i].containsIgnoreCase (word))
+            return i;
+    return -1;
+}
+
+/** A whole MIDI file becomes a band: every part on a new track, and one Undo for all of it. */
+void runPartsChecks (const CheckFn& check)
+{
+    Rig rig;
+
+    if (! rig.ready)
+    {
+        check ("live-imitate parts: the rig is ready", false);
+        return;
+    }
+
+    auto& project = rig.session.getProjectController();
+    auto& edit = rig.session.getEdit();
+    for (auto* track : te::getAudioTracks (edit)) // the starter song has notes of its own
+        if (track != rig.track)
+            edit.deleteTrack (track);
+
+    auto* bass = addPart (rig, "Low End", presetNamed ("bass"), { { 36 }, { 36 }, { 43 }, { 41 } });
+    auto* more = addPart (rig, "Low End 2", 0, { { 36 }, { 38 }, { 40 }, { 41 } }, 12.0, dynamic_cast<te::AudioTrack*> (bass->getTrack()));
+    auto* beat = addPart (rig, "Beat", presetNamed ("drum"), { { 36, 42 }, { 42 }, { 38, 42 }, { 42 } });
+    auto* keys = addPart (rig, "Keys", 0, { { 60, 64, 67 }, { 60, 64, 67 }, { 65, 69, 72 }, { 60, 64, 67 } });
+    auto* quiet = addPart (rig, "Not Used", 0, { { 72 }, { 74 } });
+    quiet->getTrack()->setMute (true);
+    juce::ignoreUnused (more);
+
+    MainComponent view (rig.session);
+    view.setHeadlessDialogMode (true);
+    view.setSize (1600, 1000);
+    view.getCommandRegistry().invoke ("kantus.komites.playParts");
+    auto* window = view.getPlayPartsWindowForTest();
+    juce::StringArray listed;
+    for (int part = 0; window != nullptr && part < window->getNumParts(); ++part)
+        listed.add (window->getTickForTest (part).getButtonText() + (window->getTickForTest (part).getToggleState() ? "" : " (not)"));
+    check ("live-imitate parts: the window lists every MIDI part, and leaves a muted track out: " + listed.joinIntoString (", "),
+           window != nullptr && window->getNumParts() == 4 && window->getTickForTest (0).getToggleState()
+               && window->getTickForTest (0).getButtonText() == "Low End" && ! window->getTickForTest (3).getToggleState());
+
+    if (window == nullptr || window->getNumParts() != 4)
+        return;
+
+    check ("live-imitate parts: each says what it could be: " + window->getWordsForTest (0).getText() + " | "
+               + window->getWordsForTest (1).getText() + " | " + window->getWordsForTest (2).getText(),
+           window->getWordsForTest (0).getText().containsIgnoreCase ("bass")
+               && window->getWordsForTest (1).getText() == AudioImitation::defaultPrompt (AudioImitation::Source::beatbox)
+               && window->getWordsForTest (2).getText().isNotEmpty());
+
+    const auto type = [&] (const juce::String& words) // a field tells of new words a moment later
+    {
+        window->getWordsForTest (2).setText (words, true);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (30);
+    };
+    type ({});
+    check ("live-imitate parts: a part without words can't be played: " + window->getStatusForTest(), ! window->getPlayButtonForTest().isEnabled());
+    type ("grand piano");
+
+    const int before = rig.numTracks();
+    const auto done = [&] { return ! window->isRunning(); };
+    window->play();
+    check ("live-imitate parts: it runs, and the others wait", window->isRunning() && window->getStateForTest (2) == "Waiting");
+    waitFor (rig.service, done, 20000);
+    const auto sent = rig.fake.rendersSeen();
+    check ("live-imitate parts: Magenta heard them one by one, each as its kind: " + window->getStatusForTest(),
+           sent.size() == 4 && sent[0]["role"].toString() == "bass" && sent[1]["role"].toString() == "bass"
+               && sent[2]["role"].toString() == "drums" && sent[2].hasProperty ("hits") && sent[3]["text"].toString() == "grand piano");
+    const auto newTrackUnder = [&] (te::Clip* clip) -> te::AudioTrack*
+    {
+        const auto tracks = te::getAudioTracks (edit);
+        const int index = tracks.indexOf (dynamic_cast<te::AudioTrack*> (clip->getTrack()));
+        return index >= 0 ? tracks[index + 1] : nullptr;
+    };
+    auto* newBass = newTrackUnder (bass);
+    check ("live-imitate parts: a part in two regions is one new track",
+           rig.numTracks() == before + 3 && newBass != nullptr && project.getTakeFolders (*newBass).size() == 2);
+    check ("live-imitate parts: the notes are silent now, and what was not ticked is as it was",
+           bass->isMuted() && more->isMuted() && beat->isMuted() && keys->isMuted() && ! quiet->isMuted()
+               && window->getStateForTest (0) == "Done" && window->getStateForTest (3).isEmpty() && window->getStatusForTest().startsWith ("Done"));
+
+    view.getCommandRegistry().invoke ("kantus.edit.undo");
+    check ("live-imitate parts: one Undo takes all of it back", rig.numTracks() == before && ! bass->isMuted() && ! beat->isMuted() && ! keys->isMuted());
+    view.getCommandRegistry().invoke ("kantus.edit.redo");
+    check ("live-imitate parts: and one Redo brings all of it back", rig.numTracks() == before + 3 && bass->isMuted() && keys->isMuted());
+
+    // Again, only one of them.
+    window->getTickForTest (0).setToggleState (false, juce::sendNotificationSync);
+    window->getTickForTest (1).setToggleState (false, juce::sendNotificationSync);
+    window->play();
+    waitFor (rig.service, done, 20000);
+    auto* piano = newTrackUnder (keys);
+    check ("live-imitate parts: trying again adds a take to the one that is ticked: " + window->getStateForTest (2),
+           rig.numTracks() == before + 3 && rig.fake.rendersSeen().size() == 5 && window->getStateForTest (2) == "Take 2"
+               && piano != nullptr && project.getTakeFolders (*piano).size() == 1 && project.getTakeFolders (*piano)[0].takes.size() == 2);
+
+    // One that can't be played says why, and the others go on.
+    keys->removeFromParent();
+    window->getTickForTest (1).setToggleState (true, juce::sendNotificationSync);
+    window->play();
+    waitFor (rig.service, done, 20000);
+    check ("live-imitate parts: one that is gone is named, and the others go on: " + window->getStatusForTest(),
+           window->getStateForTest (2) == "Not played" && window->getStateForTest (1) == "Take 2" && window->getStatusForTest().startsWith ("Keys: "));
+
+    window->play();
+    window->stop();
+    check ("live-imitate parts: stopping stops: " + window->getStatusForTest(), ! window->isRunning() && window->getStatusForTest().startsWith ("Stopped"));
+
+    // Closed in the middle, and another song.
+    window->play();
+    view.closeRecordingWindow();
+    check ("live-imitate parts: closing it in the middle ends it", view.getPlayPartsWindowForTest() == nullptr);
+    waitFor (rig.service, [&] { return ! rig.service.isRendering(); });
+}
+
 /** Notes on a track of their own, from beat 4: Magenta plays them, by what they sound like now. */
 void runNotesChecks (const CheckFn& check)
 {
@@ -540,40 +688,14 @@ void runNotesChecks (const CheckFn& check)
         return;
     }
 
-    auto& project = rig.session.getProjectController();
     auto& edit = rig.session.getEdit();
 
-    const auto addPart = [&] (const juce::String& name, int preset, const std::vector<std::vector<int>>& steps) -> te::MidiClip*
-    {
-        auto* track = project.addMidiTrack (name);
-        const auto beats = [&] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)); };
-        auto clip = track->insertMIDIClip (name, { beats (4.0), beats (4.0 + (double) steps.size()) }, nullptr);
-
-        for (std::size_t step = 0; step < steps.size(); ++step)
-            for (const int pitch : steps[step])
-                clip->getSequence().addNote (pitch, te::BeatPosition::fromBeats ((double) step), te::BeatDuration::fromBeats (0.5),
-                                             60 + 10 * (int) (step % 4), 0, nullptr);
-
-        auto plugin = edit.getPluginCache().createNewPlugin (StarterInstrumentPlugin::create());
-        track->pluginList.insertPlugin (plugin, 0, nullptr);
-        if (auto* synth = dynamic_cast<StarterInstrumentPlugin*> (plugin.get()))
-            synth->setPreset (preset);
-
-        return clip.get();
-    };
-
-    int bassPreset = -1, drumPreset = -1;
-    const auto names = StarterInstrumentPlugin::getPresetNames();
-    for (int i = 0; i < names.size(); ++i)
-    {
-        if (bassPreset < 0 && names[i].containsIgnoreCase ("bass")) bassPreset = i;
-        if (drumPreset < 0 && names[i].containsIgnoreCase ("drum")) drumPreset = i;
-    }
+    const int bassPreset = presetNamed ("bass"), drumPreset = presetNamed ("drum");
     check ("live-imitate notes: the built-in synth has a bass and a drum sound", bassPreset >= 0 && drumPreset >= 0);
 
-    auto* bass = addPart ("Low End", bassPreset, { { 36 }, { 36 }, { 43 }, { 41 } });
-    auto* beat = addPart ("Beat", drumPreset, { { 36, 42 }, { 42 }, { 38, 42 }, { 42 } });
-    auto* keys = addPart ("Keys", 0, { { 60, 64, 67 }, { 60, 64, 67 }, { 65, 69, 72 }, { 60, 64, 67 } });
+    auto* bass = addPart (rig, "Low End", bassPreset, { { 36 }, { 36 }, { 43 }, { 41 } });
+    auto* beat = addPart (rig, "Beat", drumPreset, { { 36, 42 }, { 42 }, { 38, 42 }, { 42 } });
+    auto* keys = addPart (rig, "Keys", 0, { { 60, 64, 67 }, { 60, 64, 67 }, { 65, 69, 72 }, { 60, 64, 67 } });
     using Source = AudioImitation::Source;
     const auto low = AudioImitation::suggestFor (*bass), kit = AudioImitation::suggestFor (*beat), chords = AudioImitation::suggestFor (*keys);
     check ("live-imitate notes: a bass part asks for a bass", low.source == Source::melody && low.bass && ! low.chords
@@ -646,6 +768,7 @@ void runNotesChecks (const CheckFn& check)
 void runLiveImitateSelfTests (const CheckFn& check)
 {
     runNotesChecks (check);
+    runPartsChecks (check);
     runServiceChecks (check);
     runWorkflowChecks (check);
     runLevelChecks (check);

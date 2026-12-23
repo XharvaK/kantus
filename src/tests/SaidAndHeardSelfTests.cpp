@@ -105,7 +105,7 @@ struct Song {
         if (request->nothingToDo)
             return request->says;
         last = request->says;
-        return request->run(session, [](const juce::String&, const juce::String&) { return true; });
+        return request->run(session, [](const juce::String&, const juce::var&) { return true; });
     }
 
     Mix mix(double endSeconds = kBars * kBarSeconds)

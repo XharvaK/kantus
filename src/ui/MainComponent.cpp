@@ -64,6 +64,7 @@
 #include "ui/AurisSettings.h"
 #include "ui/FinishSongWindow.h"
 #include "ui/HumToBandDialog.h"
+#include "ui/PlayPartsWindow.h"
 #include "ui/RecordingDialog.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/PluginManagerWindow.h"
@@ -1933,7 +1934,8 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
     for (auto* track : te::getAudioTracks(session.getEdit()))
         tracksBefore.add(track->itemID.toString());
 
-    const auto problem = request.run(session, [this](const juce::String& id, const juce::String& trackId) {
+    const auto problem = request.run(session, [this](const juce::String& id, const juce::var& args) {
+        const auto trackId = args["trackId"].toString();
         // A window that works on a track opens for the one the words are about.
         const auto tracks = te::getAudioTracks(session.getEdit());
         for (int i = 0; i < tracks.size(); ++i)
@@ -1942,7 +1944,21 @@ void MainComponent::doPlainRequest(const PlainRequest& request)
                 if (arrangeView != nullptr)
                     arrangeView->setSelectedTrackIndex(i);
             }
-        return commandRegistry.invoke(id);
+
+        if (const auto* several = args["trackIds"].getArray(); several != nullptr && id == "kantus.komites.playParts") {
+            juce::Array<te::EditItemID> regions;
+            for (auto* track : tracks)
+                if (several->contains(track->itemID.toString()))
+                    regions.addArray(PlayPartsWindow::regionsOf(*track));
+            openPlayPartsWindow(regions);
+            return ! regions.isEmpty();
+        }
+
+        const bool done = commandRegistry.invoke(id);
+        // "on a tuba": the window has that written in it.
+        if (const auto as = args["as"].toString(); done && as.isNotEmpty() && recordingDialog != nullptr)
+            recordingDialog->getGeneratedPanel().setPrompt(as);
+        return done;
     });
 
     if (request.undoName.isEmpty()) {
@@ -3236,8 +3252,25 @@ void MainComponent::setupCommands()
         }
         return here != nullptr ? here : first;
     };
-    bind("kantus.komites.playNotes", [this, selectedNotes] { openRecordingWindow(selectedNotes(), false); },
+    // Regions selected on several tracks are a band.
+    bind("kantus.komites.playNotes", [this, selectedNotes] {
+             if (const auto parts = getSelectedParts(); ! parts.isEmpty())
+                 openPlayPartsWindow(parts);
+             else
+                 openRecordingWindow(selectedNotes(), false);
+         },
          [selectedNotes] { return selectedNotes() != nullptr; });
+    const auto allParts = [this] {
+        juce::Array<te::EditItemID> regions;
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            regions.addArray(PlayPartsWindow::regionsOf(*track));
+        return regions;
+    };
+    bind("kantus.komites.playParts", [this, allParts] {
+             const auto parts = getSelectedParts();
+             openPlayPartsWindow(parts.isEmpty() ? allParts() : parts);
+         },
+         [allParts] { return ! allParts().isEmpty(); });
 
     bind("kantus.edit.normalizeClip", [this] {
         if (arrangeView == nullptr)
@@ -5114,7 +5147,10 @@ void MainComponent::setupSubViews()
     };
     arrangeView->onSongSketchRequested = [this](te::WaveAudioClip* clip) { openSongSketchWindow(clip); };
     arrangeView->onGeneratedAudioRequested = [this](te::Clip* clip) {
-        openRecordingWindow(clip, false);
+        if (const auto parts = getSelectedParts(); clip != nullptr && parts.contains(clip->itemID))
+            openPlayPartsWindow(parts);
+        else
+            openRecordingWindow(clip, false);
     };
     arrangeView->onWritePartRequested = [this](te::AudioTrack& track, const komites::PartWriter::Place& place) {
         writePart(track, place);
@@ -7267,6 +7303,14 @@ void MainComponent::doNextStep(const NextStep& step)
         return;
     }
 
+    if (step.what == NextStep::Do::playParts) {
+        juce::Array<te::EditItemID> regions;
+        for (auto* one : tracks)
+            regions.addArray(PlayPartsWindow::regionsOf(*one));
+        openPlayPartsWindow(regions);
+        return;
+    }
+
     if (step.what == NextStep::Do::toNotes || step.what == NextStep::Do::otherSound) {
         openRecordingWindow(te::findClipForID(session.getEdit(), te::EditItemID::fromString(step.regionId)),
                             step.what == NextStep::Do::toNotes);
@@ -7876,6 +7920,44 @@ void MainComponent::openRecordingWindow(te::Clip* clip, bool midiSection, AudioT
     content->takeFocus();
 }
 
+juce::Array<te::EditItemID> MainComponent::getSelectedParts() const
+{
+    juce::Array<te::EditItemID> regions;
+    juce::Array<te::Track*> tracks;
+    if (arrangeView != nullptr)
+        for (auto* clip : arrangeView->getSelectedClipsSnapshot())
+            if (auto* notes = dynamic_cast<te::MidiClip*>(clip); notes != nullptr && notes->getSequence().getNumNotes() > 0) {
+                regions.add(notes->itemID);
+                tracks.addIfNotAlreadyThere(notes->getTrack());
+            }
+    if (tracks.size() < 2)
+        regions.clear();
+    return regions;
+}
+
+void MainComponent::openPlayPartsWindow(const juce::Array<te::EditItemID>& regions)
+{
+    if (regions.isEmpty())
+        return;
+
+    closeRecordingWindow();
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new PlayPartsWindow(session, laf, regions, [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->refreshAfterCommand();
+    });
+    content->setLookAndFeel(&laf);
+    playPartsWindow = content;
+
+    if (headlessDialogMode) {
+        noteDialogRequest("playParts");
+        headlessPlayPartsWindow.reset(content);
+        return;
+    }
+
+    showRecordingWindow("Play the parts with Magenta", content);
+}
+
 void MainComponent::selectNewInstrumentTake()
 {
     if (recordingDialog == nullptr || recordingDialog->getSection() != RecordingDialog::Section::generatedAudio)
@@ -7898,6 +7980,8 @@ void MainComponent::closeRecordingWindow()
 {
     humToBandDialog = nullptr;
     recordingDialog = nullptr;
+    playPartsWindow = nullptr;
+    headlessPlayPartsWindow.reset();
     humToBandWindow.reset();
     headlessHumToBandDialog.reset();
     headlessRecordingDialog.reset();

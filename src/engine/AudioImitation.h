@@ -53,6 +53,15 @@ public:
     /** The result is ready, but adding it would take the user's Redo: land() adds it anyway. */
     bool isHeld() const;
     void land();
+    /** The result is ready and waits for its moment: another one can start. */
+    bool isReady() const noexcept;
+    /** What happens now, for a line below: "Magenta is playing Bass: 42%" where `thing` is "Bass". */
+    juce::String describe (const juce::String& thing) const;
+
+    /** For several regions of one part: the takes go to this track too. */
+    void useTrack (const juce::String& id) { trackId = id; }
+    /** Steps with one title, from undo::makeRunTitle, are one Undo. Empty for a step of its own. */
+    void setUndoTitle (const juce::String& title) { undoTitle = title; }
 
     /** 0..1 of the render; negative while the engine is still loading or the file is prepared. */
     double getProgress() const noexcept;
@@ -99,7 +108,9 @@ private:
     std::unique_ptr<EditWorker> worker; ///< reads the clip, later levels the result; never detached
     juce::String trackId;
     juce::String folderId;
+    juce::String undoTitle;
     int takeCount = 0;
+    juce::uint32 startedAt = 0; ///< when the render was asked for
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (AudioImitation)
 };

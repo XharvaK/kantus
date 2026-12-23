@@ -426,7 +426,7 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
     });
 }
 
-juce::String PlainRequest::run(AudioSession& session, const std::function<bool(const juce::String&, const juce::String&)>& runMenuCommand) const
+juce::String PlainRequest::run(AudioSession& session, const std::function<bool(const juce::String&, const juce::var&)>& runMenuCommand) const
 {
     auto& edit = session.getEdit();
     const bool changesSong = undoName.isNotEmpty();
@@ -440,7 +440,7 @@ juce::String PlainRequest::run(AudioSession& session, const std::function<bool(c
     juce::var made;
     for (const auto& step : steps) {
         if (step.isMenuCommand) {
-            if (runMenuCommand == nullptr || ! runMenuCommand(step.id, step.args["trackId"].toString()))
+            if (runMenuCommand == nullptr || ! runMenuCommand(step.id, step.args))
                 problem = "This does not work right now.";
         } else {
             auto args = step.args.clone();

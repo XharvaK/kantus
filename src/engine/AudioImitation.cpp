@@ -105,7 +105,6 @@ struct AudioImitation::Job
     bool ready = false; ///< made, and waiting to be placed
     int renderId = 0;
     LandingGate gate;
-    te::Clip::Ptr clip; ///< keeps a clip that is deleted while it is being read alive
 
     explicit Job (te::Edit& edit) : gate (edit) {}
 
@@ -274,9 +273,9 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
     auto job = std::make_shared<Job> (session.getEdit());
     job->settings = settings;
     job->seed = takeCount + 1;
-    job->clip = clip;
     job->bass = notes != nullptr && suggestFor (*notes).bass;
     current = job;
+    startedAt = juce::Time::getMillisecondCounter();
 
     juce::WeakReference<AudioImitation> weak (this);
     const auto stamp = soundStamp (*clip);
@@ -302,22 +301,21 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
     // Reading the clip can mean rendering it, so it stays off the message thread.
     auto* edit = &session.getEdit();
 
-    worker = std::make_unique<EditWorker> ("Imitation input", [job, weak, edit, clip, recorded]
+    worker = std::make_unique<EditWorker> ("Imitation input", [job, weak, edit, region = AudioToMidiWorkflow::describe (*clip),
+                                                               isRecording = recorded != nullptr]
     {
         juce::AudioBuffer<float> audio;
         double rate = 0.0;
-        const auto shouldStop = [] { return juce::Thread::currentThreadShouldExit(); };
 
-        if (recorded != nullptr ? AudioToMidiWorkflow::extractClipAudio (*edit, *recorded, audio, rate, job->error, shouldStop)
-                                : AudioToMidiWorkflow::renderClipAudio (*edit, *clip, audio, rate, job->error, shouldStop))
+        if (AudioToMidiWorkflow::read (*edit, region, audio, rate, job->error, [] { return juce::Thread::currentThreadShouldExit(); }))
         {
             job->input->rms = rmsOf (audio);
 
             if (job->input->rms < 1.0e-5f)
-                job->error = recorded != nullptr ? "This recording is silent." : "This part is silent. Unmute it and try again.";
+                job->error = isRecording ? "This recording is silent." : "This part is silent. Unmute it and try again.";
             else if (! writeFloatWav (job->input->recording, audio, std::round (rate)))
                 job->error = "Could not write the temporary copy of the recording.";
-            else if (recorded != nullptr && job->settings.source == Source::beatbox)
+            else if (isRecording && job->settings.source == Source::beatbox)
             {
                 // The hits, written down: Magenta stays close to these on a plain kit, so the
                 // result keeps the pattern without the sound of a mouth.
@@ -346,7 +344,6 @@ bool AudioImitation::start (const Settings& settings, juce::String& error)
 void AudioImitation::recordingReady (std::shared_ptr<Job> job)
 {
     worker.reset(); // it has read the clip
-    job->clip = nullptr;
 
     if (job->error.isNotEmpty())
     {
@@ -448,6 +445,31 @@ bool AudioImitation::isHeld() const
            && current->gate.check (session.getEdit()) == LandingGate::Verdict::held;
 }
 
+bool AudioImitation::isReady() const noexcept { return current != nullptr && current->ready; }
+
+juce::String AudioImitation::describe (const juce::String& thing) const
+{
+    using Service = komites::KomitesEngineService;
+    const auto* service = session.getKomitesService();
+    const auto status = service != nullptr ? service->getStatus() : Service::Status{};
+    const auto progress = getProgress();
+
+    if (isHeld())
+        return "It's ready. If you add it, you can't redo what you undid.";
+    if (status.state == Service::State::starting || status.state == Service::State::restarting)
+        return "Magenta is loading: " + juce::String (juce::roundToInt (status.progress * 100.0f))
+               + "%. The first time takes a few minutes.";
+    if (progress < 0.0)
+        return "Getting " + thing + " ready.";
+    if (progress > 0.0)
+        return "Magenta is playing " + thing + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%";
+
+    // Usually seconds. The first time ever, the engine prepares itself for this kind of work.
+    return juce::Time::getMillisecondCounter() - startedAt < 20000
+               ? "Magenta is listening to " + thing + "."
+               : juce::String ("Magenta is getting ready. The first time on this PC takes a few minutes.");
+}
+
 void AudioImitation::land()
 {
     if (current == nullptr || ! current->ready)
@@ -537,6 +559,9 @@ void AudioImitation::place (std::shared_ptr<Job> job)
             target = track;
 
     {
+        std::optional<undo::RequestScope> together;
+        if (undoTitle.isNotEmpty())
+            together.emplace (undoTitle);
         undo::beginTransaction (edit, "Play It on Another Instrument");
         undo::BatchScope scope;
 
@@ -606,7 +631,6 @@ void AudioImitation::cancel()
     const auto renderId = job->renderId;
     stopTimer();
     worker.reset(); // the project may be replaced as soon as this returns
-    job->clip = nullptr;
 
     if (job->ready)
         job->take.deleteFile();

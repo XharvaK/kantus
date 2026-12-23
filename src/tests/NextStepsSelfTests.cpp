@@ -131,8 +131,10 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         now.picture.regions["14"].chords = true;
         const auto steps = after(before, now);
         report("a band from a file needs no other band, and its chords come from the piano",
-               labelsOf(steps) == juce::StringArray("Write down the chords") && steps[0].what == Do::chords && steps[0].regionId == "14",
+               labelsOf(steps) == juce::StringArray("Write down the chords", "Play them with Magenta") && steps[0].what == Do::chords && steps[0].regionId == "14",
                labelsOf(steps));
+
+        report("and Magenta can play all three", steps.size() == 2 && steps[1].what == Do::playParts && steps[1].trackIds == juce::StringArray("2", "3", "4"));
 
         now.picture.chords.push_back({ 0.0, 4.0, "Am" });
         report("a song that has chords keeps them", ! labelsOf(after(before, now)).contains("Write down the chords"), labelsOf(after(before, now)));

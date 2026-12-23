@@ -76,10 +76,10 @@ void UndoHistoryWindow::refresh()
         const auto add = [this](const juce::StringArray& names, int depth, bool redo) {
             for (const auto& name : names) {
                 ++depth;
-                const bool sameRequest = undo::isRequestTitle(name) && entries.back().text == name
-                                         && entries.back().redo == redo;
+                const bool sameRun = undo::isRunTitle(name) && entries.back().text == name
+                                     && entries.back().redo == redo;
 
-                if (sameRequest)
+                if (sameRun)
                     entries.back().depth = depth;
                 else
                     entries.push_back({ name.isNotEmpty() ? name : juce::String("Change"), depth, redo });

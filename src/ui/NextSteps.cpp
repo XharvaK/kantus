@@ -172,8 +172,10 @@ juce::String inBars(const BarsFor& barsFor, double startBeat, double endBeat)
     return bars.isEmpty() ? juce::String() : " in " + bars.substring(0, 1).toLowerCase() + bars.substring(1);
 }
 
-/** The user recorded, played or imported something; `alone` when it was one part. */
-std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, bool alone, bool aurisHere, const BarsFor& barsFor)
+/** The user recorded, played or imported something; `alone` when it was one part. `withNotes` are the
+    tracks that got notes. */
+std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, bool alone, const juce::StringArray& withNotes,
+                                     bool aurisHere, const BarsFor& barsFor)
 {
     std::vector<NextStep> steps;
     const auto& region = part.region;
@@ -236,6 +238,12 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
             real.trackIds.add(region.trackId);
             real.regionId = part.id;
             steps.push_back(std::move(real));
+        } else if (withNotes.size() > 1) {
+            NextStep all;
+            all.label = "Play them with Magenta";
+            all.what = NextStep::Do::playParts;
+            all.trackIds = withNotes;
+            steps.push_back(std::move(all));
         }
     } else if (region.takes == 0) { // a take has no region of its own to open
         NextStep convert;
@@ -356,8 +364,13 @@ std::vector<NextStep> nextStepsAfter(const SongPicture& before, const SongPictur
     if (own == added.end())
         own = std::find_if(added.begin(), added.end(), [&](const Added& part) { return ! byPlayer(part); });
 
+    juce::StringArray withNotes;
+    for (const auto& part : added)
+        if (part.region.notes && part.region.takes == 0 && ! byPlayer(part))
+            withNotes.addIfNotAlreadyThere(part.region.trackId);
+
     if (own != added.end())
-        steps = afterRecording(now, *own, added.size() == 1, aurisHere, barsFor);
+        steps = afterRecording(now, *own, added.size() == 1, withNotes, aurisHere, barsFor);
     else if (added.size() == 1)
         steps = afterMagenta(now, added.front(), aurisHere, barsFor);
     else if (! added.empty())

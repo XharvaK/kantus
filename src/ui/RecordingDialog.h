@@ -41,7 +41,7 @@ public:
     AudioImitation::Settings getSettings() const;
     AudioImitation& getImitation() noexcept { return imitation; }
     void setSourceForTest (AudioImitation::Source source) { chooseSource (source); }
-    void setPromptForTest (const juce::String& text) { promptEditor.setText (text, true); }
+    void setPrompt (const juce::String& text) { promptEditor.setText (text, true); }
     void pressGenerateForTest() { generate(); }
     juce::String getStatusTextForTest() const { return statusLabel.getText(); }
     juce::String getGenerateTextForTest() const { return generateButton.getButtonText(); }
@@ -70,7 +70,6 @@ private:
     bool shownRunning = false;
     bool shownHeld = false;
     double shownProgress = -1.0;
-    juce::uint32 startedAt = 0; ///< when the render was asked for
     juce::Rectangle<int> progressBounds;
 
     juce::Label sourceLabel, promptLabel, closenessLabel, freerLabel, closerLabel, statusLabel;

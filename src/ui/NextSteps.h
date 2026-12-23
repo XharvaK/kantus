@@ -15,6 +15,7 @@ struct NextStep {
         ask,          ///< Auris does it; `words` is the request
         compareTakes, ///< opens the takes of `regionId`
         otherSound,   ///< opens "Play it on another instrument" for `regionId`, or "Play It with Magenta" for notes
+        playParts,    ///< opens "Play the parts with Magenta" for the notes on `trackIds`
         toNotes,      ///< opens Convert Audio for `regionId`
         chords,       ///< writes the chords of `regionId` into the Chords lane
         band,         ///< Magenta's drums and bass join and write their parts

@@ -42,6 +42,7 @@ class KomitesSettingsPanel;
 class FreezeController;
 class AgentBridgeClient;
 class HumToBandDialog;
+class PlayPartsWindow;
 class RecordingDialog;
 class AudioTrackEditorView;
 class MusicalTypingWindow;
@@ -238,6 +239,11 @@ public:
     void openRecordingWindow(te::Clip* clip, bool midiSection,
                              AudioToMidiMode midiMode = AudioToMidiMode::melodyMonophonic);
     void closeRecordingWindow();
+    /** Magenta plays several MIDI parts as a band. */
+    void openPlayPartsWindow(const juce::Array<te::EditItemID>& regions);
+    /** The selected MIDI regions when they are on more than one track; else none. */
+    juce::Array<te::EditItemID> getSelectedParts() const;
+    PlayPartsWindow* getPlayPartsWindowForTest() const noexcept { return playPartsWindow; }
     /** After "Play It on Another Instrument": the new track and its take are what is selected. */
     void selectNewInstrumentTake();
     void showRecordingWindow(const juce::String& title, juce::Component* content);
@@ -981,6 +987,8 @@ private:
     std::unique_ptr<HumToBandDialog> headlessHumToBandDialog;
     RecordingDialog* recordingDialog = nullptr; // lives in humToBandWindow, or headless below
     std::unique_ptr<RecordingDialog> headlessRecordingDialog;
+    PlayPartsWindow* playPartsWindow = nullptr; // the same
+    std::unique_ptr<PlayPartsWindow> headlessPlayPartsWindow;
     std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<juce::DialogWindow> finishSongWindow;
     std::unique_ptr<juce::DialogWindow> soundWindow;

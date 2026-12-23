@@ -23,6 +23,7 @@ juce::String& currentRequestTitle()
 }
 
 constexpr const char* kRequestPrefix = "Auris: ";
+constexpr const char* kRunPrefix = "Magenta: ";
 
 std::function<void()> beforeChange; // message thread only
 
@@ -43,7 +44,7 @@ int runAtTop(const juce::StringArray& names)
 
     int count = 1;
 
-    if (isRequestTitle(names[0]))
+    if (isRunTitle(names[0]))
         while (count < names.size() && names[count] == names[0])
             ++count;
 
@@ -88,6 +89,21 @@ juce::String makeRequestTitle(const juce::String& words)
 bool isRequestTitle(const juce::String& stepName)
 {
     return stepName.startsWith(kRequestPrefix);
+}
+
+juce::String makeRunTitle(const juce::UndoManager& undoManager, const juce::String& what)
+{
+    const auto taken = undoManager.getUndoDescriptions();
+    const auto again = undoManager.getRedoDescriptions();
+    auto title = kRunPrefix + what;
+    for (int number = 2; taken.contains(title) || again.contains(title); ++number)
+        title = kRunPrefix + what + " (" + juce::String(number) + ")";
+    return title;
+}
+
+bool isRunTitle(const juce::String& stepName)
+{
+    return isRequestTitle(stepName) || stepName.startsWith(kRunPrefix);
 }
 
 void nameTransaction(te::Edit& edit, const juce::String& label)

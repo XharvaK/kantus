@@ -259,7 +259,6 @@ void GeneratedAudioPanel::generate()
         return;
     }
 
-    startedAt = juce::Time::getMillisecondCounter();
     updateRunning();
 }
 
@@ -318,11 +317,8 @@ void GeneratedAudioPanel::timerCallback()
         return;
     }
 
-    using State = komites::KomitesEngineService::State;
-    const auto* service = session.getKomitesService();
-    const auto status = service != nullptr ? service->getStatus() : komites::KomitesEngineService::Status{};
-    auto progress = imitation.getProgress();
     const bool held = imitation.isHeld();
+    const auto progress = held ? 1.0 : imitation.getProgress();
 
     if (held != shownHeld)
     {
@@ -331,27 +327,7 @@ void GeneratedAudioPanel::timerCallback()
         generateButton.setEnabled (held);
     }
 
-    if (held)
-    {
-        progress = 1.0;
-        setStatus ("It's ready. If you add it, you can't redo what you undid.", false);
-    }
-    else if (status.state == State::starting || status.state == State::restarting)
-    {
-        progress = -1.0;
-        setStatus ("Magenta is loading: " + juce::String (juce::roundToInt (status.progress * 100.0f))
-                       + "%. The first time takes a few minutes.", false);
-    }
-    else if (progress < 0.0)
-        setStatus ("Getting " + thing() + " ready.", false);
-    else if (progress <= 0.0)
-        // Usually seconds. The first time ever, the engine prepares itself for this kind of work.
-        setStatus (juce::Time::getMillisecondCounter() - startedAt < 20000
-                       ? "Magenta is listening to " + thing() + "."
-                       : "Magenta is getting ready. The first time on this PC takes a few minutes.", false);
-    else
-        setStatus ("Magenta is playing " + thing() + ": " + juce::String (juce::roundToInt (progress * 100.0)) + "%",
-                   false);
+    setStatus (imitation.describe (thing()), false);
 
     if (std::abs (progress - shownProgress) > 1.0e-6)
     {

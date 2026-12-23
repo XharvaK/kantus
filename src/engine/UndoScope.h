@@ -59,11 +59,16 @@ juce::String requestTitle();
 juce::String makeRequestTitle(const juce::String& words);
 /** True for a step made by a request. */
 bool isRequestTitle(const juce::String& stepName);
+/** The title for steps that come one by one and belong together, such as the parts Magenta plays one
+    after the other: "Magenta: Play 5 Parts", with a number where the history has that one already. */
+juce::String makeRunTitle(const juce::UndoManager& undoManager, const juce::String& what);
+/** True for a step that one Undo takes back with its neighbours of the same title. */
+bool isRunTitle(const juce::String& stepName);
 
 /** Names the step in progress, as setCurrentTransactionName does, but leaves a request's title. */
 void nameTransaction(tracktion::engine::Edit& edit, const juce::String& label);
 
-/** How many steps one Undo takes back: the whole run of a request's steps, else 1 (0: nothing). */
+/** How many steps one Undo takes back: the whole run of steps with one title, else 1 (0: nothing). */
 int stepsInOneUndo(const juce::UndoManager& undoManager);
 int stepsInOneRedo(const juce::UndoManager& undoManager);
 /** How many steps lie between now and the point before the request's first step, the owner's own

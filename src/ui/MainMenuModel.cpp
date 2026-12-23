@@ -262,6 +262,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.komites.vary"),
         command("kantus.komites.sound"),
         command("kantus.komites.playNotes"),
+        command("kantus.komites.playParts"),
         command("kantus.record.rehearse"),
         command("kantus.record.markRehearsalLap"),
         separator(),

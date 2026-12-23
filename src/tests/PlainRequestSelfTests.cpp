@@ -374,6 +374,23 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
             const auto got = request.has_value() ? request->says : juce::String("nothing");
             report("\"" + juce::String(words) + "\" lets Magenta play the notes (" + got + ")", got == "Play It with Magenta: Church Bells");
         }
+        const auto muted = PlainRequest::understand("play the church bells on a muted trumpet", withNotes);
+        report("the window gets the words for the instrument: " + stepArg(muted, 0, "as").toString(), stepArg(muted, 0, "as").toString() == "muted trumpet");
+        report("and none where none were said", stepArg(PlainRequest::understand("play the church bells on another instrument", withNotes), 0, "as").toString().isEmpty());
+
+        withNotes.tracks.push_back({ "8", "Harp", false, false, false, 0.0f, 0.0f });
+        withNotes.tracks.back().hasNotes = true;
+        for (const auto* words : { "play everything with magenta", "have magenta play all the parts", "play the midi file with real instruments", "let magenta play the whole song" }) {
+            const auto request = PlainRequest::understand(words, withNotes);
+            const auto got = request.has_value() ? request->says : juce::String("nothing");
+            const auto* ids = request.has_value() ? request->steps[0].args["trackIds"].getArray() : nullptr;
+            report("\"" + juce::String(words) + "\" lets Magenta play every part (" + got + ")",
+                   got == "Play the parts with Magenta: all 2" && ids != nullptr && ids->size() == 2 && request->steps[0].isMenuCommand);
+        }
+        const auto two = PlainRequest::understand("play the church bells and the harp with magenta", withNotes);
+        report("or the two that are named", two.has_value() && two->says == "Play the parts with Magenta: Church Bells and Harp");
+        const auto none = PlainRequest::understand("play everything with magenta", song);
+        report("a song without MIDI says so", none.has_value() && none->nothingToDo);
     }
 
     for (const auto& example : kAlready) {
