@@ -42,6 +42,7 @@
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/TrackStacks.h"
+#include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "engine/ToolSettings.h"
 #include "engine/UndoScope.h"
@@ -5319,6 +5320,33 @@ CommandResult handleChordWrite(CommandService& service, const juce::var& args)
     return result;
 }
 
+CommandResult handleChordRepeat(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto& sequence = edit.tempoSequence;
+    const auto barStart = [&](const char* name, int after) {
+        return tempoGrid::beatForBarNumber(sequence, static_cast<int>(argValue(args, name)) + after);
+    };
+    const double start = barStart("fromBar", 0), end = barStart("toBar", 1), at = barStart("atBar", 0), until = barStart("untilBar", 1);
+
+    if (end <= start || until <= at)
+        return badArgsResult("toBar must not come before fromBar, nor untilBar before atBar", "toBar");
+    if (! ChordController::repeatChords(edit, start, end, at, until))
+        return badArgsResult("there are no chords in those bars", "fromBar");
+
+    MarkerController::setGlobalTracksVisible(edit, true);
+
+    auto readback = makeObject();
+    setProp(readback, "firstBar", argValue(args, "atBar"));
+    setProp(readback, "lastBar", argValue(args, "untilBar"));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("chord.repeat"));
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleChordSet(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -7865,6 +7893,17 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleChordWrite(service, args);
+                     } });
+
+    list.push_back({ "chord.repeat", "Repeat Chords", "reversible", "document",
+                     objectSchema({ { "fromBar", integerSchema(1) },
+                                    { "toBar", integerSchema(1) },
+                                    { "atBar", integerSchema(1) },
+                                    { "untilBar", integerSchema(1) } },
+                                  { "fromBar", "toBar", "atBar", "untilBar" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleChordRepeat(service, args);
                      } });
 
     list.push_back({ "chord.set", "Set Chord", "reversible", "document",

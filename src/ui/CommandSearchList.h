@@ -145,6 +145,7 @@ private:
     std::vector<Item> exampleItems; ///< while they are shown
     AskRow askRow = AskRow::none;
     std::optional<PlainRequest> request;
+    juce::String reason; ///< why what was typed changes nothing
     int totalMatchCount = 0;
     int selectedIndex = 0;
     int firstVisibleRow = 0;

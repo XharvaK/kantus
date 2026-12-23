@@ -152,10 +152,17 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         auto now = before;
         now.addRegion("20", "2", 0.0, 32.0, 0, false, false);
         const auto steps = after(before, now);
-        report("a part by Magenta offers another take, a calmer one and the next section",
-               labelsOf(steps) == juce::StringArray("Write another take", "Try it calmer", "Write Chorus too"), labelsOf(steps));
+        report("a first part by Magenta offers another take, the other half of the rhythm section and the next section",
+               labelsOf(steps) == juce::StringArray("Write another take", "Add drums", "Write Chorus too"), labelsOf(steps));
         report("the other take goes to the same place",
                steps.size() == 3 && steps[0].startBeat == 0.0 && steps[0].endBeat == 32.0 && steps[2].startBeat == 32.0);
+
+        auto over = before, played = now;
+        over.addRegion("10", "1", 0.0, 32.0);
+        played.addRegion("10", "1", 0.0, 32.0);
+        report("a part under something else offers a calmer one last",
+               labelsOf(after(over, played)) == juce::StringArray("Write another take", "Write Chorus too", "Try it calmer"),
+               labelsOf(after(over, played)));
 
         now.addTrack("3", "Drums", true);
         before.addTrack("3", "Drums", true);
@@ -189,6 +196,44 @@ int runNextStepsSelfTests(AudioSession& session, const std::function<void(const 
         report("a new section offers its parts",
                section.size() == 1 && section[0].label == "Write the parts for Bridge" && section[0].trackIds.size() == 2,
                labelsOf(section));
+    }
+
+    {
+        Song before;
+        before.addTrack("2", "Acoustic Kit", true);
+        before.picture.tracks["2"].role = "drums";
+        auto now = before;
+        now.addRegion("20", "2", 0.0, 32.0, 1, false, false);
+        report("drums alone ask for a bass", labelsOf(after(before, now, false)) == juce::StringArray("Write another take", "Add a bass"),
+               labelsOf(after(before, now, false)));
+
+        auto sung = now;
+        sung.picture.tracks["1"].armed = true;
+        sung.addRegion("1/a", "1", 0.0, 32.0, 1);
+        const auto steps = after(now, sung, false);
+        report("a take over a beat offers one more, and the bass that is missing",
+               labelsOf(steps) == juce::StringArray("Record another take", "Add a bass") && steps[0].what == Do::recordAgain
+                   && steps[0].startBeat == 0.0 && steps[1].what == Do::plain,
+               labelsOf(steps));
+    }
+
+    {
+        Song before;
+        before.addRegion("10", "1", 0.0, 32.0);
+        auto now = before;
+        now.picture.chords = { { 0.0, 4.0, "Am" }, { 4.0, 8.0, "F" }, { 8.0, 12.0, "C" }, { 12.0, 16.0, "G" } };
+        const auto steps = after(before, now);
+        report("four chords in a longer song can go on",
+               labelsOf(steps) == juce::StringArray("Repeat the chords in bars 5 to 8") && steps[0].words == "repeat the chords", labelsOf(steps));
+        auto withSection = now;
+        withSection.addSection("Verse", 0.0, 24.0);
+        auto base = before;
+        base.addSection("Verse", 0.0, 24.0);
+        report("but not past their section", labelsOf(after(base, withSection)) == juce::StringArray("Repeat the chords in bars 5 to 6"),
+               labelsOf(after(base, withSection)));
+        auto whole = now;
+        whole.picture.chords.push_back({ 16.0, 32.0, "Am" });
+        report("and nothing when they fill it", after(before, whole).empty(), labelsOf(after(before, whole)));
     }
 
     {

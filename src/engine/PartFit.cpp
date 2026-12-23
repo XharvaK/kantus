@@ -270,6 +270,33 @@ juce::var PartFit::madeFor (te::Edit& edit, const KomitesController::PlayerState
     return madeForIn (Song (edit), state, startBeat, endBeat, ownWords);
 }
 
+juce::String PartFit::startingLater (const juce::String& metadataJson, double beats)
+{
+    const auto metadata = juce::JSON::parse (metadataJson);
+    const auto then = metadata[kMadeFor];
+
+    if (! then.isObject())
+        return metadataJson;
+
+    for (const auto* name : kLanes)
+    {
+        if (! then.hasProperty (name))
+            continue;
+
+        const auto whole = toLane (then[name]);
+        Lane rest;
+        add (rest, 0.0, valueAt (whole, beats));
+
+        for (const auto& [beat, value] : whole)
+            if (beat > beats + kTiny)
+                add (rest, beat - beats, value);
+
+        then.getDynamicObject()->setProperty (name, toVar (rest));
+    }
+
+    return juce::JSON::toString (metadata, true);
+}
+
 std::vector<PartFit::Misfit> PartFit::find (te::Edit& edit, const ProjectController& project)
 {
     std::vector<Misfit> all;

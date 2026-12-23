@@ -13,6 +13,7 @@
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/ChannelStripComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -101,6 +102,15 @@ bool verifyAllBarNumbersMatchGrid(const te::Edit& edit, double maxBeat)
     return true;
 }
 
+/** What a folder plays, such as "2:4-8 1:8-12". */
+juce::String playedTakes(const ProjectController::TakeFolderInfo& folder)
+{
+    juce::StringArray all;
+    for (const auto& segment : folder.compSegments)
+        all.add(juce::String(segment.takeIndex + 1) + ":" + juce::String(segment.startBeat, 0) + "-" + juce::String(segment.endBeat, 0));
+    return all.joinIntoString(" ");
+}
+
 bool writeTestSineWav(const juce::File& file, float freqHz, double durationSec = 1.0)
 {
     constexpr double kSampleRate = 48000.0;
@@ -131,6 +141,178 @@ bool writeTestSineWav(const juce::File& file, float freqHz, double durationSec =
         return false;
 
     return writer->writeFromAudioSampleBuffer(buf, 0, numSamples);
+}
+
+/** A recording is stopped somewhere in its last lap. What was not played again goes on from the lap before. */
+void testStoppedMidLap(AudioSession& session, const std::function<void(const juce::String&, bool)>& check)
+{
+    const auto dir = juce::File::createTempFile("laps");
+    dir.createDirectory();
+    const auto full = dir.getChildFile("full.wav"), half = dir.getChildFile("half.wav"), scrap = dir.getChildFile("scrap.wav");
+    // Four bars at 120 are 8 seconds.
+    writeTestSineWav(full, 220.0f, 8.0);
+    writeTestSineWav(half, 330.0f, 5.2);
+    writeTestSineWav(scrap, 440.0f, 0.6);
+
+    const auto record = [&](const std::vector<juce::File>& laps) {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController project(session.getEngine(), edit);
+        auto* track = project.addAudioTrack("Vocals");
+        auto clip = track->insertWaveClip("Take", laps.front(),
+                                          te::ClipPosition { { edit.tempoSequence.toTime(te::BeatPosition::fromBeats(16.0)),
+                                                               edit.tempoSequence.toTime(te::BeatPosition::fromBeats(32.0)) }, {} }, false);
+        for (const auto& lap : laps)
+            clip->addTake(lap);
+        project.ingestRecordedClips(*track, { clip.get() }, true);
+        const auto folders = project.getTakeFolders(*track);
+        return folders.size() == 1 ? juce::String(static_cast<int>(folders[0].takes.size())) + " takes, " + playedTakes(folders[0]) : juce::String();
+    };
+
+    const auto longer = record({ full, half }), brief = record({ full, scrap });
+    check("Takes_WhereTheLastLapStopsTheOneBeforeGoesOn (" + longer + ")", longer == "2 takes, 2:16-26 1:26-32");
+    check("Takes_AScrapOfALapIsKeptButTheWholeOnePlays (" + brief + ")", brief == "2 takes, 1:16-32");
+
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController project(session.getEngine(), edit);
+        auto* track = project.addMidiTrack("Keys");
+        auto clip = track->insertMIDIClip("Take", { edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0)),
+                                                    edit.tempoSequence.toTime(te::BeatPosition::fromBeats(16.0)) }, nullptr);
+        juce::MidiMessageSequence notes;
+        notes.addEvent(juce::MidiMessage::noteOn(1, 64, static_cast<juce::uint8>(100)), 0.5);
+        notes.addEvent(juce::MidiMessage::noteOff(1, 64), 1.0);
+        notes.updateMatchedPairs();
+        clip->getSequence().addNote(60, te::BeatPosition::fromBeats(14.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+        clip->addTake(notes, te::MidiList::NoteAutomationType::none);
+        auto takes = clip->state.getChildWithName(te::IDs::TAKES);
+        takes.getChild(takes.getNumChildren() - 1).setProperty("kantusLapSeconds", 4.0, nullptr);
+        project.ingestRecordedClips(*track, { clip.get() }, true);
+        const auto folders = project.getTakeFolders(*track);
+        const auto played = folders.size() == 1 ? playedTakes(folders[0]) : juce::String();
+        check("Takes_PlayedNotesGoOnFromTheLapBeforeToo (" + played + ")", played == "2:0-8 1:8-16");
+    }
+    dir.deleteRecursively();
+}
+
+/** Scissors, eraser, marquee, Select All and the clipboard work on takes as they do on regions. */
+void testToolsOnTakes(AudioSession& session, const std::function<void(const juce::String&, bool)>& check)
+{
+    const auto dir = juce::File::createTempFile("tools");
+    dir.createDirectory();
+    const auto file = dir.getChildFile("take.wav");
+    writeTestSineWav(file, 220.0f, 4.0);
+
+    struct Song {
+        Song(te::Engine& engine, const juce::File& wave)
+            : fixture(engine), project(engine, fixture.get()), track(project.addAudioTrack("Vocals"))
+        {
+            for (int i = 0; i < 2; ++i) {
+                ProjectController::TakeInfo take;
+                take.audioFile = wave;
+                take.lengthBeats = 8.0;
+                folder = project.addTakeToRegionFolder(*track, folder, take, ProjectController::TakeFolderKind::audio);
+            }
+            view = std::make_unique<ArrangeTimelineComponent>(fixture.get(), project, look);
+            view->setSize(1200, 600);
+            view->refreshFromEdit();
+            fixture.get().getUndoManager().clearUndoHistory();
+        }
+
+        juce::Point<int> at(double beat) const
+        {
+            for (auto* clip : track->getClips())
+                if (ProjectController::isTakeCompClip(*clip)) {
+                    const auto box = view->getClipBoundsInCanvas(*clip, te::getAudioTracks(track->edit).indexOf(track));
+                    return { box.getX() + juce::roundToInt(box.getWidth() * beat / 8.0), box.getCentreY() };
+                }
+            return {};
+        }
+
+        juce::String text() const
+        {
+            juce::StringArray all;
+            for (const auto& one : project.getTakeFolders(*track))
+                all.add(juce::String(one.startBeat, 0) + "-" + juce::String(one.endBeat, 0) + " [" + playedTakes(one) + "]");
+            for (auto* clip : track->getClips())
+                if (! ProjectController::isTakeCompClip(*clip))
+                    all.add("region " + juce::String(clip->getStartBeat().inBeats(), 0) + "-" + juce::String(clip->getEndBeat().inBeats(), 0));
+            all.sort(true);
+            return all.joinIntoString(", ");
+        }
+
+        /** Takes drawn as one thing and heard as another would come back at the next change. */
+        bool soundsAsDrawn() const
+        {
+            double drawn = 0.0, heard = 0.0;
+            for (const auto& one : project.getTakeFolders(*track))
+                for (const auto& segment : one.compSegments)
+                    drawn += segment.endBeat - segment.startBeat;
+            for (auto* clip : track->getClips())
+                if (ProjectController::isTakeCompClip(*clip))
+                    heard += clip->getLengthInBeats().inBeats();
+            return std::abs(drawn - heard) < 0.01;
+        }
+
+        EditFixture fixture;
+        ProjectController project;
+        te::AudioTrack* track = nullptr;
+        juce::String folder;
+        NormaLookAndFeel look;
+        std::unique_ptr<ArrangeTimelineComponent> view;
+    };
+
+    const auto run = [&](const juce::String& name, const juce::String& wanted, const std::function<void(Song&)>& act) {
+        Song song(session.getEngine(), file);
+        act(song);
+        const auto got = song.text();
+        const bool same = song.soundsAsDrawn();
+        song.fixture.get().undo();
+        const auto undone = song.text();
+        check("Takes_" + name + " (" + got + (same ? "" : ", heard differs") + ", undone " + undone + ")",
+              got == wanted && same && undone == "0-8 [2:0-8]");
+    };
+
+    run("ScissorsCutThem", "0-4 [2:0-4], 4-8 [2:4-8]", [](Song& song) { song.view->applyToolAtForTest(ArrangeTool::scissors, song.at(4.0)); });
+    run("TheEraserRemovesThem", "", [](Song& song) { song.view->applyToolAtForTest(ArrangeTool::eraser, song.at(4.0)); });
+    run("DeletingBarsLeavesThemSilentThere", "0-8 [2:0-2 2:4-8]", [](Song& song) {
+        song.view->setMarqueeRangeForTest(song.track->itemID, 2.0, 4.0);
+        song.view->deleteSelection();
+    });
+    run("DeletingAllBarsRemovesThem", "", [](Song& song) {
+        song.view->setMarqueeRangeForTest(song.track->itemID, 0.0, 8.0);
+        song.view->deleteSelection();
+    });
+    run("CutBars", "0-8 [2:0-2 2:4-8]", [](Song& song) {
+        song.view->setMarqueeRangeForTest(song.track->itemID, 2.0, 4.0);
+        song.view->cutSelection();
+    });
+    run("RepeatedBarsAreTakesToo", "0-8 [2:0-8], 8-12 [2:8-12]", [](Song& song) {
+        song.view->setMarqueeRangeForTest(song.track->itemID, 4.0, 8.0);
+        song.view->repeatSelection();
+    });
+    run("SelectAllAndDelete", "", [](Song& song) {
+        song.view->selectAllClips();
+        song.view->deleteSelection();
+    });
+    run("SelectAllAndDuplicate", "0-8 [2:0-8], 8-16 [2:8-16]", [](Song& song) {
+        song.view->selectAllClips();
+        song.view->duplicateSelection();
+    });
+    run("SelectAllAndNudge", "1-9 [2:1-9]", [](Song& song) {
+        song.view->selectAllClips();
+        song.view->nudgeSelection(1.0);
+    });
+    run("CopiedBarsArePastedAsARegion", "0-8 [2:0-8], region 16-18", [](Song& song) {
+        song.view->setMarqueeRangeForTest(song.track->itemID, 2.0, 4.0);
+        song.view->copySelection();
+        auto& edit = song.fixture.get();
+        edit.getTransport().setPosition(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(16.0)));
+        song.view->setSelectedTrackIndex(te::getAudioTracks(edit).indexOf(song.track));
+        song.view->pasteAtPlayhead();
+    });
+    dir.deleteRecursively();
 }
 
 } // namespace
@@ -1687,6 +1869,9 @@ void runCycleTakeSelfTests(AudioSession& session,
                         && tempoGrid::barNumberForBeat(edit.tempoSequence, bar4Beat + 1.0e-5) == 4;
         check("TempoLane_AddSignatureChangeAtSpecificBarPreservesBar1", ok);
     }
+
+    testStoppedMidLap(session, check);
+    testToolsOnTakes(session, check);
 
     // Leave session clean at the end of the suite.
     session.getProjectController().resetToStarterDemo(session.getPluginHostManager());

@@ -1020,10 +1020,23 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
     juce::Rectangle<int> clipRect;
     auto* clip = findClipAt(pos, *row, clipRect);
     const double beat = snapBeat(xToBeat(static_cast<float>(pos.x)), ignoreSnap);
+    const auto takes = clip == nullptr ? findTakeFolderAt(pos, *row) : std::nullopt;
+
+    if (takes.has_value() && (tool == ArrangeTool::eraser || tool == ArrangeTool::scissors)) {
+        if (! (tool == ArrangeTool::eraser ? controller->deleteTakeFolder(*track, takes->id)
+                                           : controller->splitTakeFolder(*track, takes->id, beat)))
+            return false;
+
+        if (onEditChanged)
+            onEditChanged();
+
+        refreshFromEdit();
+        return true;
+    }
 
     switch (tool) {
         case ArrangeTool::pencil:
-            if (clip != nullptr)
+            if (clip != nullptr || takes.has_value())
                 return false;
 
             insertBlankMidiRegionOnTrack(*track, beat);
@@ -2018,7 +2031,7 @@ void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
 //==============================================================================
 // Logic Pro Editing & Menu Commands
 //==============================================================================
-juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const juce::String& transactionName)
+juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const juce::String& transactionName, bool splitTakes)
 {
     juce::Array<te::Clip*> result;
     if (edit == nullptr || !hasMarqueeRange)
@@ -2051,9 +2064,18 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
         return result;
 
     edit->getUndoManager().beginNewTransaction(transactionName);
+    if (splitTakes && controller != nullptr) {
+        undo::BatchScope batch;
+        for (auto* track : tracks)
+            if (track != nullptr)
+                for (const double edge : { marqueeStartBeat, marqueeEndBeat })
+                    for (const auto& folder : controller->getTakeFolders(*track))
+                        controller->splitTakeFolder(*track, folder.id, edge);
+    }
+
     for (auto& clipPtr : overlapping) {
         te::Clip* target = clipPtr.get();
-        if (target == nullptr)
+        if (target == nullptr || (splitTakes && ProjectController::isTakeCompClip(*target)))
             continue;
         auto* track = dynamic_cast<te::AudioTrack*>(target->getTrack());
         if (track == nullptr)
@@ -2117,7 +2139,17 @@ void ArrangeTimelineComponent::cutSelection()
     if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
         const auto sliced = sliceMarqueeRangeClips("Cut Marquee Range");
         if (!sliced.isEmpty()) {
-            controller->cutClips(sliced);
+            // The clipboard gets what is heard there. Takes that reach further stay, silent in these bars.
+            controller->copyClips(sliced);
+            {
+                undo::BatchScope batch;
+                for (auto* clip : sliced)
+                    if (! ProjectController::isTakeCompClip(*clip))
+                        clip->removeFromParent();
+                for (auto* track : getMarqueeTracks())
+                    if (track != nullptr)
+                        controller->clearTakes(*track, marqueeStartBeat, marqueeEndBeat);
+            }
             clearMarqueeRange();
             clearClipSelection();
             if (onEditChanged)
@@ -2165,39 +2197,14 @@ void ArrangeTimelineComponent::pasteAtPlayhead()
 
 void ArrangeTimelineComponent::duplicateSelection()
 {
-    if (edit == nullptr)
+    if (edit == nullptr || controller == nullptr)
         return;
 
     const auto clips = getSelectedClips();
     if (clips.isEmpty())
         return;
 
-    double minStartB = std::numeric_limits<double>::max();
-    double maxEndB = 0.0;
-    for (auto* c : clips) {
-        if (c == nullptr)
-            continue;
-        const auto r = c->getEditBeatRange();
-        minStartB = std::min(minStartB, r.getStart().inBeats());
-        maxEndB = std::max(maxEndB, r.getEnd().inBeats());
-    }
-    const double spanBeats = std::max(kMinClipBeats, maxEndB - minStartB);
-
-    // Single undo transaction for duplicating all selected clips together
-    edit->getUndoManager().beginNewTransaction("Duplicate Regions");
-    std::vector<te::EditItemID> newIds;
-    newIds.reserve(static_cast<std::size_t>(clips.size()));
-    for (auto* c : clips) {
-        if (c == nullptr)
-            continue;
-        const double origStartB = c->getStartBeat().inBeats();
-        if (auto dup = te::duplicateClip(*c)) {
-            const auto newStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(origStartB + spanBeats));
-            dup->setStart(newStartT, false, true);
-            newIds.push_back(dup->itemID);
-
-        }
-    }
+    auto newIds = controller->repeatClips(clips, "Duplicate Regions");
 
     if (!newIds.empty()) {
         selectedClipIds = std::move(newIds);
@@ -2217,11 +2224,22 @@ void ArrangeTimelineComponent::repeatSelection()
 
     if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
         const double spanBeats = marqueeEndBeat - marqueeStartBeat;
-        const auto sliced = sliceMarqueeRangeClips("Repeat Marquee Section");
+        // Takes are repeated as takes: the copy has only these bars of every take.
         std::vector<te::EditItemID> newIds;
+        const auto sliced = sliceMarqueeRangeClips("Repeat Marquee Section");
+        if (! sliced.isEmpty()) {
+            undo::BatchScope batch;
+            for (auto* track : getMarqueeTracks())
+                if (track != nullptr)
+                    for (const auto& folder : controller->getTakeFolders(*track))
+                        if (folder.startBeat < marqueeEndBeat - kBeatEpsilon && folder.endBeat > marqueeStartBeat + kBeatEpsilon) {
+                            controller->copyTakeFolder(*track, folder.id, spanBeats, marqueeStartBeat, marqueeEndBeat);
+                            controller->shiftTakeFolder(*track, folder.id, 0.0); // whole again
+                        }
+        }
         newIds.reserve(static_cast<std::size_t>(sliced.size()));
         for (auto* c : sliced) {
-            if (c == nullptr)
+            if (c == nullptr || ProjectController::isTakeCompClip(*c))
                 continue;
             const double origStartB = c->getStartBeat().inBeats();
             const double newStartB = marqueeEndBeat + std::max(0.0, origStartB - marqueeStartBeat);
@@ -2230,7 +2248,7 @@ void ArrangeTimelineComponent::repeatSelection()
                 newIds.push_back(dup->itemID);
             }
         }
-        if (!newIds.empty()) {
+        if (!sliced.isEmpty()) {
             selectedClipIds = std::move(newIds);
             marqueeStartBeat += spanBeats;
             marqueeEndBeat += spanBeats;
@@ -2270,10 +2288,14 @@ void ArrangeTimelineComponent::deleteSelection()
             const auto t1 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
             const auto t2 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeEndBeat));
             edit->getUndoManager().beginNewTransaction("Delete Marquee Region");
-            for (auto* tr : tracks) {
-                if (tr != nullptr) {
+            {
+                undo::BatchScope batch;
+                for (auto* tr : tracks) {
+                    if (tr == nullptr)
+                        continue;
+                    if (controller != nullptr)
+                        controller->clearTakes(*tr, marqueeStartBeat, marqueeEndBeat);
                     tr->deleteRegion({ t1, t2 }, nullptr);
-
                 }
             }
             clearMarqueeRange();
@@ -2296,8 +2318,12 @@ void ArrangeTimelineComponent::deleteSelection()
         {
             // One undo step for the whole delete, including any shuffle that closes the gap.
             undo::BatchScope batch;
-            for (auto* c : clips) {
-                if (c == nullptr)
+            juce::Array<te::Clip::Ptr> held;
+            for (auto* c : clips)
+                held.add(c);
+            for (auto& c : held) {
+                // Several clips can play one folder's takes, and go together with the first.
+                if (c == nullptr || c->getClipTrack() == nullptr)
                     continue;
 
                 if (controller != nullptr) {
@@ -9156,6 +9182,25 @@ bool ArrangeTimelineComponent::removeFlexMarker(te::WaveAudioClip& clip, int mar
     return FlexController::removeMarker(clip, markerIndex);
 }
 
+std::optional<ProjectController::TakeFolderInfo> ArrangeTimelineComponent::findTakeFolderAt(juce::Point<int> pos, const DisplayRow& row) const
+{
+    if (edit == nullptr || controller == nullptr || ! rowHasClips(row))
+        return {};
+
+    const auto* track = te::findAudioTrackForID(*edit, row.trackId);
+    if (track == nullptr || ! controller->hasTakeFolders(*track))
+        return {};
+
+    const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
+                                               timelineBounds.getY() + row.yTop - px(static_cast<float>(verticalScrollPx)),
+                                               timelineBounds.getWidth(),
+                                               row.height);
+    for (const auto& folder : controller->getTakeFolders(*track))
+        if (getTakeFolderRect(folder, laneRect).contains(pos))
+            return folder;
+    return {};
+}
+
 te::Clip* ArrangeTimelineComponent::findClipAt(juce::Point<int> pos,
                                                const DisplayRow& row,
                                                juce::Rectangle<int>& outClipRect) const
@@ -9185,6 +9230,16 @@ te::Clip* ArrangeTimelineComponent::findClipAt(juce::Point<int> pos,
         }
     }
     return nullptr;
+}
+
+te::EditItemID ArrangeTimelineComponent::findTakeClipAt(juce::Point<int> pos, const DisplayRow& row) const
+{
+    if (const auto folder = findTakeFolderAt(pos, row); folder.has_value())
+        for (auto* clip : te::findAudioTrackForID(*edit, row.trackId)->getClips())
+            if (controller->takesPlayedBy(*clip).second == folder->id
+                && clip->getEditBeatRange().contains(te::BeatPosition::fromBeats(xToBeat(static_cast<float>(pos.x)))))
+                return clip->itemID;
+    return {};
 }
 
 bool ArrangeTimelineComponent::isClipSelected(te::EditItemID id) const noexcept
@@ -10545,22 +10600,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     // 5. Ctrl+Click activates Secondary Tool (Marquee range or Scissors split)
     if (event.mods.isCommandDown() && secondaryTool != SecondaryTool::pointer) {
         if (secondaryTool == SecondaryTool::scissors) {
-            juce::Rectangle<int> clipRect;
-            if (auto* clip = findClipAt(pos, *row, clipRect)) {
-                const double splitB = snapBeat(dragStartBeat, ignoreSnap);
-                const auto splitTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(splitB));
-                if (auto* ct = clip->getClipTrack()) {
-                    const auto cPos = clip->getPosition();
-                    if (splitTime > cPos.getStart() + te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)
-                        && splitTime < cPos.getEnd() - te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)) {
-                        edit->getUndoManager().beginNewTransaction("Split Region");
-                        ct->splitClip(*clip, splitTime);
-                        if (onEditChanged)
-                            onEditChanged();
-                        repaint();
-                    }
-                }
-            }
+            applyToolAt(ArrangeTool::scissors, pos, ignoreSnap);
             return;
         }
 
@@ -10585,7 +10625,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     if (hasMarqueeRange && rowHasClips(*row) && isTrackInMarquee(row->audioTrackIndex, row->trackId)) {
         if (marqueeEndBeat > marqueeStartBeat + kBeatEpsilon
             && dragStartBeat >= marqueeStartBeat && dragStartBeat <= marqueeEndBeat) {
-            const auto sliced = sliceMarqueeRangeClips("Slice Marquee Region");
+            const auto sliced = sliceMarqueeRangeClips("Slice Marquee Region", true);
             clearMarqueeRange();
             if (!sliced.isEmpty()) {
                 selectedClipIds.clear();
@@ -10601,27 +10641,12 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         }
         if (std::abs(marqueeEndBeat - marqueeStartBeat) <= kBeatEpsilon
             && std::abs(static_cast<float>(pos.x) - beatToX(marqueeStartBeat)) <= kHandleZone) {
-            const auto splitTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
-            const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
-            juce::Array<te::Clip::Ptr> targets;
-            for (auto* at : getMarqueeTracks()) {
-                if (at == nullptr)
-                    continue;
-                for (auto* c : at->getClips()) {
-                    if (c != nullptr && splitTime > c->getPosition().getStart() + margin && splitTime < c->getPosition().getEnd() - margin)
-                        targets.add(te::Clip::Ptr(c));
-                }
-            }
-            if (!targets.isEmpty()) {
-                edit->getUndoManager().beginNewTransaction("Split at Marquee");
-                for (auto& cp : targets) {
-                    if (auto* ct = cp->getClipTrack()) {
-                        ct->splitClip(*cp, splitTime);
-                    }
-                }
-                if (onEditChanged)
-                    onEditChanged();
-            }
+            juce::Array<te::Clip*> targets;
+            for (auto* at : getMarqueeTracks())
+                if (at != nullptr)
+                    targets.addArray(at->getClips());
+            if (controller != nullptr && controller->splitClipsAt(targets, marqueeStartBeat, "Split at Marquee") && onEditChanged)
+                onEditChanged();
             clearMarqueeRange();
             repaint();
             return;
@@ -11723,6 +11748,8 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                     juce::Rectangle<int> clipRect;
                     if (auto* clip = findClipAt(pos, *row, clipRect))
                         hoverClipId = clip->itemID;
+                    else
+                        hoverClipId = findTakeClipAt(pos, *row);
                 }
             } else {
                 hoverTarget = HoverTarget::marqueeTool;
@@ -11741,6 +11768,8 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                 juce::Rectangle<int> clipRect;
                 if (auto* clip = findClipAt(pos, *row, clipRect))
                     hoverClipId = clip->itemID;
+                else
+                    hoverClipId = findTakeClipAt(pos, *row);
             }
         } else if (row != nullptr) {
             if (row->kind == RowKind::takeLane) {

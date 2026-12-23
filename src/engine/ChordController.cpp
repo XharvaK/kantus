@@ -1,8 +1,10 @@
 #include "engine/ChordController.h"
 #include "engine/ChordDetector.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/MarkerController.h"
 #include "engine/UndoScope.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -159,6 +161,56 @@ bool ChordController::removeChord(te::Edit& edit, te::EditItemID clipId)
     undo::beginTransaction(edit, "Delete Chord");
     clip->removeFromParent();
     return true;
+}
+
+std::pair<double, double> ChordController::lastRow(const te::Edit& edit)
+{
+    auto chords = getChords(edit);
+    if (chords.empty())
+        return { 0.0, 0.0 };
+
+    std::sort(chords.begin(), chords.end(), [](const auto& a, const auto& b) { return a.startBeat < b.startBeat; });
+    double sectionStart = 0.0;
+    for (const auto& section : MarkerController::getSectionMarkers(edit))
+        if (section.startBeat <= chords.back().startBeat + 0.001)
+            sectionStart = std::max(sectionStart, section.startBeat);
+
+    double start = chords.back().startBeat;
+    for (auto chord = std::next(chords.rbegin()); chord != chords.rend(); ++chord) {
+        if (chord->startBeat < sectionStart - 0.001 || std::abs(chord->startBeat + chord->lengthBeats - start) > 0.01)
+            break;
+        start = chord->startBeat;
+    }
+    return { start, chords.back().startBeat + chords.back().lengthBeats };
+}
+
+bool ChordController::repeatChords(te::Edit& edit, double startBeat, double endBeat, double atBeat, double untilBeat)
+{
+    const double length = endBeat - startBeat;
+    if (length <= 0.001 || untilBeat <= atBeat)
+        return false;
+
+    std::vector<ChordInfo> row, again;
+    for (auto chord : getChords(edit)) {
+        const double from = std::max(chord.startBeat, startBeat), to = std::min(chord.startBeat + chord.lengthBeats, endBeat);
+        if (to - from <= 0.001)
+            continue;
+        chord.startBeat = from - startBeat;
+        chord.lengthBeats = to - from;
+        row.push_back(chord);
+    }
+    if (row.empty())
+        return false;
+    std::sort(row.begin(), row.end(), [](const auto& a, const auto& b) { return a.startBeat < b.startBeat; });
+
+    for (double at = atBeat; at < untilBeat - 0.001; at += length)
+        for (auto chord : row) {
+            chord.startBeat += at;
+            chord.lengthBeats = std::min(chord.lengthBeats, untilBeat - chord.startBeat);
+            if (chord.lengthBeats > 0.001)
+                again.push_back(chord);
+        }
+    return replaceChordsInRange(edit, again, atBeat, untilBeat, "Repeat Chords", true);
 }
 
 std::vector<ChordController::ChordInfo> ChordController::getChords(const te::Edit& edit)

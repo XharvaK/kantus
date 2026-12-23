@@ -31,6 +31,8 @@ struct SongPicture {
         juce::String name;
         int order = 0;
         bool player = false; ///< a Magenta player
+        juce::String role;   ///< what a player plays: "bass", "drums", "bass+drums", ...
+        bool armed = false;
         float volumeDb = 0.0f;
         float pan = 0.0f;
         bool muted = false;

@@ -182,11 +182,13 @@ SongPicture SongPicture::take(te::Edit& edit, const ProjectController& controlle
         one.player = komites::KomitesController::isPlayerTrack(*track);
         one.muted = track->isMuted(false);
         one.soloed = track->isSolo(false);
+        one.armed = controller.isTrackArmed(*track);
 
         if (one.player) {
             const auto state = track->state.getChildWithName(komites::KomitesController::kStateNode);
             const auto player = komites::KomitesController::PlayerState::fromValueTree(state);
             one.playsWhat = player.styleText;
+            one.role = player.role;
             // Without what the engine writes back by itself once it has read the words.
             auto settings = player;
             settings.styleText = {};

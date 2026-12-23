@@ -44,6 +44,8 @@ SongFacts smallSong()
     facts.tempo = 100.0;
     facts.playheadBeat = 32.0;
     facts.nextChordBeat = 16.0;
+    facts.musicEndBeat = 112.0;
+    facts.hasMusic = [](double from, double to) { return from < 112.0 && to > 0.0; };
     facts.beatForBar = [](int bar) { return (bar - 1) * 4.0; };
     facts.barForBeat = [](double beat) { return static_cast<int>(beat / 4.0) + 1; };
     facts.findSound = [](const juce::String& words) -> std::optional<SongFacts::Sound> {
@@ -58,7 +60,24 @@ struct Example {
     const char* says;
 };
 
+/** The song is like that already. */
+constexpr Example kAlready[] {
+    { "make the chorus feel bigger", "The players are as full as they get in the Chorus already." },
+    { "make the intro calmer", "The players are as calm as they get in the Intro already." },
+    { "no drums in the intro", "Drums are silent in the Intro already." },
+    { "guitar 1 plays in the verse", "Guitar 1 plays in the Verse (bar 5) already." },
+    { "copy bars 1 to 4 to bar 3", "A copy of bars 1 to 4 can't start in bar 3, in the middle of it." },
+    { "copy bars 40 to 44 to bar 1", "Nothing plays in bars 40 to 44." },
+};
+
 constexpr Example kUnderstood[] {
+    { "copy bars 1 to 4 to bar 29", "Copy bars 1 to 4 to bar 29" },
+    { "copy bars one to four to the end", "Copy bars 1 to 4 to bar 29" },
+    { "repeat bars 5 to 8 at bar 9", "Copy bars 5 to 8 to bar 9, and move what is there 4 bars later" },
+    { "copy bar 2 after the intro", "Copy bar 2 to bar 5, and move what is there 1 bar later" },
+    { "repeat the chords", "Repeat the chords in bars 5 to 28" },
+    { "same chords in the chorus", "Repeat the chords in bars 13 to 20" },
+    { "keep the chords going until bar 8", "Repeat the chords in bars 5 to 8" },
     { "Tempo 92", "Set the tempo to 92" },
     { "please set the tempo to ninety two", "Set the tempo to 92" },
     { "Can you make it one hundred and five bpm?", "Set the tempo to 105" },
@@ -183,8 +202,8 @@ constexpr const char* kLeftAlone[] {
     "late-night deep house",
     "change guitar 1 to slap bass", // not a Magenta track
     "change night rhodes to something softer",
-    "make the chorus feel bigger", "make the drums bigger", "make the drums tighter", "vocals calmer in the verse", "no trumpet in the chorus", "no drums in the bridge",
-    "only the trumpet in the intro", "the drums come in at the bridge", "the drums come in at the intro", "no drums in the intro",
+    "make the drums bigger", "make the drums tighter", "vocals calmer in the verse", "no trumpet in the chorus", "no drums in the bridge",
+    "only the trumpet in the intro", "the drums come in at the bridge", "the drums come in at the intro",
     "remove the reverb from the vocals", "drums and bass", "make everything better", "add a bass line that follows the guitar in the chorus", "mute the trumpet",
     "make the drums play half time in the verse", "tempo 900", "loop the bridge", "what key is this in",
     "why does the mix sound muddy", "copy the bridge after the chorus", "copy the verse", "louder", "the guitar", "drums", "make it better",
@@ -222,6 +241,13 @@ void runPlainRequestSelfTests(const std::function<void(const juce::String&, bool
         report("\"" + juce::String(example.words) + "\" reads as: " + example.says
                    + (got == example.says ? juce::String() : " (got " + got + ")"),
                got == example.says && ! request->steps.empty());
+    }
+
+    for (const auto& example : kAlready) {
+        const auto request = PlainRequest::understand(example.words, song);
+        const auto got = request.has_value() ? request->says : juce::String("nothing");
+        report("\"" + juce::String(example.words) + "\" is answered: " + example.says + (got == example.says ? juce::String() : " (got " + got + ")"),
+               got == example.says && request->nothingToDo && request->steps.empty());
     }
 
     for (const auto* words : kLeftAlone) {

@@ -2,7 +2,7 @@ diff --git a/modules/tracktion_engine/playback/devices/tracktion_MidiInputDevice
 index 912a57e..04aa79a 100644
 --- a/modules/tracktion_engine/playback/devices/tracktion_MidiInputDevice.cpp
 +++ b/modules/tracktion_engine/playback/devices/tracktion_MidiInputDevice.cpp
-@@ -1209,6 +1209,16 @@ public:
+@@ -1209,6 +1209,18 @@ public:
                              takeClip = clip;
                              createdClips.add (clip);
                          }
@@ -15,6 +15,8 @@ index 912a57e..04aa79a 100644
 +                            auto take = takes.isValid() ? takes.getChild (takes.getNumChildren() - 1)
 +                                                        : takeClip->state.getChildWithName (IDs::SEQUENCE);
 +                            take.setProperty ("kantusLap", loopNum, &edit.getUndoManager());
++                            take.setProperty ("kantusLapSeconds", juce::jmin (loopLen, recordingEnd - thisLoopStart).inSeconds(),
++                                              &edit.getUndoManager()); // the last lap is rarely whole
 +                        }
                      }
                      else if (mi.replaceExistingClips)

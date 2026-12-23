@@ -39,15 +39,17 @@ public:
         double newStart = 0.0;
         bool copy = false;        ///< places a duplicate with new ids; another piece keeps the original
         bool copyMarkers = true;  ///< false: this copy leaves marker clips out
+        bool copyChords = true;   ///< false: this copy leaves the chord lane out
     };
 
     struct Result {
         bool ok = false;
-        juce::String errorCode;   ///< noSuchSection, notInsideSection, recording, trackProtected, takeFolderCrossesSection
+        juce::String errorCode;   ///< noSuchSection, notInsideSection, recording, trackProtected, trackFrozen
         juce::String message;
         int markerId = 0;         ///< the new marker for a copy, else the edited one
         bool cleared = false;     ///< deleteSection cleared the section's regions
         bool removed = false;     ///< deleteSection removed the empty section and closed the gap
+        bool madeRoom = false;    ///< copyBars moved what was there
     };
 
     ArrangementController() = delete;
@@ -67,6 +69,12 @@ public:
     static Result doubleSection(te::Edit& edit, ProjectController& pc, int markerId);
     /** Splits the section at the bar line nearest atBeat; the music stays where it is. */
     static Result splitSection(te::Edit& edit, ProjectController& pc, int markerId, double atBeat);
+
+    /** True when a region or a take plays between these beats. */
+    static bool hasMusic(const te::Edit& edit, const ProjectController& pc, double startBeat, double endBeat);
+    /** Plays these bars again from atBeat. Empty bars there are filled; when something plays there, it
+        and all that follows move later to make room. The bars copied stay as they are. */
+    static Result copyBars(te::Edit& edit, ProjectController& pc, double startBeat, double endBeat, double atBeat);
 
     /** The track is silent between these beats, or plays there again. Its regions are cut at the edges
         and muted, its take folders keep every take; nothing is deleted. One undo step. */

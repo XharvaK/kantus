@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <functional>
+#include <limits>
 #include <atomic>
 #include <cstdint>
 #include <thread>
@@ -428,6 +429,9 @@ public:
 
     // Clip clipboard & Logic editing ops (all undoable)
     void splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips);
+    /** Splits the regions, and the take folder of a clip that plays takes. False when none reaches
+        across that beat. One undo step. */
+    bool splitClipsAt(const juce::Array<te::Clip*>& clips, double beat, const juce::String& undoName);
     /** Inserts an audio file as a clip at a beat position, one undo step. */
     te::Clip* importAudioFile(te::AudioTrack& track, const juce::File& file, double startBeat);
     te::Clip* duplicateClip(te::Clip& clip);
@@ -453,7 +457,9 @@ public:
     bool cutClips(const juce::Array<te::Clip*>& clips);
     bool hasClipClipboard() const noexcept { return !clipClipboard.empty(); }
     std::vector<te::EditItemID> pasteClipsAtPlayhead(te::AudioTrack& targetTrack, double playheadBeat);
-    std::vector<te::EditItemID> repeatClips(const juce::Array<te::Clip*>& clips);
+    std::vector<te::EditItemID> repeatClips(const juce::Array<te::Clip*>& clips, const juce::String& undoName = "Repeat Regions");
+    /** The takes a clip plays, as track and folder; the folder's id is empty for a region of its own. */
+    std::pair<te::AudioTrack*, juce::String> takesPlayedBy(const te::Clip& clip) const;
     void toggleClipLooping(const juce::Array<te::Clip*>& clips);
     void toggleClipMute(const juce::Array<te::Clip*>& clips);
     te::MidiClip* joinMidiClips(const juce::Array<te::Clip*>& clips);
@@ -517,6 +523,9 @@ public:
     /** Nothing of the track's takes sounds in these bars any more. They keep their takes. The caller
         owns the undo step. False when nothing sounded there. */
     bool silenceTakes(te::AudioTrack& track, double startBeat, double endBeat, TakeFolderKind kind);
+    /** As if the track were empty in these bars: folders that lie inside go, the others are silent
+        there and keep their takes. One undo step. False when there was nothing. */
+    bool clearTakes(te::AudioTrack& track, double startBeat, double endBeat);
     /** Changes what a take remembers about how it was made. The caller owns the undo step. */
     bool setTakeMetadata(te::AudioTrack& track, const juce::String& folderId, int takeIndex, const juce::String& json);
     /** Another number after every change to the song's state. */
@@ -547,8 +556,12 @@ public:
     /** Moves every take and comp segment of the folder by deltaBeats and rebuilds its comp clips. */
     bool shiftTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats);
     /** Clones the folder with a fresh id, shifted by deltaBeats, rebuilds its comp clips and returns
-        the new folder id (empty on failure). */
-    juce::String copyTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats);
+        the new folder id (empty on failure). With a range, the copy has only those bars of every take. */
+    juce::String copyTakeFolder(te::AudioTrack& track, const juce::String& folderId, double deltaBeats,
+                                double fromBeat = 0.0, double toBeat = std::numeric_limits<double>::infinity());
+    /** Makes two folders of one: every take is cut there, and both play what the one played. The left
+        one keeps the id. False when the folder doesn't reach across that beat. One undo step. */
+    bool splitTakeFolder(te::AudioTrack& track, const juce::String& folderId, double beat);
 
     te::InputDeviceInstance* ensureInputDeviceAssignedForTest(te::AudioTrack& track)
     {
@@ -652,6 +665,9 @@ private:
                            juce::UndoManager* um) const;
     static std::vector<CompSegment> readCompSegments(const juce::ValueTree& folderTree);
     std::vector<TakeInfo> readTakesFromFolderTree(const juce::ValueTree& folderTree) const;
+    /** Lets the newest take of a cycle recording play. It was stopped somewhere, recordedSeconds into
+        the lap: from there on the lap before goes on, and a lap of less than a bar leaves all to it. */
+    void playNewestLap(te::AudioTrack& track, const juce::String& folderId, int newTakes, double recordedSeconds);
     /** The other take folders under a range stay silent there. They keep their takes. */
     bool silenceTakeFolders(te::AudioTrack& track, double startBeat, double endBeat, TakeFolderKind kind,
                             const juce::String& exceptFolderId);
@@ -667,6 +683,10 @@ private:
                                        const juce::String& fallbackId = {}) const;
     static juce::ValueTree findTakeFolderTree(const te::AudioTrack& track,
                                               const juce::String& folderId);
+    /** A copy of the folder with only these bars of its takes and its comp. Without takes when none
+        plays there. */
+    juce::ValueTree takeFolderBetween(const juce::ValueTree& folderTree, double fromBeat, double toBeat) const;
+    void removeTakeCompClips(te::AudioTrack& track, const juce::String& folderId);
     static juce::String generateNextTakeFolderId(const juce::ValueTree& foldersTree);
     static int computeActiveTakeIndex(const std::vector<CompSegment>& segments);
     void syncTakeFolderPlayableClips(te::AudioTrack& track,

@@ -1,6 +1,7 @@
 #include "engine/ArrangementController.h"
 
 #include "engine/AutomationController.h"
+#include "engine/ChordController.h"
 #include "engine/FreezeController.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
@@ -27,6 +28,12 @@ using BeatPosition = te::BeatPosition;
 bool holdsBeat(const ArrangementController::Piece& piece, double beat)
 {
     return beat >= piece.oldStart - kBeatEps && beat < piece.oldEnd - kBeatEps;
+}
+
+/** A copy takes every bar it covers, also of a region that starts before it. */
+bool touches(const ArrangementController::Piece& piece, double startBeat, double endBeat)
+{
+    return piece.copy ? startBeat < piece.oldEnd - kBeatEps && endBeat > piece.oldStart + kBeatEps : holdsBeat(piece, startBeat);
 }
 
 bool clipFollowsBeats(const te::Clip& clip)
@@ -69,10 +76,13 @@ ArrangementController::Result noSuchSection()
     return makeError("noSuchSection", "That section no longer exists.");
 }
 
+/** Where the music itself is cut. A copy leaves the original whole. */
 std::vector<double> collectEdges(const std::vector<ArrangementController::Piece>& pieces)
 {
     std::vector<double> edges;
     for (const auto& piece : pieces) {
+        if (piece.copy)
+            continue;
         if (std::isfinite(piece.oldStart) && piece.oldStart > 0.0)
             edges.push_back(piece.oldStart);
         if (std::isfinite(piece.oldEnd) && piece.oldEnd > 0.0)
@@ -117,7 +127,7 @@ bool trackAffectedByPieces(const te::Edit& edit,
             bool moved = false;
             bool copied = false;
             for (const auto& piece : pieces) {
-                if (!holdsBeat(piece, startBeat))
+                if (isMarker ? !holdsBeat(piece, startBeat) : !touches(piece, startBeat, endBeat))
                     continue;
                 covered = true;
                 if (piece.copy) {
@@ -143,7 +153,7 @@ bool trackAffectedByPieces(const te::Edit& edit,
             bool moved = false;
             bool copied = false;
             for (const auto& piece : pieces) {
-                if (!holdsBeat(piece, folder.startBeat))
+                if (!touches(piece, folder.startBeat, folder.endBeat))
                     continue;
                 covered = true;
                 if (piece.copy)
@@ -167,21 +177,6 @@ ArrangementController::Result checkPiecesRefused(const te::Edit& edit,
         return makeError("recording", "Stop recording first.");
 
     const auto edges = collectEdges(pieces);
-
-    for (auto* track : te::getAudioTracks(edit)) {
-        if (track == nullptr)
-            continue;
-
-        for (const auto& folder : pc.getTakeFolders(*track)) {
-            for (double edge : edges) {
-                if (edge > folder.startBeat + kBeatEps && edge < folder.endBeat - kBeatEps) {
-                    return makeError("takeFolderCrossesSection",
-                                     "The take folder on " + track->getName()
-                                         + " crosses a section edge. Flatten it or trim it first.");
-                }
-            }
-        }
-    }
 
     for (auto* track : te::getAllTracks(edit)) {
         if (track == nullptr || !pc.isTrackProtected(*track))
@@ -225,7 +220,7 @@ bool audioTrackOverlapsRange(const te::Edit& edit,
             return true;
     }
     for (const auto& folder : pc.getTakeFolders(track)) {
-        if (folder.startBeat >= startBeat - kBeatEps && folder.startBeat < endBeat - kBeatEps)
+        if (folder.endBeat > startBeat + kBeatEps && folder.startBeat < endBeat - kBeatEps)
             return true;
     }
     return false;
@@ -238,21 +233,6 @@ ArrangementController::Result checkClearRefused(const te::Edit& edit,
 {
     if (edit.getTransport().isRecording())
         return makeError("recording", "Stop recording first.");
-
-    for (auto* track : te::getAudioTracks(edit)) {
-        if (track == nullptr)
-            continue;
-
-        for (const auto& folder : pc.getTakeFolders(*track)) {
-            for (double edge : { startBeat, endBeat }) {
-                if (edge > folder.startBeat + kBeatEps && edge < folder.endBeat - kBeatEps) {
-                    return makeError("takeFolderCrossesSection",
-                                     "The take folder on " + track->getName()
-                                         + " crosses a section edge. Flatten it or trim it first.");
-                }
-            }
-        }
-    }
 
     for (auto* track : te::getAllTracks(edit)) {
         if (track == nullptr || !pc.isTrackProtected(*track))
@@ -349,6 +329,16 @@ void cutClipsAtEdges(te::Edit& edit, std::vector<double> edges, bool includeChor
     }
 }
 
+/** Each take folder that reaches across an edge becomes two, with all its takes in both. */
+void cutFoldersAtEdges(te::Edit& edit, ProjectController& pc, const std::vector<double>& edges)
+{
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr)
+            for (const double edge : edges)
+                for (const auto& folder : pc.getTakeFolders(*track))
+                    pc.splitTakeFolder(*track, folder.id, edge);
+}
+
 struct ClipSnapshot {
     te::Clip* clip = nullptr;
     te::ClipTrack* track = nullptr;
@@ -433,6 +423,31 @@ void placeClip(te::Edit& edit,
     const auto length = position.getLength();
     const auto newStart = tempoSequence.toTime(BeatPosition::fromBeats(startBeat + deltaBeats));
     clip.setPosition({ { newStart, newStart + length }, position.getOffset() });
+}
+
+/** Cuts the clip down to these bars, the way a cut in the song would. */
+te::Clip* keepBetween(te::Edit& edit, te::Clip& clip, double fromBeat, double toBeat)
+{
+    auto* track = clip.getClipTrack();
+    auto* kept = &clip;
+    const auto shortFade = te::TimeDuration::fromSeconds(kAudioCutFadeSeconds);
+
+    if (track != nullptr && clipStartBeat(edit, *kept) < fromBeat - kBeatEps)
+        if (auto* right = track->splitClip(*kept, edit.tempoSequence.toTime(BeatPosition::fromBeats(fromBeat)))) {
+            kept->removeFromParent();
+            kept = right;
+            if (auto* audio = dynamic_cast<te::AudioClipBase*>(kept))
+                audio->setFadeIn(shortFade);
+        }
+
+    if (track != nullptr && clipEndBeat(edit, *kept) > toBeat + kBeatEps)
+        if (auto* right = track->splitClip(*kept, edit.tempoSequence.toTime(BeatPosition::fromBeats(toBeat)))) {
+            right->removeFromParent();
+            if (auto* audio = dynamic_cast<te::AudioClipBase*>(kept))
+                audio->setFadeOut(shortFade);
+        }
+
+    return kept;
 }
 
 te::Clip* copyClipForSnapshot(te::Edit& edit, const ClipSnapshot& snapshot, int& newMarkerId)
@@ -1230,6 +1245,7 @@ ArrangementController::Result ArrangementController::deleteSection(te::Edit& edi
         normaliseMarkers(edit);
 
         cutClipsAtEdges(edit, { s, e }, false);
+        cutFoldersAtEdges(edit, pc, { s, e });
 
         for (auto* clipTrack : te::getClipTracks(edit)) {
             auto* track = dynamic_cast<te::Track*>(clipTrack);
@@ -1378,6 +1394,53 @@ ArrangementController::Result ArrangementController::doubleSection(te::Edit& edi
     return result;
 }
 
+bool ArrangementController::hasMusic(const te::Edit& edit, const ProjectController& pc, double startBeat, double endBeat)
+{
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && audioTrackOverlapsRange(edit, pc, *track, startBeat, endBeat))
+            return true;
+    return false;
+}
+
+ArrangementController::Result ArrangementController::copyBars(te::Edit& edit,
+                                                              ProjectController& pc,
+                                                              double startBeat,
+                                                              double endBeat,
+                                                              double atBeat)
+{
+    if (startBeat < 0.0 || atBeat < 0.0 || endBeat <= startBeat + kBeatEps)
+        return makeError("noSuchSection", "The end must come after the start.");
+    if (atBeat > startBeat + kBeatEps && atBeat < endBeat - kBeatEps)
+        return makeError("notInsideSection", "The copy can't start inside the bars it copies.");
+
+    const double length = endBeat - startBeat;
+    const double infinity = std::numeric_limits<double>::infinity();
+    const bool makesRoom = hasMusic(edit, pc, atBeat, atBeat + length);
+    std::vector<Piece> pieces;
+
+    if (makesRoom) {
+        pieces = { { 0.0, atBeat, 0.0 }, { atBeat, infinity, atBeat + length }, { startBeat, endBeat, atBeat, true, false } };
+    } else {
+        const auto chords = ChordController::getChords(edit);
+        const bool chordsThere = std::any_of(chords.begin(), chords.end(), [&](const auto& chord) {
+            return chord.startBeat < atBeat + length - kBeatEps && chord.startBeat + chord.lengthBeats > atBeat + kBeatEps;
+        });
+        pieces = { { 0.0, infinity, 0.0 }, { startBeat, endBeat, atBeat, true, false, ! chordsThere } };
+    }
+
+    const auto refused = checkPiecesRefused(edit, pc, pieces);
+    if (!refused.ok)
+        return refused;
+
+    undo::beginTransaction(edit, "Copy Bars");
+    undo::BatchScope batch;
+    normaliseMarkers(edit);
+
+    auto result = applyPieces(edit, pc, pieces);
+    result.madeRoom = makesRoom;
+    return result;
+}
+
 ArrangementController::Result ArrangementController::restTrack(te::Edit& edit,
                                                                ProjectController& pc,
                                                                te::AudioTrack& track,
@@ -1517,7 +1580,9 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
     AutomationController automation(edit);
     const auto automationEntries = snapshotAutomation(edit, automation);
 
-    cutClipsAtEdges(edit, collectEdges(pieces), true);
+    const auto edges = collectEdges(pieces);
+    cutClipsAtEdges(edit, edges, true);
+    cutFoldersAtEdges(edit, pc, edges);
 
     const auto clips = snapshotClips(edit);
     const auto folders = snapshotFolders(edit, pc);
@@ -1531,9 +1596,10 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
 
         const double delta = piece.newStart - piece.oldStart;
         for (const auto& snapshot : clips) {
-            if (!holdsBeat(piece, snapshot.startBeat))
+            if (snapshot.isMarker ? !holdsBeat(piece, snapshot.startBeat) || !piece.copyMarkers
+                                  : !touches(piece, snapshot.startBeat, snapshot.endBeat))
                 continue;
-            if (snapshot.isMarker && !piece.copyMarkers)
+            if (!piece.copyChords && dynamic_cast<te::ChordTrack*>(snapshot.track) != nullptr)
                 continue;
 
             int newMarkerId = 0;
@@ -1541,8 +1607,14 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
             if (newClip == nullptr)
                 continue;
 
-            placeClip(edit, *newClip, snapshot.startBeat, snapshot.endBeat,
-                      snapshot.contentStartBeat, delta);
+            if (snapshot.isMarker) {
+                placeClip(edit, *newClip, snapshot.startBeat, snapshot.endBeat, snapshot.contentStartBeat, delta);
+            } else {
+                newClip = keepBetween(edit, *newClip, piece.oldStart, piece.oldEnd);
+                const auto position = newClip->getPosition();
+                placeClip(edit, *newClip, beatOfTime(edit, position.getStart()), beatOfTime(edit, position.getEnd()),
+                          beatOfTime(edit, position.getStartOfSource()), delta);
+            }
             if (snapshot.isMarker && newMarkerId != 0) {
                 copiedMarkers[snapshot.markerId] = newMarkerId;
                 const auto* copied = dynamic_cast<const te::MarkerClip*>(newClip);
@@ -1583,8 +1655,8 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
 
         const double delta = piece.newStart - piece.oldStart;
         for (const auto& folder : folders) {
-            if (holdsBeat(piece, folder.startBeat))
-                pc.copyTakeFolder(*folder.track, folder.id, delta);
+            if (touches(piece, folder.startBeat, folder.endBeat))
+                pc.copyTakeFolder(*folder.track, folder.id, delta, piece.oldStart, piece.oldEnd);
         }
     }
 

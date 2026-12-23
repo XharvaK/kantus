@@ -1,5 +1,6 @@
 #include "engine/PlainRequest.h"
 
+#include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ChordController.h"
@@ -329,10 +330,14 @@ private:
 };
 
 /** "Drums and Bass are", "Drums are", but "Bass is". */
+bool several(const juce::String& name)
+{
+    return name.endsWithIgnoreCase("s") && ! name.endsWithIgnoreCase("ss");
+}
+
 bool several(const std::vector<Track>& tracks)
 {
-    return tracks.size() > 1
-           || (tracks.size() == 1 && tracks[0].name.endsWithIgnoreCase("s") && ! tracks[0].name.endsWithIgnoreCase("ss"));
+    return tracks.size() > 1 || (tracks.size() == 1 && several(tracks[0].name));
 }
 
 juce::StringArray namesOf(const std::vector<Track>& tracks)
@@ -360,6 +365,15 @@ PlainRequest change(const juce::String& says, const juce::String& done, std::vec
     request.done = done;
     request.undoName = says;
     request.steps = std::move(steps);
+    return request;
+}
+
+/** What was asked is so already, or can't be: a sentence says it, and nothing happens. */
+PlainRequest nothingToDo(const juce::String& says)
+{
+    PlainRequest request;
+    request.says = says;
+    request.nothingToDo = true;
     return request;
 }
 
@@ -693,6 +707,95 @@ Request chords(const juce::String& typed, const SongFacts& facts)
                   { { "chord.write", args } });
 }
 
+std::optional<Section> meantSection(const juce::String& words, const SongFacts& facts, bool herePlease);
+
+/** "repeat the chords", "same chords in the chorus", "keep the chords going until bar 16". */
+Request repeatChords(const juce::String& s, const SongFacts& facts)
+{
+    static constexpr const char* kChords = "(?:chords|chord progression|progression)";
+    static const auto again = juce::String("(?:repeat|loop|continue|copy) (?:last |same )?") + kChords
+                              + "(?: again)?(?: (to|until|till|through|in|into|for|over) (.+))?";
+    static const auto same = juce::String("(?:use |put |play |add |write )?(?:same |those |last )") + kChords
+                             + "(?: again)?(?: (to|until|till|through|in|into|for|over) (.+))?";
+    static const auto going = juce::String("(?:keep|go on with) ") + kChords + "(?: going)?(?: (to|until|till|through|in|into|for|over) (.+))?";
+    auto caught = fits(s, again.toRawUTF8());
+    if (! caught)
+        caught = fits(s, same.toRawUTF8());
+    if (! caught)
+        caught = fits(s, going.toRawUTF8());
+    if (! caught)
+        return {};
+    if (facts.nextChordBeat <= facts.chordRowBeat)
+        return nothingToDo("There are no chords to repeat yet. Write some first, such as \"chords Am F C G\".");
+
+    const int from = facts.barForBeat(facts.chordRowBeat + 0.001), to = facts.barForBeat(facts.nextChordBeat - 0.01);
+    int at = to + 1, until = 0;
+
+    if (caught.has(2)) {
+        const auto place = caught[2];
+        if (const auto bar = fits(place, "bars? (\\d+)"); bar && ! juce::StringArray { "in", "into", "for", "over" }.contains(caught[1])) {
+            until = bar[1].getIntValue();
+        } else if (const auto range = fits(place, "bars? (\\d+) (?:to|and) (?:bar )?(\\d+)")) {
+            at = range[1].getIntValue();
+            until = range[2].getIntValue();
+        } else if (const auto section = meantSection(place, facts, false)) {
+            at = facts.barForBeat(section->startBeat + 0.001);
+            until = facts.barForBeat(section->endBeat - 0.01);
+        } else if (place == "end" || place == "end of song") {
+            until = facts.barForBeat(facts.musicEndBeat - 0.01);
+        } else {
+            return {};
+        }
+    } else {
+        // To the end of their section, else as far as the music goes, else once more.
+        double end = facts.musicEndBeat;
+        for (const auto& section : facts.sections)
+            if (facts.nextChordBeat > section.startBeat + 0.001 && facts.nextChordBeat < section.endBeat - 0.001)
+                end = section.endBeat;
+        until = facts.barForBeat(end - 0.01);
+        if (until < at)
+            until = to + (to - from + 1);
+    }
+    if (at < 1 || until < at || until > 9999)
+        return {};
+    const auto there = until > at ? "bars " + juce::String(at) + " to " + juce::String(until) : "bar " + juce::String(at);
+    return change("Repeat the chords in " + there, "The chords go on in " + there + ".",
+                  { { "chord.repeat", object({ { "fromBar", from }, { "toBar", to }, { "atBar", at }, { "untilBar", until } }) } });
+}
+
+/** "copy bars 1 to 4 to bar 9", "repeat bars 5 to 8 at the end", "copy bar 4 into the chorus". */
+Request copyBars(const juce::String& s, const SongFacts& facts)
+{
+    const auto caught = fits(s, "(?:copy|duplicate|repeat|paste|play|put) bars? (\\d+)(?: (?:to|through|until|and) (?:bar )?(\\d+))?(?: again)?"
+                                " (?:to|at|on|from|in|into|for|as|after) (.+)");
+    if (! caught)
+        return {};
+    const int from = caught[1].getIntValue(), to = caught.has(2) ? caught[2].getIntValue() : from;
+    if (from < 1 || to < from || to > 9999)
+        return {};
+    const bool after = s.contains(" after ");
+    int at = 0;
+    if (const auto bar = fits(caught[3], "bar (\\d+)"))
+        at = bar[1].getIntValue() + (after ? 1 : 0);
+    else if (juce::StringArray { "end", "very end", "end of song" }.contains(caught[3]))
+        at = facts.barForBeat(juce::jmax(facts.musicEndBeat, facts.beatForBar(to + 1)) - 0.01) + 1;
+    else if (const auto section = meantSection(caught[3], facts, false))
+        at = facts.barForBeat((after ? section->endBeat : section->startBeat) + 0.001);
+    if (at < 1)
+        return {};
+    const auto which = to > from ? "bars " + juce::String(from) + " to " + juce::String(to) : "bar " + juce::String(from);
+    if (at > from && at <= to)
+        return nothingToDo("A copy of " + which + " can't start in bar " + juce::String(at) + ", in the middle of it.");
+    if (facts.hasMusic && ! facts.hasMusic(facts.beatForBar(from), facts.beatForBar(to + 1)))
+        return nothingToDo("Nothing plays in " + which + ".");
+    const int length = to - from + 1;
+    const bool makesRoom = facts.hasMusic && facts.hasMusic(facts.beatForBar(at), facts.beatForBar(at + length));
+    return change("Copy " + which + " to bar " + juce::String(at)
+                      + (makesRoom ? ", and move what is there " + (length > 1 ? juce::String(length) + " bars" : juce::String("1 bar")) + " later" : juce::String()),
+                  capital(which) + (to > from ? " play" : " plays") + " again from bar " + juce::String(at) + " now.",
+                  { { "bars.copy", object({ { "fromBar", from }, { "toBar", to }, { "atBar", at } }) } });
+}
+
 //==============================================================================
 Request effect(const juce::String& s, const SongFacts& facts)
 {
@@ -901,7 +1004,7 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
         const bool up = juce::StringArray::fromTokens(more, "|", {}).contains(way);
         std::vector<PlainRequest::Step> steps;
         std::set<juce::String> changed;
-        bool written = false;
+        bool written = false, anyone = false;
         for (const auto& track : tracks) {
             if (! track.player) {
                 if (who.isNotEmpty() && ! isEveryone(who))
@@ -911,6 +1014,7 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
             for (const auto place : places) {
                 const auto now = at(track, place);
                 const int wanted = juce::jlimit(0, 2, now.energy + (up ? 1 : -1));
+                anyone = anyone || ! now.rests;
                 if (now.rests || wanted == now.energy)
                     continue;
                 static const char* const words[] { "low", "med", "high" };
@@ -919,12 +1023,13 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
                 written = written || (now.hasMusic && ! track.live);
             }
         }
-        // At its biggest already: what else could help is for someone who knows the song.
-        if (steps.empty())
-            return {};
         const bool everyone = who.isEmpty() || isEveryone(who);
         const auto players = everyone ? juce::String("The players") : listOf(namesOf(tracks));
         const bool many = everyone || several(tracks);
+        if (steps.empty())
+            return anyone ? Request(nothingToDo(players + (many ? " are" : " is") + " as " + (up ? "full" : "calm") + " as " + (many ? "they get" : "it gets")
+                                                + " in " + the(places) + " already."))
+                          : Request();
         const auto how = juce::String(up ? "fuller" : "calmer");
         return change(everyone ? "Make " + listed(places) + (up ? " bigger" : " calmer") : "Let " + players + " play " + how + " in " + listed(places),
                       players + (many ? " play " : " plays ") + how + " in " + the(places) + " now."
@@ -957,10 +1062,10 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
                     steps.push_back(step(track, before, true));
             playThere(track, place, steps, writes);
         }
-        if (steps.empty())
-            return {};
         const auto names = listOf(namesOf(tracks));
         const std::vector<std::size_t> there { place };
+        if (steps.empty())
+            return nothingToDo(names + (several(tracks) ? " come" : " comes") + " in at " + the(there) + " already.");
         return withMagenta(change("Bring " + names + " in at " + listed(there), names + (several(tracks) ? " come" : " comes") + " in at " + the(there) + " now.",
                                   std::move(steps)), writes);
     }
@@ -996,9 +1101,9 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
                     steps.push_back(step(track, place, true));
             }
         }
-        if (steps.empty())
-            return {};
         const auto names = listOf(namesOf(tracks));
+        if (steps.empty())
+            return nothingToDo("Only " + names + (several(tracks) ? " play in " : " plays in ") + the(places) + " already.");
         return withMagenta(change("Play only " + names + " in " + listed(places), "Only " + names + (several(tracks) ? " play in " : " plays in ") + the(places) + " now.",
                                   std::move(steps)), writes);
     }
@@ -1026,9 +1131,10 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
             for (const auto place : places)
                 if (const auto now = at(track, place); now.sounds || (track.player && ! now.rests))
                     steps.push_back(step(track, place, true));
-        if (steps.empty())
-            return {};
         const auto names = listOf(namesOf(tracks));
+        if (steps.empty())
+            return tracks.empty() || places.empty() ? Request()
+                                                    : Request(nothingToDo(names + (several(tracks) ? " are" : " is") + " silent in " + the(places) + " already."));
         return change("Leave " + names + " out of " + listed(places), names + (several(tracks) ? " are" : " is") + " silent in " + the(places) + " now.",
                       std::move(steps));
     }
@@ -1049,9 +1155,15 @@ Request whoPlays(const juce::String& typed, const juce::String& readableWords, c
             for (const auto place : places)
                 if (const auto now = at(track, place); ! everyone || now.rests || (now.hasMusic && ! now.sounds))
                     playThere(track, place, steps, writes);
-        if (steps.empty())
-            return {};
         const auto names = everyone ? juce::String("everyone") : listOf(namesOf(tracks));
+        // Someone who is there but has nothing to play there is another matter.
+        if (steps.empty())
+            return ! tracks.empty() && ! places.empty()
+                           && std::all_of(tracks.begin(), tracks.end(), [&](const Track& track) {
+                                  return std::all_of(places.begin(), places.end(), [&](std::size_t place) { return everyone || at(track, place).sounds; });
+                              })
+                       ? Request(nothingToDo(capital(names) + (! everyone && several(tracks) ? " play in " : " plays in ") + the(places) + " already."))
+                       : Request();
         return withMagenta(change("Let " + names + " play in " + listed(places), capital(names) + (! everyone && several(tracks) ? " play in " : " plays in ") + the(places) + " now.",
                                   std::move(steps)), writes);
     }
@@ -1353,7 +1465,7 @@ Request newTrack(const juce::String& s, const SongFacts& facts)
         if (armed)
             steps.push_back({ "mixer.set", object({ { "trackId", "$new" }, { "arm", true } }) });
         return change("Add an audio track \"" + name + "\"" + (armed ? ", ready to record" : ""),
-                      armed ? name + " is ready. Press R to record." : name + " is there.", std::move(steps));
+                      name + (several(name) ? " are " : " is ") + (armed ? "ready. Press R to record." : "there."), std::move(steps));
     };
 
     if (const auto record = fits(s, "record (?:new )?(vocals?|voice|singing|guitar|bass|piano|keys|sax|violin|percussion|harmony|mic|microphone)")) {
@@ -1535,8 +1647,18 @@ SongFacts SongFacts::of(AudioSession& session, const juce::String& selectedTrack
         facts.sections.push_back({ marker.markerId, marker.name, marker.startBeat, marker.startBeat + marker.lengthBeats });
     addWhatPlaysWhere(session, facts);
 
-    for (const auto& chord : ChordController::getChords(edit))
-        facts.nextChordBeat = juce::jmax(facts.nextChordBeat, chord.startBeat + chord.lengthBeats);
+    const auto chordRow = ChordController::lastRow(edit);
+    facts.chordRowBeat = chordRow.first;
+    facts.nextChordBeat = chordRow.second;
+    auto& controller = session.getProjectController();
+    for (const auto* track : te::getAudioTracks(edit)) {
+        for (const auto* clip : track->getClips())
+            if (! ProjectController::isTakeCompClip(*clip))
+                facts.musicEndBeat = juce::jmax(facts.musicEndBeat, sequence.toBeats(clip->getPosition().getEnd()).inBeats());
+        for (const auto& folder : controller.getTakeFolders(*track))
+            facts.musicEndBeat = juce::jmax(facts.musicEndBeat, folder.endBeat);
+    }
+    facts.hasMusic = [&edit, &controller](double from, double to) { return ArrangementController::hasMusic(edit, controller, from, to); };
     facts.beatsPerBar = juce::jmax(1.0, tempoGrid::beatForBarNumber(sequence, 2) - tempoGrid::beatForBarNumber(sequence, 1));
 
     facts.beatForBar = [&sequence](int bar) { return tempoGrid::beatForBarNumber(sequence, bar); };
@@ -1579,9 +1701,13 @@ std::optional<PlainRequest> PlainRequest::understand(const juce::String& words, 
         return request;
     if (auto request = timeSignature(s))
         return request;
-    if (auto request = loop(s, facts))
+    if (auto request = copyBars(s, facts))
+        return request;
+    if (auto request = repeatChords(s, facts))
         return request;
     if (auto request = chords(typed, facts))
+        return request;
+    if (auto request = loop(s, facts))
         return request;
     if (auto request = effect(s, facts))
         return request;
@@ -1656,6 +1782,10 @@ juce::String PlainRequest::run(AudioSession& session, const std::function<bool(c
 juce::StringArray PlainRequest::examplesFor(const SongFacts& facts, int howMany, int turn)
 {
     juce::StringArray wanted;
+    const auto canDo = [&facts](const juce::String& words) {
+        const auto request = understand(words, facts);
+        return request.has_value() && ! request->nothingToDo;
+    };
 
     if (facts.tracks.empty()) {
         wanted = { "Make me a chill beat", "A slow funk groove at 92 BPM", "Chords Am F C G", "Record vocals", "Tempo 92", "Add a piano", "Let me hum a tune" };
@@ -1691,7 +1821,7 @@ juce::StringArray PlainRequest::examplesFor(const SongFacts& facts, int howMany,
         juce::String size;
         for (const auto* way : { "bigger", "calmer" })
             for (auto section = facts.sections.rbegin(); section != facts.sections.rend() && size.isEmpty(); ++section)
-                if (const auto words = "Make " + named(*section) + " " + way; isShort(section->name) && understand(words, facts).has_value())
+                if (const auto words = "Make " + named(*section) + " " + way; isShort(section->name) && canDo(words))
                     size = words;
         if (size.isNotEmpty())
             wanted.add(size);
@@ -1715,7 +1845,7 @@ juce::StringArray PlainRequest::examplesFor(const SongFacts& facts, int howMany,
 
     juce::StringArray works;
     for (const auto& words : wanted)
-        if (understand(words, facts).has_value())
+        if (canDo(words))
             works.addIfNotAlreadyThere(words);
 
     constexpr int alwaysThere = 2;

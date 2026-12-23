@@ -405,6 +405,12 @@ void CommandSearchList::refreshFilter()
     if (request.has_value() && request->isGuess && ! filtered.empty())
         request.reset();
 
+    reason.clear();
+    if (request.has_value() && request->nothingToDo) {
+        reason = request->says;
+        request.reset();
+    }
+
     if (request.has_value())
     {
         Item plain;
@@ -647,6 +653,9 @@ juce::String CommandSearchList::footerText() const
 {
     if (statusText.isNotEmpty())
         return statusText;
+
+    if (reason.isNotEmpty() && query.trim().isNotEmpty())
+        return reason;
 
     if (askRow == AskRow::none && query.trim().isNotEmpty() && ! request.has_value())
         return filtered.empty() ? "Auris isn't connected, and Kantus doesn't know this one. Try \"tempo 92\" or \"add a funky bass\"."

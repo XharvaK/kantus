@@ -46,6 +46,9 @@ public:
     static juce::var madeFor (te::Edit& edit, const KomitesController::PlayerState& state,
                               double startBeat, double endBeat, bool ownWords);
 
+    /** The take's metadata when the take starts this many beats later: what it was made for moves along. */
+    static juce::String startingLater (const juce::String& metadataJson, double beats);
+
     /** In song order, track by track. Players that play live now, and frozen ones, have none. */
     static std::vector<Misfit> find (te::Edit& edit, const ProjectController& project);
 

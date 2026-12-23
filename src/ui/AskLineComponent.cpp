@@ -281,7 +281,7 @@ void AskLineComponent::takeSpokenWords(const juce::String& words)
     const bool aurisReady = state.canAsk() && ! state.switchedOff;
 
     if (typed.isEmpty() && list.understand && list.onRequest)
-        if (const auto request = list.understand(words); request.has_value() && ! (request->usesMagenta && aurisReady)) {
+        if (const auto request = list.understand(words); request.has_value() && ! request->nothingToDo && ! (request->usesMagenta && aurisReady)) {
             lastWords = words;
             list.onRequest(*request);
             return;

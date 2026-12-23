@@ -56,6 +56,11 @@ struct SongFacts {
     double cycleEndBeat = 0.0;
     /** Where the next chord goes: after the last one. */
     double nextChordBeat = 0.0;
+    /** The chords that end there without a gap, from the start of their section or of the row. */
+    double chordRowBeat = 0.0;
+    /** The end of the last region or take. */
+    double musicEndBeat = 0.0;
+    std::function<bool(double startBeat, double endBeat)> hasMusic;
     double beatsPerBar = 4.0;
     bool metronomeOn = false;
     bool cycleOn = false;
@@ -92,6 +97,8 @@ struct PlainRequest {
     bool usesMagenta = false;
     /** Only a description, such as "chill beat". It may just as well be the name of something. */
     bool isGuess = false;
+    /** Kantus knows what was meant, but the song is like that already: `says` tells so. */
+    bool nothingToDo = false;
 
     static std::optional<PlainRequest> understand(const juce::String& words, const SongFacts& facts);
     /** Runs the steps as one entry in the undo history. Returns what went wrong, or nothing. */

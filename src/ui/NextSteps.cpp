@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace kantus {
 
@@ -122,6 +123,29 @@ NextStep askStep(juce::String label, juce::String words)
     return step;
 }
 
+NextStep plainStep(juce::String label, juce::String words)
+{
+    auto step = askStep(std::move(label), std::move(words));
+    step.what = NextStep::Do::plain;
+    return step;
+}
+
+/** The other half of the rhythm section, while only one of the two is there. */
+std::optional<NextStep> missingHalf(const SongPicture& now)
+{
+    bool bass = false, drums = false;
+
+    for (const auto& [id, track] : now.tracks) {
+        const auto called = (track.role + " " + track.name).toLowerCase();
+        bass = bass || called.contains("bass");
+        drums = drums || called.contains("drum") || called.contains("kit") || called.contains("beat") || called.contains("percussion");
+    }
+
+    if (bass == drums)
+        return {};
+    return bass ? plainStep("Add drums", "add drums") : plainStep("Add a bass", "add a bass");
+}
+
 using BarsFor = std::function<juce::String(double, double)>;
 
 /** "in bars 5 to 12" */
@@ -148,6 +172,19 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
         steps.push_back(std::move(compare));
     }
 
+    // Only what was recorded here: an import has no second take.
+    const auto recorded = now.tracks.find(region.trackId);
+    if (region.takes <= 1 && recorded != now.tracks.end() && recorded->second.armed) {
+        NextStep again;
+        again.label = "Record another take";
+        again.what = NextStep::Do::recordAgain;
+        again.trackIds.add(region.trackId);
+        again.regionId = part.id;
+        again.startBeat = region.startBeat;
+        again.endBeat = region.endBeat;
+        steps.push_back(std::move(again));
+    }
+
     if (playersIn(now).isEmpty()) {
         NextStep band;
         band.label = "Add bass and drums";
@@ -157,6 +194,8 @@ std::vector<NextStep> afterRecording(const SongPicture& now, const Added& part, 
         steps.push_back(writeStep(silent.size() == 1 ? "Let " + nameOf(now, silent[0]) + " play along"
                                                      : juce::String("Let the players play along"),
                                   silent, region.startBeat, region.endBeat, {}));
+    } else if (auto half = missingHalf(now)) {
+        steps.push_back(std::move(*half));
     }
 
     if (region.notes) {
@@ -188,16 +227,46 @@ std::vector<NextStep> afterMagenta(const SongPicture& now, const Added& part, bo
     steps.push_back(writeStep("Write another take", { region.trackId }, region.startBeat, region.endBeat,
                               here != nullptr ? here->text : juce::String()));
 
-    if (aurisHere)
-        steps.push_back(askStep("Try it calmer", "Write another take for \"" + player + "\""
-                                                     + inBars(barsFor, region.startBeat, region.endBeat)
-                                                     + ", calmer and with more space. Leave the player's own style as it is."));
+    // Alone it is not a groove yet.
+    if (now.regions.size() == 1)
+        if (auto half = missingHalf(now))
+            steps.push_back(std::move(*half));
 
     if (const auto* next = sectionAt(now, region.endBeat);
         next != nullptr && ! playsIn(now, region.trackId, next->beat, next->endBeat))
         steps.push_back(writeStep("Write " + next->text + " too", { region.trackId }, next->beat, next->endBeat, next->text));
 
+    if (aurisHere)
+        steps.push_back(askStep("Try it calmer", "Write another take for \"" + player + "\""
+                                                     + inBars(barsFor, region.startBeat, region.endBeat)
+                                                     + ", calmer and with more space. Leave the player's own style as it is."));
+
     return steps;
+}
+
+/** New chords that end before their section, or before the music, can go on. */
+std::vector<NextStep> afterChords(const SongPicture& before, const SongPicture& now, const BarsFor& barsFor)
+{
+    double end = 0.0, last = 0.0, oldEnd = 0.0, until = 0.0;
+
+    for (const auto& chord : now.chords)
+        if (chord.endBeat > end) {
+            end = chord.endBeat;
+            last = chord.beat;
+        }
+    for (const auto& chord : before.chords)
+        oldEnd = std::max(oldEnd, chord.endBeat);
+    if (now.chords == before.chords || end <= oldEnd + 0.01)
+        return {};
+
+    for (const auto& [id, region] : now.regions)
+        until = std::max(until, region.endBeat);
+    for (const auto& section : now.sections)
+        if (last >= section.beat - 0.001 && end < section.endBeat - 0.001)
+            until = section.endBeat;
+
+    const auto where = until > end + 0.99 ? inBars(barsFor, end, until) : juce::String();
+    return where.isEmpty() ? std::vector<NextStep> {} : std::vector<NextStep> { plainStep("Repeat the chords" + where, "repeat the chords") };
 }
 
 /** The players wrote together. */
@@ -251,6 +320,9 @@ std::vector<NextStep> nextStepsAfter(const SongPicture& before, const SongPictur
         steps = afterMagenta(now, added.front(), aurisHere, barsFor);
     else if (! added.empty())
         steps = afterBand(now, added);
+
+    if (steps.empty() && added.empty())
+        steps = afterChords(before, now, barsFor);
 
     if (steps.empty() && added.empty()) {
         // Players that have nothing to play yet.

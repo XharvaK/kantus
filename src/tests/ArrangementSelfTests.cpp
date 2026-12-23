@@ -604,8 +604,8 @@ void testCopyChorusToEnd(AudioSession& session, const CheckFn& check)
     }
 
     const bool clipsOk = fixture.midiTrack != nullptr && fixture.audioTrack != nullptr
-                         && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 48.0)
-                         && hasClip(*fixture.midiTrack, "Crossing MIDI", 48.0, 56.0)
+                         && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 56.0) // a copy cuts nothing that stays
+                         && ! hasClip(*fixture.midiTrack, "Crossing MIDI", 48.0, 56.0)
                          && hasClip(*fixture.midiTrack, "Crossing MIDI", 80.0, 88.0)
                          && hasClip(*fixture.audioTrack, "Chorus Audio", 52.0, 56.0)
                          && hasClip(*fixture.audioTrack, "Chorus Audio", 84.0, 88.0);
@@ -685,23 +685,6 @@ void testDeleteVerseInTwoPresses(AudioSession& session, const CheckFn& check)
 
 void testRefusalsLeaveProjectUnchanged(AudioSession& session, const CheckFn& check)
 {
-    bool crossingOk = false;
-    {
-        ArrangementFixture fixture(session.getEngine(), true);
-        auto& edit = fixture.edit();
-        auto& pc = fixture.project();
-        const auto before = canonicalText(edit, pc);
-
-        const auto result = ArrangementController::moveSection(edit, pc, fixture.verseId, 0);
-        const auto after = canonicalText(edit, pc);
-
-        crossingOk = !result.ok
-                     && result.errorCode == "takeFolderCrossesSection"
-                     && result.message
-                            == "The take folder on Takes crosses a section edge. Flatten it or trim it first."
-                     && before == after;
-    }
-
     bool protectedOk = false;
     {
         ArrangementFixture fixture(session.getEngine());
@@ -725,8 +708,128 @@ void testRefusalsLeaveProjectUnchanged(AudioSession& session, const CheckFn& che
                       && before == after;
     }
 
-    check("A1-4 crossing take folders and protected tracks refuse edits and change nothing",
-          crossingOk && protectedOk);
+    check("A1-4 protected tracks refuse edits and change nothing", protectedOk);
+}
+
+juce::String foldersText(const ProjectController& pc, const te::AudioTrack& track)
+{
+    juce::StringArray all;
+    for (const auto& folder : pc.getTakeFolders(track)) {
+        juce::StringArray comp;
+        for (const auto& segment : folder.compSegments)
+            comp.add(juce::String(segment.takeIndex) + ":" + juce::String(segment.startBeat, 0) + "-" + juce::String(segment.endBeat, 0));
+        all.add(juce::String(folder.startBeat, 0) + "-" + juce::String(folder.endBeat, 0) + " x" + juce::String(static_cast<int>(folder.takes.size()))
+                + " [" + comp.joinIntoString(" ") + "]");
+    }
+    all.sort(false);
+    return all.joinIntoString(", ");
+}
+
+/** Takes that reach across a section edge go along with both sections. */
+void testTakesAcrossSectionEdges(AudioSession& session, const CheckFn& check)
+{
+    {
+        // The takes play from 40 to 56, and the chorus starts at 48.
+        ArrangementFixture fixture(session.getEngine(), true);
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        auto& takes = *fixture.takesTrack;
+        const auto before = canonicalText(edit, pc);
+
+        const auto moved = ArrangementController::moveSection(edit, pc, fixture.verseId, 0);
+        const auto text = foldersText(pc, takes);
+        check("Takes_AMovedSectionTakesItsHalfAlong (" + text + ")",
+              moved.ok && text == "16-24 x2 [1:16-24], 72-80 x2 [1:72-80]"
+                  && hasClip(takes, "Take 2 (Comp)", 16.0, 24.0) && hasClip(takes, "Take 2 (Comp)", 72.0, 80.0));
+        const auto folders = pc.getTakeFolders(takes);
+        int notes = 0;
+        for (const auto& folder : folders)
+            for (const auto& take : folder.takes)
+                notes += folder.startBeat > 70.0 ? take.midiNoteCount : -10 * take.midiNoteCount;
+        check("Takes_EachNoteStaysInItsHalf (" + juce::String(notes) + ")", notes == 2);
+        check("Takes_UndoMakesThemOneAgain", undoRedoRestores(edit, pc, before, canonicalText(edit, pc)));
+    }
+    {
+        ArrangementFixture fixture(session.getEngine(), true);
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        auto& takes = *fixture.takesTrack;
+        const auto before = canonicalText(edit, pc);
+
+        const auto copied = ArrangementController::copySection(edit, pc, fixture.verseId, 0);
+        const auto text = foldersText(pc, takes);
+        check("Takes_ACopyHasOnlyItsBarsAndTheOriginalStaysWhole (" + text + ")",
+              copied.ok && text == "104-112 x2 [1:104-112], 40-56 x2 [1:40-56]" && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 56.0)
+                  && hasClip(*fixture.midiTrack, "Crossing MIDI", 104.0, 112.0));
+        check("Takes_UndoTakesTheCopyBack", undoRedoRestores(edit, pc, before, canonicalText(edit, pc)));
+
+        ArrangementController::deleteSection(edit, pc, fixture.chorusId);
+        const auto cleared = foldersText(pc, takes);
+        check("Takes_AClearedSectionKeepsTheOtherHalf (" + cleared + ")", cleared == "104-112 x2 [1:104-112], 40-48 x2 [1:40-48]");
+    }
+    {
+        // Audio: each half starts at its own place in the file.
+        ArrangementFixture fixture(session.getEngine());
+        auto& edit = fixture.edit();
+        auto& pc = fixture.project();
+        auto& vocal = *fixture.audioTrack;
+        ProjectController::TakeInfo take;
+        take.name = "Long";
+        take.audioFile = fixture.wavFile;
+        take.startBeat = 14.0;
+        take.lengthBeats = 4.0;
+        take.sourceOffsetSeconds = 0.0;
+        const auto id = pc.addTakeToRegionFolder(vocal, {}, take, ProjectController::TakeFolderKind::audio);
+        const auto before = canonicalText(edit, pc);
+
+        const bool split = pc.splitTakeFolder(vocal, id, 16.0);
+        double offset = -1.0;
+        juce::String clips;
+        for (const auto& folder : pc.getTakeFolders(vocal))
+            if (folder.startBeat > 15.0)
+                offset = folder.takes[0].sourceOffsetSeconds;
+        for (auto* clip : vocal.getClips())
+            if (ProjectController::isTakeCompClip(*clip))
+                clips << juce::String(beatOf(edit, clip->getPosition().getStart()), 0) << "+" << juce::String(clip->getPosition().getOffset().inSeconds(), 1) << " ";
+        check("Takes_TheSecondHalfPlaysOnFromWhereTheFirstStops (" + foldersText(pc, vocal) + ", " + juce::String(offset, 3) + ", " + clips + ")",
+              split && std::abs(offset - 1.0) < 0.001 && clips.contains("14+0.0") && clips.contains("16+1.0"));
+        check("Takes_SplitUndo", undoRedoRestores(edit, pc, before, canonicalText(edit, pc)));
+        check("Takes_NothingToSplitOutside", ! pc.splitTakeFolder(vocal, id, 14.0) && ! pc.splitTakeFolder(vocal, id, 40.0));
+    }
+}
+
+/** Bars are played again somewhere else: into empty bars, or between others. */
+void testCopyBars(AudioSession& session, const CheckFn& check)
+{
+    ArrangementFixture fixture(session.getEngine(), true);
+    auto& edit = fixture.edit();
+    auto& pc = fixture.project();
+    const auto before = canonicalText(edit, pc);
+    const auto sectionsText = [&] {
+        juce::StringArray all;
+        for (const auto& section : ArrangementController::getSections(edit))
+            all.add(section.name + " " + juce::String(section.startBeat, 0) + "-" + juce::String(section.endBeat, 0));
+        return all.joinIntoString(", ");
+    };
+
+    // Bars 12 to 13 hold the middle of a region and of two takes. Nothing plays at bar 21.
+    auto result = ArrangementController::copyBars(edit, pc, 44.0, 52.0, 80.0);
+    check("Bars_FillEmptyBarsAndMoveNothing (" + foldersText(pc, *fixture.takesTrack) + "; " + sectionsText() + ")",
+          result.ok && ! result.madeRoom && foldersText(pc, *fixture.takesTrack) == "40-56 x2 [1:40-56], 80-88 x2 [1:80-88]"
+              && hasClip(*fixture.midiTrack, "Crossing MIDI", 40.0, 56.0) && hasClip(*fixture.midiTrack, "Crossing MIDI", 80.0, 88.0)
+              && hasChord(edit, "F", 48.0) && hasChord(edit, "F", 84.0) && sectionsText().startsWith("Intro 0-16, Verse 16-48, Chorus 48-80"));
+    check("Bars_Undo", undoRedoRestores(edit, pc, before, canonicalText(edit, pc)));
+    edit.undo();
+
+    result = ArrangementController::copyBars(edit, pc, 52.0, 56.0, 40.0);
+    check("Bars_MakeRoomWhereSomethingPlays (" + foldersText(pc, *fixture.takesTrack) + "; " + sectionsText() + ")",
+          result.ok && result.madeRoom && hasClip(*fixture.audioTrack, "Chorus Audio", 40.0, 44.0) && hasClip(*fixture.audioTrack, "Chorus Audio", 56.0, 60.0)
+              && foldersText(pc, *fixture.takesTrack) == "40-44 x2 [1:40-44], 44-60 x2 [1:44-60]" && sectionsText().contains("Verse 16-52, Chorus 52-84"));
+    edit.undo();
+    check("Bars_UndoGivesTheRoomBack", canonicalText(edit, pc) == before);
+
+    const auto inside = ArrangementController::copyBars(edit, pc, 40.0, 56.0, 48.0);
+    check("Bars_NotIntoThemselves (" + inside.message + ")", ! inside.ok && canonicalText(edit, pc) == before);
 }
 
 /** A track rests between two beats and comes back: its takes stay, and undo gives the song back. */
@@ -1999,6 +2102,8 @@ void runArrangementSelfTests(AudioSession& session, const CheckFn& check)
     testRefusalsLeaveProjectUnchanged(session, check);
     testCopySectionWithTakeFolder(session, check);
     testRestTrack(session, check);
+    testTakesAcrossSectionEdges(session, check);
+    testCopyBars(session, check);
     testUndoAndRedoRestoreCanonicalText(session, check);
 
     const auto insertBefore = testInsertBeforeChorus(session, check);

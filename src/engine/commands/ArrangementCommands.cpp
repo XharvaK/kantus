@@ -4,6 +4,7 @@
 #include "engine/AudioSession.h"
 #include "engine/KomitesController.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
@@ -140,6 +141,21 @@ CommandResult handleSectionSplit(CommandService& service, const juce::var& args)
     return mutationResult(edit, result);
 }
 
+CommandResult handleBarsCopy(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto barStart = [&](const char* name, int after) {
+        return tempoGrid::beatForBarNumber(edit.tempoSequence, intArg(args, name, 1) + after);
+    };
+    const auto result = ArrangementController::copyBars(edit, session.getProjectController(),
+                                                        barStart("fromBar", 0), barStart("toBar", 1), barStart("atBar", 0));
+    auto out = mutationResult(edit, result);
+    if (result.ok)
+        setProp(out.readback, "madeRoom", result.madeRoom);
+    return out;
+}
+
 /** A track rests in a section or between two beats, or plays there again. */
 CommandResult handleTrackRest(CommandService& service, const juce::var& args)
 {
@@ -268,6 +284,16 @@ void appendArrangementSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleSectionSplit(service, args);
+                     } });
+
+    list.push_back({ "bars.copy", "Copy Bars", "reversible", "document",
+                     objectSchema({ { "fromBar", integerSchema(1) },
+                                    { "toBar", integerSchema(1) },
+                                    { "atBar", integerSchema(1) } },
+                                  { "fromBar", "toBar", "atBar" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleBarsCopy(service, args);
                      } });
 
     list.push_back({ "track.rest", "Rest a Track", "reversible", "document",

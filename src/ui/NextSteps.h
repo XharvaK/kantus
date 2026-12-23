@@ -19,6 +19,8 @@ struct NextStep {
         band,         ///< Magenta's drums and bass join and write their parts
         tempo,        ///< the song takes over the tempo of `regionId`
         write,        ///< Magenta writes a part for each player in `trackIds`
+        plain,        ///< Kantus does it; `words` could be typed in the ask line as well
+        recordAgain,  ///< one more take of `regionId`, from its start
         update        ///< Magenta's parts that no longer fit are written again
     };
 

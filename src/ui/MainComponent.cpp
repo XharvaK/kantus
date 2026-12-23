@@ -7112,9 +7112,10 @@ void MainComponent::doNextStep(const NextStep& step)
         return;
     }
 
-    if (step.what == NextStep::Do::band) {
-        if (const auto band = PlainRequest::understand("add drums and bass", SongFacts::of(session, {})))
-            doPlainRequest(*band);
+    if (step.what == NextStep::Do::band || step.what == NextStep::Do::plain) {
+        if (const auto request = PlainRequest::understand(step.what == NextStep::Do::band ? "add drums and bass" : step.words,
+                                                          SongFacts::of(session, {})); request.has_value() && ! request->nothingToDo)
+            doPlainRequest(*request);
         return;
     }
 
@@ -7159,6 +7160,12 @@ void MainComponent::doNextStep(const NextStep& step)
     if (arrangeView != nullptr) {
         arrangeView->setSelectedTrackIndex(index);
         arrangeView->scrollToTrack(index);
+    }
+
+    if (step.what == NextStep::Do::recordAgain) {
+        session.setPositionBeats(step.startBeat);
+        commandRegistry.invoke("kantus.transport.toggleRecord");
+        return;
     }
 
     if (step.what == NextStep::Do::toNotes || step.what == NextStep::Do::otherSound) {
@@ -11221,6 +11228,11 @@ void MainComponent::updateControlBarTimerState()
 
     if (! hasControlBarTimerState || playing != lastControlBarPlaying
         || recording != lastControlBarRecording) {
+        // "Press R to record" has been done.
+        if (recording && ! lastControlBarRecording && noticeBanner != nullptr && noticeBanner->isVisible()
+            && ! noticeBanner->isSticky() && noticeBanner->getMessage().endsWith("Press R to record."))
+            noticeBanner->dismiss();
+
         hasControlBarTimerState = true;
         lastControlBarPlaying = playing;
         lastControlBarRecording = recording;

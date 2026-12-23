@@ -46,6 +46,13 @@ public:
                                      const juce::String& transactionName = "Detect Chords",
                                      bool keepOutside = false);
 
+    /** Plays the chords between startBeat and endBeat again from atBeat on, over and over until
+        untilBeat, over what is there. False when there are none. One undo step. */
+    /** The last chords of the song that follow each other without a gap, from the start of the section
+        they end in, as start and end beat. Both 0 without chords. */
+    static std::pair<double, double> lastRow(const te::Edit& edit);
+    static bool repeatChords(te::Edit& edit, double startBeat, double endBeat, double atBeat, double untilBeat);
+
     /** Extracts chords from non-muted MIDI clips on `track` using MidiChordDetector and
         replaces overlapping Chord track clips in [startBeat, endBeat). When endBeat <= startBeat,
         spans all non-muted MIDI clips on `track`. Returns the number of chords written. */

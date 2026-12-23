@@ -844,7 +844,9 @@ private:
     void clearMarqueeRange() noexcept;
     std::vector<te::AudioTrack*> getMarqueeTracks() const;
     bool isTrackInMarquee(int audioTrackIdx, te::EditItemID trackId) const noexcept;
-    juce::Array<te::Clip*> sliceMarqueeRangeClips(const juce::String& transactionName);
+    /** With splitTakes, take folders become folders of their own there. Without, only the clips they
+        play through are cut, and the caller makes the folder whole again. */
+    juce::Array<te::Clip*> sliceMarqueeRangeClips(const juce::String& transactionName, bool splitTakes = false);
     // Inline track rename
     void beginInlineRename(te::Track& track, juce::Rectangle<int> titleRectInHeaderHost);
     void commitInlineRename(bool apply);
@@ -972,6 +974,8 @@ private:
     const DisplayRow* findRowAtTimelineY(int yInTimelineComponent) const noexcept;
     const DisplayRow* findRowAtHeaderY(int yInHeaderHost) const noexcept;
     te::Clip* findClipAt(juce::Point<int> pos, const DisplayRow& row, juce::Rectangle<int>& outClipRect) const;
+    std::optional<ProjectController::TakeFolderInfo> findTakeFolderAt(juce::Point<int> pos, const DisplayRow& row) const;
+    te::EditItemID findTakeClipAt(juce::Point<int> pos, const DisplayRow& row) const;
     juce::Rectangle<int> getClipRect(const te::Clip& clip, juce::Rectangle<int> laneRect) const;
     bool isClipSelected(te::EditItemID id) const noexcept;
     void setSingleClipSelection(te::EditItemID id);

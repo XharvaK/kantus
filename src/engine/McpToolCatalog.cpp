@@ -90,14 +90,14 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",
                                   "marker.setNotes", "marker.gotoByNumber", "marker.setLaneVisible",
                                   "section.list", "section.move", "section.copy", "section.delete",
-                                  "section.insert", "section.double", "section.split", "track.rest",
+                                  "section.insert", "section.double", "section.split", "bars.copy", "track.rest",
                                   "comment.add", "comment.list", "comment.reply",
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
                                 "Edit tempo and time signature points, the chord track, detect chords from MIDI or audio, transcribe audio to MIDI, build backing bands and sketch a song from a hum or voice memo.",
                                 { "tempo.add", "tempo.set", "tempo.remove", "tempo.signatureAdd",
-                                  "chord.write", "chord.add", "chord.set", "chord.remove", "chord.list",
+                                  "chord.write", "chord.repeat", "chord.add", "chord.set", "chord.remove", "chord.list",
                                   "kantus.chord.detect", "kantus.tempo.analyze",
                                   "audio.toMidi", "audio.extractTempoAndChords", "audio.humToBand",
                                   "audio.songSketch" }));
