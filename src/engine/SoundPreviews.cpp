@@ -1,6 +1,7 @@
 #include "engine/SoundPreviews.h"
 
 #include "engine/AppPaths.h"
+#include "engine/AudioImitation.h"
 #include "engine/AudioSession.h"
 #include "engine/KomitesBeatGuide.h"
 #include "engine/KomitesChordGuide.h"
@@ -10,7 +11,9 @@
 #include "engine/SketchPreviewPlayer.h"
 #include "engine/WavFiles.h"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace kantus {
 
@@ -21,8 +24,9 @@ namespace {
 constexpr double kRate = 48000.0;
 constexpr double kBeatSeconds = 0.6; // 100 BPM
 constexpr int kSeed = 7;             // the same phrase again when a file was thrown away
-constexpr float kLoudness = 0.12f;   // RMS every phrase is brought to
-constexpr float kTopPeak = 0.8f;
+constexpr float kLoudness = 0.12f;   // of every phrase's louder part
+constexpr float kMostHeld = 4.0f;    // peaks may be held down by 12 dB for it, no more
+constexpr const char* kVersion = "2"; // another one makes every phrase anew
 
 std::int64_t samplesOf(double seconds)
 {
@@ -77,10 +81,8 @@ juce::String keepPhrase(const juce::File& rendered, const juce::File& result)
     for (int channel = 0; channel < 2; ++channel)
         phrase.copyFrom(channel, 0, audio, channel, from, count);
 
-    const float level = rmsOf(phrase);
-    if (level < 1.0e-5f)
+    if (! SoundPreviews::evenLoudness(phrase, rate))
         return "It stayed silent. Try again.";
-    phrase.applyGain(juce::jmin(kLoudness / level, kTopPeak / juce::jmax(1.0e-5f, phrase.getMagnitude(0, count))));
 
     phrase.applyGainRamp(0, static_cast<int>(0.01 * rate), 0.0f, 1.0f);
     const int fade = juce::jmin(count, static_cast<int>(0.4 * rate));
@@ -106,10 +108,49 @@ SoundPreviews::~SoundPreviews()
     stop();
 }
 
+float SoundPreviews::loudPartOf(const juce::AudioBuffer<float>& phrase, double sampleRate)
+{
+    const int window = juce::jmin(phrase.getNumSamples(), static_cast<int>(0.4 * sampleRate)), hop = static_cast<int>(0.1 * sampleRate);
+    std::vector<float> levels;
+    for (int at = 0; window > 0 && at + window <= phrase.getNumSamples(); at += hop) {
+        double sum = 0.0;
+        for (int channel = 0; channel < phrase.getNumChannels(); ++channel) {
+            const double rms = phrase.getRMSLevel(channel, at, window);
+            sum += rms * rms / phrase.getNumChannels();
+        }
+        levels.push_back(static_cast<float>(std::sqrt(sum)));
+    }
+    if (levels.empty())
+        return 0.0f;
+    const auto nth = levels.begin() + static_cast<std::ptrdiff_t>((levels.size() - 1) * 9 / 10);
+    std::nth_element(levels.begin(), nth, levels.end());
+    return *nth;
+}
+
+bool SoundPreviews::evenLoudness(juce::AudioBuffer<float>& phrase, double sampleRate)
+{
+    const float loud = loudPartOf(phrase, sampleRate), all = rmsOf(phrase), peak = phrase.getMagnitude(0, phrase.getNumSamples());
+    if (loud < 1.0e-5f || all < 1.0e-6f)
+        return false;
+    // Peaks that are held down no longer count, so the rest can come up a little more.
+    const float most = kMostHeld / peak;
+    const juce::AudioBuffer<float> original(phrase);
+    float gain = juce::jmin(kLoudness / loud, most);
+    for (int pass = 0; pass < 4; ++pass) {
+        phrase.makeCopyOf(original);
+        AudioImitation::matchLevel(phrase, all * gain, sampleRate);
+        const float missing = kLoudness / juce::jmax(1.0e-5f, loudPartOf(phrase, sampleRate));
+        if (missing < 1.05f || gain >= most)
+            break;
+        gain = juce::jmin(gain * missing, most);
+    }
+    return true;
+}
+
 juce::File SoundPreviews::fileFor(const KomitesPreset& sound)
 {
     juce::String key;
-    key << sound.role << '|' << sound.prompt << '|' << sound.styleLevels << '|' << juce::String(sound.follow, 3) << '|'
+    key << kVersion << '|' << sound.role << '|' << sound.prompt << '|' << sound.styleLevels << '|' << juce::String(sound.follow, 3) << '|'
         << juce::String(sound.styleAmount, 3) << '|' << juce::String(sound.variation, 3);
     for (const auto token : sound.tokens)
         key << '|' << token;

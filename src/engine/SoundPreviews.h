@@ -44,6 +44,12 @@ public:
     static juce::File fileFor(const komites::KomitesPreset& sound);
     static bool isMade(const komites::KomitesPreset& sound) { return fileFor(sound).existsAsFile(); }
 
+    /** Brings a phrase to the loudness all of them have, by its louder part: a single peak does not
+        make the rest quiet, and rests do not make it loud. False when it is silent. */
+    static bool evenLoudness(juce::AudioBuffer<float>& phrase, double sampleRate);
+    /** How loud the louder part is: the RMS of 0.4 s that a tenth of the phrase is above. */
+    static float loudPartOf(const juce::AudioBuffer<float>& phrase, double sampleRate);
+
     static constexpr double kPhraseSeconds = 7.2; ///< three bars at 100
     static constexpr double kLeadInSeconds = 2.4; ///< one bar more, to get going
 

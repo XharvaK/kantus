@@ -191,7 +191,7 @@ void listening (const std::function<void (const juce::String&, bool)>& check)
         check ("listening: then it plays, and is kept (" + previews.getError() + ")",
                played && kept && changes >= 2
                    && std::abs (phrase.getNumSamples() / rate - SoundPreviews::kPhraseSeconds) < 0.02
-                   && phrase.getMagnitude (0, phrase.getNumSamples()) <= 0.81f && rmsOf (phrase) > 0.02f);
+                   && phrase.getMagnitude (0, phrase.getNumSamples()) <= 0.9f && rmsOf (phrase) > 0.02f);
 
         previews.listen (vibes);
         check ("listening: once more stops it", previews.getState() == SoundPreviews::State::idle && ! player.isPlaying());
@@ -213,6 +213,26 @@ void listening (const std::function<void (const juce::String&, bool)>& check)
 
         auto other = vibes;
         other.follow = 1.0f;
+        // A pad, the same with clicks of its own, and one that rests half the time: all equally loud.
+        juce::StringArray levels;
+        bool even = true;
+        for (const int kind : { 0, 1, 2 })
+        {
+            juce::AudioBuffer<float> pad (2, 48000 * 7);
+            for (int i = 0; i < pad.getNumSamples(); ++i)
+                for (int channel = 0; channel < 2; ++channel)
+                    pad.setSample (channel, i, kind == 2 && (i / 48000) % 2 == 1 ? 0.0f
+                                                                                 : 0.02f * (float) std::sin (i * 0.03)
+                                                                                       + (kind == 1 && i % 57600 < 80 ? 0.4f : 0.0f));
+            even = SoundPreviews::evenLoudness (pad, 48000.0) && even && pad.getMagnitude (0, pad.getNumSamples()) <= 0.9f;
+            const auto level = juce::Decibels::gainToDecibels (SoundPreviews::loudPartOf (pad, 48000.0));
+            levels.add (juce::String (level, 1));
+            even = even && std::abs (level + 18.4) < 1.5;
+        }
+        juce::AudioBuffer<float> silence (2, 48000);
+        silence.clear();
+        check ("listening: every phrase is equally loud (" + levels.joinIntoString (", ") + " dB)",
+               even && ! SoundPreviews::evenLoudness (silence, 48000.0));
         check ("listening: other amounts are another phrase", SoundPreviews::fileFor (other) != SoundPreviews::fileFor (vibes));
     }
 
