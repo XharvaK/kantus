@@ -776,6 +776,10 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         setProp(moveStart, "beat", 4.0);
         setProp(moveArgs, "start", moveStart);
         const auto move = service.execute("clip.move", moveArgs);
+        // The notes go with their region instead of staying where they were.
+        const auto* movedClip = te::findClipForID(session.getEdit(), te::EditItemID::fromString(clipId));
+        check("Moving a region takes its notes along", movedClip != nullptr && std::abs(movedClip->getStartBeat().inBeats() - 4.0) < 0.001
+                                                           && std::abs(movedClip->getOffsetInBeats().inBeats()) < 0.001);
 
         auto trimArgs = makeObject();
         setProp(trimArgs, "clipId", clipId);

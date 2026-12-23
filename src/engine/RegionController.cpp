@@ -434,6 +434,32 @@ RegionController::Result RegionController::setMidiParams(const std::vector<te::C
     return Result::success();
 }
 
+bool RegionController::followsBeats(const te::Clip& clip)
+{
+    if (clip.getSyncType() == te::Clip::syncAbsolute)
+        return false;
+    // MIDI, markers and the like stay on the beat; a recording only when it is told to.
+    const auto* audio = dynamic_cast<const te::AudioClipBase*>(&clip);
+    return audio == nullptr || audio->getAutoTempo();
+}
+
+void RegionController::moveTo(te::Clip& clip, double startBeat)
+{
+    const auto& tempo = clip.edit.tempoSequence;
+    const auto timeOf = [&tempo](double beat) { return tempo.toTime(te::BeatPosition::fromBeats(beat)); };
+    const double start = std::max(0.0, startBeat);
+    const auto position = clip.getPosition();
+
+    if (! followsBeats(clip)) {
+        clip.setPosition({ { timeOf(start), position.getLength() }, position.getOffset() });
+        return;
+    }
+
+    const auto newStart = timeOf(start);
+    clip.setPosition({ { newStart, timeOf(start + clip.getLengthInBeats().inBeats()) },
+                       newStart - timeOf(start - clip.getOffsetInBeats().inBeats()) });
+}
+
 RegionController::Result RegionController::setLoop(te::Clip& clip, bool enabled)
 {
     return setLoop({ &clip }, enabled);

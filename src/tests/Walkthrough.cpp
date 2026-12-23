@@ -768,7 +768,7 @@ private:
     /** What opens a file window, the web, a device, a connection or the real engine. */
     static bool reachesOutside(const juce::String& words)
     {
-        static const std::regex outside("open|import|load|browse|locate|file\.save|save as|^ *save *$|bounce|export|explorer|folder|download|hex|install|connect|"
+        static const std::regex outside("open|import|load|browse|locate|file[.]save|save as|^ *save *$|bounce|export|explorer|folder|download|hex|install|connect|"
                                         "scan|settings|quit|get |stems|choose|mp3|website|new song|recent|plugins",
                                         std::regex::icase | std::regex::optimize);
         return std::regex_search(words.toStdString(), outside);

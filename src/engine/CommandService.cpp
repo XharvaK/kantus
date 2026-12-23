@@ -4204,7 +4204,7 @@ CommandResult handleClipMove(CommandService& service, const juce::var& args)
         return badArgsResult("startBeat must be zero or greater", "startBeat");
 
     undo::beginTransaction(edit, "Move Region");
-    clip->setStart(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat)), true, true);
+    RegionController::moveTo(*clip, beat);
 
     auto entry = appliedEntry("clip.move");
     setProp(entry, "clipId", clip->itemID.toString());

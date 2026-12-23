@@ -1240,8 +1240,7 @@ bool ArrangeTimelineComponent::dragClipForTest(te::Clip& clip, double newStartBe
         return false;
 
     edit->getUndoManager().beginNewTransaction("Move Regions");
-    clip.setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, newStartBeat))),
-                  false, true);
+    RegionController::moveTo(clip, newStartBeat);
     applyDragModeAfterMove(clip.itemID, track);
 
     if (onEditChanged)
@@ -2270,6 +2269,10 @@ void ArrangeTimelineComponent::repeatSelection()
         // Takes are repeated as takes: the copy has only these bars of every take.
         std::vector<te::EditItemID> newIds;
         const auto sliced = sliceMarqueeRangeClips("Repeat Marquee Section");
+        juce::Array<te::Clip::Ptr> regions; // without what the takes play: copying a take makes that anew
+        for (auto* c : sliced)
+            if (c != nullptr && ! ProjectController::isTakeCompClip(*c))
+                regions.add(c);
         if (! sliced.isEmpty()) {
             undo::BatchScope batch;
             for (auto* track : getMarqueeTracks())
@@ -2280,14 +2283,12 @@ void ArrangeTimelineComponent::repeatSelection()
                             controller->shiftTakeFolder(*track, folder.id, 0.0); // whole again
                         }
         }
-        newIds.reserve(static_cast<std::size_t>(sliced.size()));
-        for (auto* c : sliced) {
-            if (c == nullptr || ProjectController::isTakeCompClip(*c))
-                continue;
+        newIds.reserve(static_cast<std::size_t>(regions.size()));
+        for (const auto& c : regions) {
             const double origStartB = c->getStartBeat().inBeats();
             const double newStartB = marqueeEndBeat + std::max(0.0, origStartB - marqueeStartBeat);
             if (auto dup = te::duplicateClip(*c)) {
-                dup->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB)), false, true);
+                RegionController::moveTo(*dup, newStartB);
                 newIds.push_back(dup->itemID);
             }
         }
@@ -11015,7 +11016,7 @@ void ArrangeTimelineComponent::applyClipMoveDrag(juce::Point<int> pos,
             continue;
 
         const double targetStartB = std::max(0.0, st.startBeat + clampedDeltaB);
-        clip->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetStartB)), false, true);
+        RegionController::moveTo(*clip, targetStartB);
         {
             auto& dragPerf = perf_ui::arrangeCounters();
             if (dragPerf.enabled)

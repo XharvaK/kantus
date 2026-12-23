@@ -104,6 +104,12 @@ public:
                                 std::optional<int> delayTicks,
                                 bool startTransaction = true);
 
+    /** Whether this region keeps its beats when the tempo changes, rather than its seconds. */
+    static bool followsBeats(const te::Clip& clip);
+    /** Puts a region somewhere else, sounding as it did: notes keep their beats, also past a tempo
+        change, and recordings their seconds. Opens no undo step. */
+    static void moveTo(te::Clip& clip, double startBeat);
+
     /** Turns region looping on or off. A loop runs until the next region of its track, or to the end
         of the song; off leaves one round. A message says when one of several had no room. */
     static Result setLoop(te::Clip& clip, bool enabled);

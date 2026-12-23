@@ -8,6 +8,7 @@
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "engine/RegionController.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -34,17 +35,6 @@ bool holdsBeat(const ArrangementController::Piece& piece, double beat)
 bool touches(const ArrangementController::Piece& piece, double startBeat, double endBeat)
 {
     return piece.copy ? startBeat < piece.oldEnd - kBeatEps && endBeat > piece.oldStart + kBeatEps : holdsBeat(piece, startBeat);
-}
-
-bool clipFollowsBeats(const te::Clip& clip)
-{
-    if (clip.getSyncType() == te::Clip::syncAbsolute)
-        return false;
-
-    if (auto* audio = dynamic_cast<const te::AudioClipBase*>(&clip))
-        return audio->getAutoTempo();
-
-    return true;
 }
 
 double beatOfTime(const te::Edit& edit, te::TimePosition time)
@@ -411,7 +401,7 @@ void placeClip(te::Edit& edit,
                double deltaBeats)
 {
     auto& tempoSequence = edit.tempoSequence;
-    if (clipFollowsBeats(clip)) {
+    if (RegionController::followsBeats(clip)) {
         const auto newStart = tempoSequence.toTime(BeatPosition::fromBeats(startBeat + deltaBeats));
         const auto newEnd = tempoSequence.toTime(BeatPosition::fromBeats(endBeat + deltaBeats));
         const auto newContentStart = tempoSequence.toTime(BeatPosition::fromBeats(contentStartBeat + deltaBeats));
@@ -1777,7 +1767,7 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
             if (clipTrack == nullptr)
                 continue;
             for (auto* clip : clipTrack->getClips()) {
-                if (clip == nullptr || clipFollowsBeats(*clip))
+                if (clip == nullptr || RegionController::followsBeats(*clip))
                     continue;
                 absoluteClips.push_back({ clip->itemID,
                                           beatOfTime(edit, clip->getPosition().getStart()) });
@@ -1790,7 +1780,7 @@ ArrangementController::Result ArrangementController::applyPieces(te::Edit& edit,
 
         for (const auto& note : absoluteClips) {
             auto* clip = te::findClipForID(edit, note.id);
-            if (clip == nullptr || clipFollowsBeats(*clip))
+            if (clip == nullptr || RegionController::followsBeats(*clip))
                 continue;
             const auto position = clip->getPosition();
             const auto newStart = edit.tempoSequence.toTime(BeatPosition::fromBeats(note.startBeat));

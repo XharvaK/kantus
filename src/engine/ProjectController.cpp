@@ -4084,14 +4084,13 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
         return nullptr;
 
     undo::beginTransaction(*edit, "Duplicate Region");
-    const auto originalEnd = clip.getPosition().getEnd();
     auto dup = te::duplicateClip(clip);
     if (dup == nullptr)
         return nullptr;
 
     // te::duplicateClip copies the clip's automation curves with it, so region
     // automation needs no extra work here.
-    dup->setStart(originalEnd, false, true);
+    RegionController::moveTo(*dup, clipBeatEnd(*edit, clip));
     return dup.get();
 }
 
@@ -4137,8 +4136,7 @@ void ProjectController::setClipLooping(te::Clip& clip, bool enabled, te::TimeDur
         if (auto* midiClip = dynamic_cast<te::MidiClip*>(&clip)) {
             const auto lenBeats = midiClip->getLengthInBeats();
             if (lenBeats > te::BeatDuration::fromBeats(kBeatEpsilon)) {
-                const auto startBeat = te::BeatPosition::fromBeats(
-                    pos.getOffset().inSeconds() * edit->tempoSequence.getBeatsPerSecondAt(pos.getStart()));
+                const auto startBeat = te::toPosition(midiClip->getOffsetInBeats());
                 midiClip->setLoopRangeBeats({ startBeat, startBeat + lenBeats });
             }
         } else if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(&clip)) {
@@ -4334,11 +4332,10 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
             continue;
 
         const double pasteBeat = std::max(0.0, baseBeat + entry.relativeStartBeats);
-        const auto pasteTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(pasteBeat));
 
         auto copy = te::ClipCopy::fromClipboardState(entry.state.createCopy(), false).withNewItemID(*edit);
         if (auto* pasted = te::insertClipCopy(*destTrack, copy)) {
-            pasted->setStart(pasteTime, false, true);
+            RegionController::moveTo(*pasted, pasteBeat);
             pastedIds.push_back(pasted->itemID);
         }
     }
@@ -4399,10 +4396,9 @@ std::vector<te::EditItemID> ProjectController::repeatClips(const juce::Array<te:
             continue;
         }
         const double newStartBeat = std::max(0.0, src.startBeat + spanBeats);
-        const auto newStartTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartBeat));
         auto copy = te::ClipCopy::fromClip(*src.clip).withNewItemID(*edit);
         if (auto* created = te::insertClipCopy(*src.track, copy)) {
-            created->setStart(newStartTime, false, true);
+            RegionController::moveTo(*created, newStartBeat);
             createdIds.push_back(created->itemID);
         }
     }
@@ -4669,12 +4665,7 @@ void ProjectController::nudgeClips(const juce::Array<te::Clip*>& clips, double b
                 shiftTakeFolder(*track, folderId, std::max(-folder->startBeat, beatDelta));
             continue;
         }
-        auto* ownerTrack = clipPtr->getTrack();
-        const double oldS = clipBeatStart(*edit, *clipPtr);
-        const double oldE = clipBeatEnd(*edit, *clipPtr);
-        const double nextBeat = std::max(0.0, oldS + beatDelta);
-        const auto nextTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(nextBeat));
-        clipPtr->setStart(nextTime, false, true);
+        RegionController::moveTo(*clipPtr, clipBeatStart(*edit, *clipPtr) + beatDelta);
     }
 }
 
@@ -6765,10 +6756,10 @@ bool ProjectController::moveClipByPolicy(te::Clip& clip, double newStartBeat)
     const auto policy = getDragModePolicy();
     const auto newStart = edit->tempoSequence.toTime(
         te::BeatPosition::fromBeats(std::max(0.0, newStartBeat)));
-    const auto newEnd = newStart + clip.getPosition().getLength();
 
     undo::beginTransaction(*edit, "Move Region");
-    clip.setStart(newStart, false, true);
+    RegionController::moveTo(clip, newStartBeat);
+    const auto newEnd = clip.getPosition().getEnd();
 
     std::vector<te::Clip*> overlapping;
     std::vector<te::Clip*> later;
@@ -6849,9 +6840,8 @@ bool ProjectController::moveClipByPolicy(te::Clip& clip, double newStartBeat)
         auto cursor = newEnd;
 
         for (auto* other : later) {
-            const auto length = other->getPosition().getLength();
-            other->setStart(cursor, false, true);
-            cursor = cursor + length;
+            RegionController::moveTo(*other, edit->tempoSequence.toBeats(cursor).inBeats());
+            cursor = other->getPosition().getEnd();
         }
     }
 
@@ -6874,7 +6864,6 @@ bool ProjectController::deleteClipByPolicy(te::Clip& clip)
     const auto& sequence = edit->tempoSequence;
     const double removedStart = folder.has_value() ? folder->startBeat : clipBeatStart(*edit, clip);
     const auto removedEnd = folder.has_value() ? sequence.toTime(te::BeatPosition::fromBeats(folder->endBeat)) : clip.getPosition().getEnd();
-    const auto removedLength = removedEnd - sequence.toTime(te::BeatPosition::fromBeats(removedStart));
     const double removedEndBeat = sequence.toBeats(removedEnd).inBeats();
 
     undo::beginTransaction(*edit, "Delete Region");
@@ -6890,7 +6879,7 @@ bool ProjectController::deleteClipByPolicy(te::Clip& clip)
                 continue;
 
             if (other->getPosition().getStart() >= removedEnd)
-                other->setStart(other->getPosition().getStart() - removedLength, false, true);
+                RegionController::moveTo(*other, clipBeatStart(*edit, *other) - (removedEndBeat - removedStart));
         }
         // Takes move with their folder, or they would come back where they were.
         if (auto* owner = dynamic_cast<te::AudioTrack*>(track))
@@ -6928,8 +6917,8 @@ te::MidiClip* ProjectController::createAliasClip(te::MidiClip& source, double st
     }
 
     const auto start = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, startBeat)));
-    const auto end = start + source.getPosition().getLength();
-    auto alias = track->insertMIDIClip(source.getName() + " Alias", { start, end }, nullptr);
+    const auto end = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, startBeat)) + source.getLengthInBeats());
+    auto alias = track->insertMIDIClip(source.getName(), { start, end }, nullptr);
 
     if (alias == nullptr)
         return nullptr;

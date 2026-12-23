@@ -2,6 +2,7 @@
 #include "engine/AutomationController.h"
 
 #include "engine/TempoGrid.h"
+#include "engine/RegionController.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -22,19 +23,6 @@ BeatPosition toBeat(double beats) noexcept
 }
 
 /** True when the clip should follow the beat grid instead of absolute time. */
-bool clipFollowsBeats(te::Clip& clip)
-{
-    if (clip.getSyncType() == te::Clip::syncAbsolute)
-        return false;
-
-    // Audio keeps absolute time unless the auto tempo (follow tempo) flag is set.
-    if (auto* audio = dynamic_cast<te::AudioClipBase*>(&clip))
-        return audio->getAutoTempo();
-
-    // MIDI, step, marker and other musical items follow the beat grid.
-    return true;
-}
-
 juce::String tempoLabel(bool merged)
 {
     return merged ? juce::String("Change Tempo") : juce::String("Add Tempo Change");
@@ -331,7 +319,7 @@ TempoMapController::MusicalSnapshot TempoMapController::captureMusicalPositions(
             continue;
 
         for (auto* clip : clipTrack->getClips()) {
-            if (clip == nullptr || !clipFollowsBeats(*clip))
+            if (clip == nullptr || !RegionController::followsBeats(*clip))
                 continue;
 
             MusicalSnapshotEntry entry;
@@ -366,7 +354,7 @@ void TempoMapController::restoreMusicalPositions(const MusicalSnapshot& snapshot
 
     for (const auto& entry : snapshot.clips) {
         auto* clip = te::findClipForID(edit, entry.itemId);
-        if (clip == nullptr || !clipFollowsBeats(*clip))
+        if (clip == nullptr || !RegionController::followsBeats(*clip))
             continue;
 
         const auto newStart = tempoSequence.toTime(toBeat(entry.startBeat));

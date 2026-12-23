@@ -1,0 +1,121 @@
+diff --git a/modules/tracktion_engine/model/clips/tracktion_AudioClipBase.cpp b/modules/tracktion_engine/model/clips/tracktion_AudioClipBase.cpp
+index 7cd796b..4208290 100644
+--- a/modules/tracktion_engine/model/clips/tracktion_AudioClipBase.cpp
++++ b/modules/tracktion_engine/model/clips/tracktion_AudioClipBase.cpp
+@@ -987,8 +987,7 @@ void AudioClipBase::setNumberOfLoops (int num)
+ 
+     if (autoTempo)
+     {
+-        auto& ts = edit.tempoSequence;
+-        auto newStart = BeatPosition::fromBeats (pos.getOffset().inSeconds() * ts.getBeatsPerSecondAt (pos.getStart()));
++        auto newStart = toPosition (getOffsetInBeats());
+         setLoopRangeBeats ({ newStart, newStart + getLengthInBeats() });
+         setLength (pos.getLength() * num, true);
+     }
+@@ -1008,7 +1007,7 @@ void AudioClipBase::disableLooping()
+     if (autoTempo)
+     {
+         pos.time = pos.time.withEnd (getTimeOfRelativeBeat (loopLengthBeats));
+-        pos.offset = toDuration (getTimeOfRelativeBeat (toDuration (loopStartBeats.get())) - toDuration (pos.getStart()));
++        pos.offset = pos.getStart() - getTimeOfRelativeBeat (-toDuration (loopStartBeats.get()));
+     }
+     else
+     {
+diff --git a/modules/tracktion_engine/model/clips/tracktion_Clip.cpp b/modules/tracktion_engine/model/clips/tracktion_Clip.cpp
+index 680ff0e..b0f6968 100644
+--- a/modules/tracktion_engine/model/clips/tracktion_Clip.cpp
++++ b/modules/tracktion_engine/model/clips/tracktion_Clip.cpp
+@@ -34,8 +34,7 @@ public:
+ 
+     BeatDuration getOffsetInBeats() const
+     {
+-        return BeatDuration::fromBeats (TimeDuration (offset.get()).inSeconds()
+-                                        * tempoSequence.getBeatsPerSecondAt (start.get()).v);
++        return toBeats (start.get(), tempoSequence) - getContentStartBeat();
+     }
+ 
+     BeatPosition getContentStartBeat() const
+diff --git a/modules/tracktion_engine/model/clips/tracktion_ClipOwner.cpp b/modules/tracktion_engine/model/clips/tracktion_ClipOwner.cpp
+index f1c3469..7dcf7cf 100644
+--- a/modules/tracktion_engine/model/clips/tracktion_ClipOwner.cpp
++++ b/modules/tracktion_engine/model/clips/tracktion_ClipOwner.cpp
+@@ -895,9 +895,8 @@ Clip* split (Clip& clip, const TimePosition time)
+                 if (extra != 0)
+                 {
+                     auto newOffsetBeats = newClip->getOffsetInBeats() - (newClip->getLoopLengthBeats() * extra);
+-                    auto offset = TimeDuration::fromSeconds (newOffsetBeats.inBeats() / edit.tempoSequence.getBeatsPerSecondAt (newClip->getPosition().getStart()));
+ 
+-                    newClip->setOffset (offset);
++                    newClip->setOffset (newClip->getPosition().getStart() - newClip->getTimeOfRelativeBeat (-newOffsetBeats));
+                 }
+             }
+ 
+diff --git a/modules/tracktion_engine/model/clips/tracktion_MidiClip.cpp b/modules/tracktion_engine/model/clips/tracktion_MidiClip.cpp
+index 021d3e0..5ef9fbe 100644
+--- a/modules/tracktion_engine/model/clips/tracktion_MidiClip.cpp
++++ b/modules/tracktion_engine/model/clips/tracktion_MidiClip.cpp
+@@ -693,7 +693,7 @@ void MidiClip::setNumberOfLoops (int num)
+ 
+     auto& ts = edit.tempoSequence;
+     auto pos = getPosition();
+-    auto newStartBeat = BeatPosition::fromBeats (pos.getOffset().inSeconds() * ts.getBeatsPerSecondAt (pos.getStart()));
++    auto newStartBeat = toPosition (getOffsetInBeats());
+     setLoopRangeBeats ({ newStartBeat, newStartBeat + originalLength.get() });
+ 
+     auto endTime = ts.toTime (getStartBeat() + originalLength.get() * num);
+@@ -711,7 +711,7 @@ void MidiClip::disableLooping()
+         auto lengthB = getLoopLengthBeats();
+ 
+         pos.time = pos.time.withEnd (std::min (getTimeOfRelativeBeat (lengthB), pos.getEnd()));
+-        pos.offset = getTimeOfRelativeBeat (toDuration (offsetB)) - pos.getStart(); // TODO: is this correct? Needs testing..
++        pos.offset = pos.getStart() - getTimeOfRelativeBeat (-toDuration (offsetB));
+ 
+         setLoopRange ({});
+         setPosition (pos);
+diff --git a/modules/tracktion_engine/model/clips/tracktion_StepClip.cpp b/modules/tracktion_engine/model/clips/tracktion_StepClip.cpp
+index 241c5e8..e184d2b 100644
+--- a/modules/tracktion_engine/model/clips/tracktion_StepClip.cpp
++++ b/modules/tracktion_engine/model/clips/tracktion_StepClip.cpp
+@@ -742,7 +742,7 @@ void StepClip::setNumberOfLoops (int num)
+ 
+     auto& ts = edit.tempoSequence;
+     auto pos = getPosition();
+-    auto newStartBeat = BeatPosition::fromBeats (pos.getOffset().inSeconds() * ts.getBeatsPerSecondAt (pos.getStart()));
++    auto newStartBeat = toPosition (getOffsetInBeats());
+     setLoopRangeBeats ({ newStartBeat, newStartBeat + originalLength.get() });
+ 
+     auto endTime = ts.toTime (getStartBeat() + originalLength.get() * num);
+@@ -761,7 +761,7 @@ void StepClip::disableLooping()
+     auto lengthB = getLoopLengthBeats();
+ 
+     pos.time = pos.time.withEnd (std::min (getTimeOfRelativeBeat (lengthB), pos.getEnd()));
+-    pos.offset = getTimeOfRelativeBeat (toDuration (offsetB)) - pos.getStart(); // TODO: is this correct? Needs testing..
++    pos.offset = pos.getStart() - getTimeOfRelativeBeat (-toDuration (offsetB));
+ 
+     setLoopRange ({});
+     setPosition (pos);
+diff --git a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
+--- a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
+@@ -939,7 +939,7 @@ juce::Result mergeMidiClips (juce::Array<MidiClip*> clips, SelectionManager* sm)
+                     MidiList sourceList;
+                     sourceList.copyFrom (c->getSequenceLooped(), nullptr);
+ 
+-                    const auto offset = BeatDuration::fromBeats (c->getPosition().getOffset().inSeconds() * c->edit.tempoSequence.getBeatsPerSecondAt (c->getPosition().getStart(), true));
++                    const auto offset = c->getOffsetInBeats();
+ 
+                     sourceList.trimOutside (toPosition (offset), toPosition (offset + c->getLengthInBeats()), nullptr);
+                     sourceList.moveAllBeatPositions (c->getStartBeat() - startBeat - offset, nullptr);
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_TrackItem.cpp b/modules/tracktion_engine/model/tracks/tracktion_TrackItem.cpp
+index 73ac386..9de9980 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_TrackItem.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_TrackItem.cpp
+@@ -135,7 +135,7 @@ BeatRange TrackItem::getEditBeatRange() const        { return edit.tempoSequence
+ BeatPosition TrackItem::getStartBeat() const         { return edit.tempoSequence.toBeats (getPosition().getStart()); }
+ BeatPosition TrackItem::getContentStartBeat() const  { return edit.tempoSequence.toBeats (getPosition().getStartOfSource()); }
+ BeatDuration TrackItem::getLengthInBeats() const     { return getEndBeat() - getStartBeat(); }
+-BeatDuration TrackItem::getOffsetInBeats() const     { return BeatDuration::fromBeats (getPosition().getOffset().inSeconds() * edit.tempoSequence.getBeatsPerSecondAt (getPosition().getStart())); }
++BeatDuration TrackItem::getOffsetInBeats() const     { return getStartBeat() - getContentStartBeat(); } // also right with a tempo change in between
+ 
+ BeatPosition TrackItem::getEndBeat() const                              { return edit.tempoSequence.toBeats (getPosition().getEnd()); }
+ TimePosition TrackItem::getTimeOfRelativeBeat (BeatDuration b) const    { return edit.tempoSequence.toTime (getStartBeat() + b); }

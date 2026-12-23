@@ -239,6 +239,52 @@ void testJoinAndLoop(AudioSession& session, const std::function<void(const juce:
         check("With nothing after it a loop runs to the end of the song", nearBeat(endOf(*d), 18.0));
     }
 
+    // Notes keep their beats when they go to where the song is slower; a trimmed region too.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        TempoMapController tempo(*edit);
+        tempo.setTempoAtBeat(0.0, 120.0);
+        tempo.setTempoAtBeat(8.0, 60.0);
+        auto* track = controller.addMidiTrack("Keys");
+        auto* clip = addMidiClip(*edit, *track, 0.0, 8.0, false);
+        clip->getSequence().addNote(64, te::BeatPosition::fromBeats(7.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+        clip->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(2.0)), true, false); // two beats off its front
+
+        const auto place = [&](te::Clip* region) {
+            auto* midi = dynamic_cast<te::MidiClip*>(region);
+            if (midi == nullptr || midi->getSequence().getNumNotes() == 0)
+                return juce::String("none");
+            return juce::String(midi->getStartBeat().inBeats(), 2) + "+" + juce::String(midi->getLengthInBeats().inBeats(), 2) + " note "
+                   + juce::String(midi->getContentStartBeat().inBeats() + midi->getSequence().getNote(0)->getStartBeat().inBeats(), 2);
+        };
+        const auto pasted = [&] {
+            controller.copyClips({ clip });
+            const auto ids = controller.pasteClipsAtPlayhead(*track, 10.0);
+            return place(ids.empty() ? nullptr : te::findClipForID(*edit, ids.front()));
+        }();
+        const auto repeated = [&] {
+            const auto ids = controller.repeatClips({ clip });
+            return place(ids.empty() ? nullptr : te::findClipForID(*edit, ids.front()));
+        }();
+        const auto before = place(clip);
+        controller.moveClipByPolicy(*clip, 20.0);
+        const auto moved = place(clip);
+        controller.nudgeClips({ clip }, -18.0);
+        check("Regions keep their beats across a tempo change (" + before + ", " + pasted + ", " + repeated + ", " + moved + ")",
+              before == "2.00+6.00 note 7.00" && pasted == "10.00+6.00 note 15.00" && repeated == "8.00+6.00 note 13.00"
+                  && moved == "20.00+6.00 note 25.00" && place(clip) == before);
+
+        // What is heard follows the same rule as what is drawn: cut after the tempo change, the second half plays on.
+        auto* whole = addMidiClip(*edit, *track, 40.0, 12.0, false);
+        tempo.setTempoAtBeat(44.0, 180.0);
+        auto* rest = dynamic_cast<te::MidiClip*>(track->splitClip(*whole, edit->tempoSequence.toTime(te::BeatPosition::fromBeats(48.0))));
+        const double skipped = rest != nullptr ? rest->getOffsetInBeats().inBeats() : -1.0;
+        const double drawn = rest != nullptr ? rest->getContentStartBeat().inBeats() : -1.0;
+        check("A region cut after a tempo change plays what it shows (skips " + juce::String(skipped, 2) + ", starts at " + juce::String(drawn, 2) + ")",
+              std::abs(skipped - 8.0) < 0.001 && std::abs(drawn - 40.0) < 0.001);
+    }
+
     // Regions with a gap keep their place in the bar from a bar line on, and start at the playhead elsewhere.
     {
         auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
