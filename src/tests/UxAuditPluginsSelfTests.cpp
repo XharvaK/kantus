@@ -194,6 +194,16 @@ int runUxAuditPluginsSelfTests(AudioSession& session,
 
             report("UX audit plugins: Detect Slices reports how many slices it found",
                    view.getStatusTextForTests().startsWith("Found "));
+
+            qs->setSampleForTest(clicks, kAuditSampleRate, 60);
+            const bool oneSlice = qs->getDetectedSliceCount() == 1;
+            view.pressPlayModeForTests(1);
+            const bool stillOne = qs->getDetectedSliceCount() == 1;
+            view.pressPlayModeForTests(2);
+            report("UX audit plugins: choosing Slice finds the slices of a sound that has none yet",
+                   oneSlice && stillOne && qs->getDetectedSliceCount() == 2);
+            report("UX audit plugins: a button that is on does not look like one that is off",
+                   look.findColour(juce::TextButton::buttonOnColourId) != look.findColour(juce::TextButton::buttonColourId));
         }
     }
 

@@ -128,6 +128,7 @@ QuickSamplerPlugin::QuickSamplerPlugin(te::PluginCreationInfo info)
         voice = Voice {};
 
     const juce::String persistedPath = samplePathValue.get();
+    heldPath = persistedPath;
     if (persistedPath.isNotEmpty()) {
         // The stored text is kept as it is, so a relative path survives the load and the next save bundles it again.
         const juce::File sampleFile = resolveSamplePath(edit, persistedPath);
@@ -332,19 +333,17 @@ juce::String QuickSamplerPlugin::encodeSliceStarts(const SampleSnapshot& snapsho
     return text;
 }
 
-void QuickSamplerPlugin::publishSnapshot(std::shared_ptr<SampleSnapshot> snapshot)
+void QuickSamplerPlugin::publishSnapshot(std::shared_ptr<SampleSnapshot> snapshot, bool keepSlicesInState)
 {
     std::lock_guard<std::mutex> lock(sampleManageMutex);
 
     // The revision is monotonic, including across a null (missing) snapshot, so
     // the audio thread can never confuse a new sample with the one voices hold.
     const std::uint32_t nextRevision = sampleRevision.load(std::memory_order_acquire) + 1u;
-    if (snapshot != nullptr) {
+    if (snapshot != nullptr)
         snapshot->revision = nextRevision;
-        slicesValue = encodeSliceStarts(*snapshot);
-    } else {
-        slicesValue = juce::String {};
-    }
+    if (keepSlicesInState)
+        slicesValue = snapshot != nullptr ? encodeSliceStarts(*snapshot) : juce::String {};
 
     if (ownedSnapshot != nullptr)
         retiredSnapshots.push_back(std::move(ownedSnapshot));
@@ -389,6 +388,7 @@ bool QuickSamplerPlugin::markSampleMissing(const juce::File& file, const juce::S
         setStoredSamplePath(storedText);
     else
         samplePathValue = file.getFullPathName();
+    heldPath = samplePathValue.get();
     state.setProperty(kSampleMissingProp, true, nullptr);
     changed();
     return false;
@@ -409,6 +409,7 @@ bool QuickSamplerPlugin::loadSampleInternal(const juce::File& file, const juce::
         setStoredSamplePath(storedText);
     else
         samplePathValue = file.getFullPathName();
+    heldPath = samplePathValue.get();
 
     std::shared_ptr<SampleBuffer> buffer;
     if (!decodeFileToBuffer(file, buffer))
@@ -593,7 +594,52 @@ juce::File QuickSamplerPlugin::resolveSamplePath(const te::Edit& edit, const juc
 void QuickSamplerPlugin::setStoredSamplePath(const juce::String& storedPath)
 {
     // No undo step: this follows a load, a restore or a bundle save, not a user edit.
+    const bool isTheHeldSound = state[kSamplePathProp].toString() == heldPath;
+    if (isTheHeldSound)
+        heldPath = storedPath;
     state.setProperty(kSamplePathProp, storedPath, nullptr);
+}
+
+void QuickSamplerPlugin::followState()
+{
+    const juce::String path = state[kSamplePathProp].toString();
+    const juce::String slices = state[kSlicesProp].toString();
+
+    const auto withSlices = [&](std::shared_ptr<SampleSnapshot> snapshot) {
+        std::array<int, kMaxSlices> starts {};
+        if (const int count = parseSliceStarts(slices, *snapshot->buffer, starts); count > 0) {
+            snapshot->sliceStarts = starts;
+            snapshot->sliceCount = count;
+        }
+        return snapshot;
+    };
+
+    if (path == heldPath) {
+        std::shared_ptr<SampleSnapshot> current;
+        {
+            std::lock_guard<std::mutex> lock(sampleManageMutex);
+            current = ownedSnapshot;
+        }
+        if (current != nullptr && current->buffer != nullptr && slices.isNotEmpty() && slices != encodeSliceStarts(*current))
+            publishSnapshot(withSlices(std::make_shared<SampleSnapshot>(*current)), false);
+        return;
+    }
+
+    // A sound that is still being read for the path before this one is not wanted any more.
+    asyncLoadState->requestId.fetch_add(1u, std::memory_order_acq_rel);
+    asyncLoadState->loading.store(false, std::memory_order_release);
+    asyncLoadState->done.signal();
+
+    heldPath = path;
+    std::shared_ptr<SampleBuffer> buffer;
+    const auto file = resolveSamplePath(edit, path);
+    const bool found = file.existsAsFile() && decodeFileToBuffer(file, buffer);
+    publishSnapshot(found ? withSlices(makeSingleSliceSnapshot(std::move(buffer))) : nullptr, false);
+
+    const bool missing = path.isNotEmpty() && ! found;
+    sampleMissingFlag.store(missing, std::memory_order_release);
+    state.setProperty(kSampleMissingProp, missing, nullptr);
+    changed();
 }
 
 void QuickSamplerPlugin::clearSample()
@@ -601,6 +647,7 @@ void QuickSamplerPlugin::clearSample()
     publishSnapshot(nullptr);
 
     samplePathValue = juce::String {};
+    heldPath = {};
     sampleMissingFlag.store(false, std::memory_order_release);
     state.setProperty(kSampleMissingProp, false, nullptr);
     changed();
@@ -630,6 +677,7 @@ void QuickSamplerPlugin::setSampleForTest(const juce::AudioBuffer<float>& buffer
     publishSnapshot(makeSingleSliceSnapshot(std::move(sample)));
 
     samplePathValue = juce::String {};
+    heldPath = {};
     sampleMissingFlag.store(false, std::memory_order_release);
     state.setProperty(kSampleMissingProp, false, nullptr);
 
@@ -965,6 +1013,7 @@ void QuickSamplerPlugin::restorePluginStateFromValueTree(const juce::ValueTree& 
 
     const juce::String path = samplePathValue.get();
     if (path.isEmpty()) {
+        heldPath = {};
         publishSnapshot(nullptr);
         sampleMissingFlag.store(false, std::memory_order_release);
         state.setProperty(kSampleMissingProp, false, nullptr);
@@ -977,7 +1026,7 @@ void QuickSamplerPlugin::restorePluginStateFromValueTree(const juce::ValueTree& 
         return;
     }
 
-    const bool sameSampleLoaded = hasSample() && getSamplePath() == path;
+    const bool sameSampleLoaded = hasSample() && heldPath == path;
     if (!sameSampleLoaded || slicesValue.get().isEmpty())
         loadSampleInternal(sampleFile, slicesValue.get(), path);
     else
@@ -989,6 +1038,18 @@ void QuickSamplerPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const j
     if (tree == state && property == kPlayModeProp) {
         const int mode = static_cast<int>(state.getProperty(kPlayModeProp, 0));
         playModeAtomic.store(juce::jlimit(0, 2, mode), std::memory_order_release);
+    }
+
+    // One Undo step changes several of these, so the sound follows once they are all there.
+    if (tree == state && (property == kSamplePathProp || property == kSlicesProp) && ! followPending
+        && juce::MessageManager::existsAndIsCurrentThread()) {
+        followPending = true;
+        juce::MessageManager::callAsync([this, alive = aliveToken] {
+            if (! alive->load(std::memory_order_acquire))
+                return;
+            followPending = false;
+            followState();
+        });
     }
 
     te::Plugin::valueTreePropertyChanged(tree, property);

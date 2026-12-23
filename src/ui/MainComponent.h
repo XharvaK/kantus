@@ -58,6 +58,7 @@ class AurisWork;
 class HearBeforeVeil;
 class AurisCard;
 class LoopbackServer;
+class QuickSamplerPlugin;
 class RegionInspectorComponent;
 class KnobReadout;
 class NoticeBanner;
@@ -733,6 +734,10 @@ private:
     void openFirstRecording(const juce::File& original, const juce::File& importFile, std::optional<juce::Point<int>> droppedAt);
     /** Imports files and says what could not be imported. Without a drop point they land at the playhead. */
     void importFiles(const juce::StringArray& files, std::optional<juce::Point<int>> droppedAt);
+    /** The Quick Sampler a sound dropped here is meant for: on its strip or its track's header, and
+        anywhere in its lane while it has no sound yet. */
+    QuickSamplerPlugin* findSamplerAt(juce::Point<int> pos);
+    void loadDroppedSample(QuickSamplerPlugin& sampler, const juce::File& file);
     /** File > Import Audio or MIDI: a file chooser, then importFiles at the playhead. */
     void importFilesInteractive();
     /** Puts the cursor in the ask line. */

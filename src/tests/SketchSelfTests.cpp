@@ -1,5 +1,6 @@
 #include "tests/SketchSelfTests.h"
 
+#include "dsp/QuickSamplerPlugin.h"
 #include "dsp/SketchPreviewRender.h"
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
@@ -2062,6 +2063,57 @@ void runSketchSelfTests(AudioSession& session, const CheckFn& check)
         check("S3-8 a first recording takes the empty track that is there", drop(true, "idea one", memo, 48000.0, true, "Audio 1"));
         check("S3-8 without a track the first recording makes one with its own name", drop(false, "idea two", memo, 48000.0, true, "idea two"));
         check("S3-8 a long first recording lands on a track and opens nothing", drop(false, "whole song", longAudio, 8000.0, false, "whole song"));
+    }
+
+    // A sound dropped on a Quick Sampler goes into it, not into the song.
+    {
+        AudioSession testSession(false);
+        testSession.getProjectController().resetToEmptyProject(testSession.getPluginHostManager(), ProjectController::FirstTracks::none);
+        const auto first = tempDir.dir.getChildFile("first sound.wav"), second = tempDir.dir.getChildFile("second sound.wav");
+        juce::AudioBuffer<float> longer(1, 90000);
+        for (int i = 0; i < longer.getNumSamples(); ++i)
+            longer.setSample(0, i, 0.3f * std::sin(static_cast<float>(i) * 0.05f));
+        juce::AudioBuffer<float> shorter(longer.getArrayOfWritePointers(), 1, 30000);
+        const bool wrote = writeWavFile(first, shorter, 48000.0) && writeWavFile(second, longer, 48000.0);
+        MainComponent mainView(testSession);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1600, 1000);
+        auto& edit = testSession.getEdit();
+        mainView.getCommandRegistry().invoke("kantus.track.newQuickSampler");
+        const auto tracks = te::getAudioTracks(edit);
+        auto* sampler = tracks.isEmpty() ? nullptr : tracks.getLast()->pluginList.findFirstPluginOfType<QuickSamplerPlugin>();
+        auto* arrange = mainView.getArrangeViewForTest();
+        bool loaded = false, headerLoads = false, laneMakesTrack = false, undone = false;
+
+        if (wrote && sampler != nullptr && arrange != nullptr) {
+            const auto lane = arrange->getTrackLaneBounds(tracks.size() - 1).translated(arrange->getX(), arrange->getY());
+            // The file it names, and that file's sound: the two sounds have different lengths.
+            const auto holds = [&](const juce::File& file) {
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(60);
+                const auto* sound = sampler->getLoadedSampleBuffer();
+                return sound != nullptr && sampler->getSamplePath() == file.getFullPathName()
+                       && (sound->getNumSamples() > 60000) == (file == second);
+            };
+            mainView.filesDropped({ first.getFullPathName() }, lane.getCentreX(), lane.getCentreY());
+            loaded = holds(first) && te::getAudioTracks(edit).size() == tracks.size()
+                     && mainView.getHumToBandDialogForTest() == nullptr;
+            mainView.filesDropped({ second.getFullPathName() }, lane.getX() - 60, lane.getCentreY());
+            headerLoads = holds(second) && te::getAudioTracks(edit).size() == tracks.size();
+            undone = edit.getUndoManager().getUndoDescription() == "Load Sample";
+            edit.undo();
+            undone = undone && holds(first);
+            edit.redo();
+            undone = undone && holds(second);
+            edit.undo();
+            undone = undone && holds(first);
+            mainView.filesDropped({ second.getFullPathName() }, lane.getCentreX(), lane.getCentreY());
+            laneMakesTrack = holds(first) && te::getAudioTracks(edit).size() == tracks.size() + 1;
+        }
+
+        check("Quick Sampler: a sound dropped on its empty track goes into it", loaded);
+        check("Quick Sampler: a sound dropped on its track's header replaces the one it has, and Undo brings that back",
+              headerLoads && undone);
+        check("Quick Sampler: with a sound in it, a file dropped in its lane is a recording for the song", laneMakesTrack);
     }
 
     // S3-9 a file dropped on a song offers Song Sketch

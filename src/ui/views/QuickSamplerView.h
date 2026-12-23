@@ -58,6 +58,11 @@ public:
         if (detectButton.onClick)
             detectButton.onClick();
     }
+    void pressPlayModeForTests(int mode)
+    {
+        if (auto& button = modeButtons[static_cast<std::size_t>(mode)]; button.onClick)
+            button.onClick();
+    }
 
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
     void fileDragEnter(const juce::StringArray& files, int x, int y) override;
@@ -91,6 +96,7 @@ private:
     void chooseSampleFile();
     void showStatus(const juce::String& text, bool isError);
     void showLoadResult(bool loaded, const juce::File& file);
+    void findSlices(QuickSamplerPlugin& sampler);
 
     te::AutomatableParameter* findParameter(const juce::String& paramId) const;
     void setParamCellBounds(int index, juce::Rectangle<int> cell);
@@ -121,9 +127,9 @@ private:
         ParamControl { "release", "Release",
                        "Fade-out time in milliseconds, from 5 to 500 ms, after the key is released. Classic mode only." },
         ParamControl { "loopStart", "Loop Start",
-                       "Loop start point in samples. Used by Loop and Ping-Pong in Classic mode." },
+                       "Where the loop starts. Used by Loop and Ping-Pong in Classic mode." },
         ParamControl { "loopEnd", "Loop End",
-                       "Loop end point in samples. Used by Loop and Ping-Pong in Classic mode." },
+                       "Where the loop ends. Used by Loop and Ping-Pong in Classic mode." },
         ParamControl { "sliceCount", "Slice Count",
                        "Number of slices in use, from 1 to 64. Detect Slices sets it from the transients it finds." }
     };

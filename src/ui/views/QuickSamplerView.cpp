@@ -66,11 +66,7 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
             if (auto* undoManager = p->getUndoManager())
                 undoManager->beginNewTransaction("Detect Slices");
 
-            const int count = p->detectTransients();
-            showStatus("Found " + juce::String(count) + (count == 1 ? " slice." : " slices."), false);
-            syncFromPlugin();
-            rebuildWaveformCache();
-            repaint();
+            findSlices(*p);
         }
     };
     addAndMakeVisible(detectButton);
@@ -88,6 +84,9 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
                 if (auto* undoManager = p->getUndoManager())
                     undoManager->beginNewTransaction("Change Play Mode");
                 p->setPlayMode(i);
+                // A whole sound as one slice is no use, so the slices are found along with the mode.
+                if (i == static_cast<int>(QuickSamplerPlugin::PlayMode::slice) && p->hasSample() && p->getDetectedSliceCount() <= 1)
+                    findSlices(*p);
             }
             if (syncFromPlugin())
                 repaint();
@@ -134,6 +133,15 @@ te::AutomatableParameter* QuickSamplerView::findParameter(const juce::String& pa
         return p->getAutomatableParameterByID(paramId).get();
 
     return nullptr;
+}
+
+void QuickSamplerView::findSlices(QuickSamplerPlugin& sampler)
+{
+    const int count = sampler.detectTransients();
+    showStatus("Found " + juce::String(count) + (count == 1 ? " slice." : " slices."), false);
+    syncFromPlugin();
+    rebuildWaveformCache();
+    repaint();
 }
 
 void QuickSamplerView::configureControls()
@@ -249,6 +257,19 @@ bool QuickSamplerView::syncFromPlugin()
     const int loopMode = p->getLoopMode();
     for (int i = 0; i < static_cast<int>(loopButtons.size()); ++i)
         loopButtons[static_cast<std::size_t>(i)].setToggleState(loopMode == i, juce::dontSendNotification);
+
+    // Only Classic loops and only Slice has slices, so the other modes' controls rest.
+    const bool loops = playMode == static_cast<int>(QuickSamplerPlugin::PlayMode::classic);
+    for (auto& button : loopButtons)
+        button.setEnabled(loops);
+    for (auto& control : paramControls) {
+        if (control.paramId == "loopStart" || control.paramId == "loopEnd")
+            control.slider.setEnabled(loops && loopMode != 0);
+        else if (control.paramId == "release")
+            control.slider.setEnabled(loops);
+        else if (control.paramId == "sliceCount")
+            control.slider.setEnabled(playMode == static_cast<int>(QuickSamplerPlugin::PlayMode::slice));
+    }
 
     const auto* buffer = p->getLoadedSampleBuffer();
     const int numFrames = buffer != nullptr ? buffer->getNumSamples() : 0;
@@ -567,7 +588,10 @@ juce::String QuickSamplerView::sliceReadoutText() const
     if (p == nullptr)
         return {};
 
-    return "Slices " + juce::String(p->getActiveSliceCount()) + " of " + juce::String(p->getDetectedSliceCount());
+    if (p->getDetectedSliceCount() <= 1)
+        return {};
+
+    return juce::String(p->getActiveSliceCount()) + " of " + juce::String(p->getDetectedSliceCount()) + " slices";
 }
 
 juce::StringArray QuickSamplerView::getVisibleStringsForTests()
@@ -598,8 +622,8 @@ void QuickSamplerView::paintHeader(juce::Graphics& g)
     const auto& theme = laf.theme();
     auto* p = pluginRef.get();
 
-    juce::String name = "No sample";
-    juce::String info = "Drop a WAV, AIFF, AIFC, FLAC or MP3 file here";
+    juce::String name = "No sound yet";
+    juce::String info = "WAV, AIFF, FLAC or MP3";
     juce::Colour nameColour = NormaLookAndFeel::colour(theme.text_primary);
     juce::Colour infoColour = NormaLookAndFeel::colour(theme.text_tertiary);
 
@@ -618,9 +642,10 @@ void QuickSamplerView::paintHeader(juce::Graphics& g)
             const double rate = p->getLoadedSampleRate();
             const double seconds = rate > 0.0 ? static_cast<double>(numFrames) / rate : 0.0;
 
-            info = juce::String(seconds, 2) + " s  |  "
-                   + juce::String(rate / 1000.0, 1) + " kHz  |  "
-                   + juce::String(p->getDetectedSliceCount()) + " slices";
+            const juce::String dot = juce::String::fromUTF8(" \xc2\xb7 ");
+            info = juce::String(seconds, 2) + " s" + dot + juce::String(rate / 1000.0, 1) + " kHz";
+            if (p->getDetectedSliceCount() > 1)
+                info << dot << p->getDetectedSliceCount() << " slices";
         }
     } else {
         name = "Sampler unavailable";
@@ -661,7 +686,7 @@ void QuickSamplerView::paintWaveform(juce::Graphics& g)
         g.setFont(laf.makeFont(norma::core::text::body));
         g.setColour(NormaLookAndFeel::colour(p->isSampleMissing() ? theme.status_failed
                                                                   : theme.text_tertiary));
-        g.drawText(p->isSampleMissing() ? "No audio loaded" : "Drop an audio file here",
+        g.drawText(p->isSampleMissing() ? "No audio loaded" : "Drop a sound here",
                    plot,
                    juce::Justification::centred,
                    false);
@@ -737,12 +762,22 @@ void QuickSamplerView::paintParameterCell(juce::Graphics& g, const ParamControl&
     const auto& theme = laf.theme();
 
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+    const bool rests = ! control.slider.isEnabled();
+    g.setColour(NormaLookAndFeel::colour(rests ? theme.text_disabled : theme.text_tertiary));
     g.drawText(control.label, control.textBounds, juce::Justification::centredLeft, false);
 
     if (auto* parameter = findParameter(control.paramId)) {
-        g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
-        g.drawText(parameter->getCurrentValueAsString(),
+        g.setColour(NormaLookAndFeel::colour(rests ? theme.text_disabled : theme.text_secondary));
+        auto text = parameter->getCurrentValueAsString();
+        // The loop points are kept in samples, which say nothing to a person.
+        if (control.paramId == "loopStart" || control.paramId == "loopEnd") {
+            auto* p = pluginRef.get();
+            const double rate = p != nullptr && p->hasSample() ? p->getLoadedSampleRate() : 0.0;
+            text = rate > 0.0 ? juce::String(static_cast<double>(parameter->getCurrentValue()) / rate, 3) + " s"
+                              : juce::String::fromUTF8("\xe2\x80\x93");
+        }
+
+        g.drawText(text,
                    control.textBounds,
                    juce::Justification::centredRight,
                    false);

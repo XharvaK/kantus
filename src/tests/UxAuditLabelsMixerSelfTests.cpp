@@ -326,11 +326,19 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         auto* sampler = dynamic_cast<QuickSamplerPlugin*>(samplerPtr.get());
         bool ok = (sampler != nullptr);
         if (ok) {
+            juce::AudioBuffer<float> clicks(2, 48000);
+            clicks.clear();
+            for (const int at : { 10000, 30000 })
+                for (int channel = 0; channel < 2; ++channel)
+                    clicks.setSample(channel, at, 1.0f);
+            sampler->setSampleForTest(clicks, 48000.0, 60);
+            sampler->detectTransients();
+
             QuickSamplerView view(*sampler, laf);
             view.setSize(720, 432);
             // Captions are words: none is a two-letter code such as "st" or "ct" or an "A / D" pair
             const auto strings = view.getVisibleStringsForTests();
-            ok = !strings.isEmpty() && anyStringContains(strings, "Slices ") && !anyStringContains(strings, " / ");
+            ok = !strings.isEmpty() && anyStringContains(strings, "2 of 2 slices") && !anyStringContains(strings, " / ");
             for (const auto& text : strings) {
                 if (text.length() == 2 && text.containsOnly("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")) {
                     ok = false;

@@ -3420,12 +3420,15 @@ void MainComponent::setupCommands()
         auto* track = session.getProjectController().addMidiTrack(
             "Sampler " + juce::String(te::getAudioTracks(edit).size() + 1));
 
-        if (track != nullptr)
-            session.getPluginHostManager().insertBuiltInOnTrack(
-                *track, QuickSamplerPlugin::xmlTypeName, 0);
+        const auto sampler = track != nullptr ? session.getPluginHostManager().insertBuiltInOnTrack(
+                                                    *track, QuickSamplerPlugin::xmlTypeName, 0)
+                                              : nullptr;
 
         selectNewTrack(track);
         refreshAfterCommand();
+        // It makes no sound until it has one to play.
+        if (sampler != nullptr && ! headlessDialogMode)
+            openPluginEditor(*sampler);
     });
     bind("kantus.track.newAuxBus", [this, selectNewTrack] {
         auto& edit = session.getEdit();
@@ -11317,9 +11320,54 @@ void MainComponent::importFilesInteractive()
         });
 }
 
+QuickSamplerPlugin* MainComponent::findSamplerAt(juce::Point<int> pos)
+{
+    const auto samplerOf = [](te::Track* track) {
+        return track != nullptr ? track->pluginList.findFirstPluginOfType<QuickSamplerPlugin>() : nullptr;
+    };
+
+    for (auto* under = getComponentAt(pos); under != nullptr; under = under->getParentComponent())
+        if (auto* strip = dynamic_cast<ChannelStripComponent*>(under))
+            return samplerOf(strip->getTrack());
+
+    if (arrangeView == nullptr || ! arrangeBounds.contains(pos))
+        return nullptr;
+
+    const auto local = arrangeView->getLocalPoint(this, pos);
+    auto* sampler = samplerOf(arrangeView->getTrackAt(local));
+    const bool onHeader = local.x < arrangeView->getTimelineCanvasBounds().getX();
+    return sampler != nullptr && (onHeader || ! sampler->hasSample()) ? sampler : nullptr;
+}
+
+void MainComponent::loadDroppedSample(QuickSamplerPlugin& sampler, const juce::File& original)
+{
+    juce::String problem;
+    const auto sound = SongSketch::convertForImport(session, original, &problem);
+
+    undo::beginTransaction(session.getEdit(), "Load Sample");
+    if (! sound.existsAsFile() || ! sampler.loadSampleFile(sound)) {
+        showNotice(problem.isNotEmpty() ? problem : "Could not load " + original.getFileName() + ".");
+        return;
+    }
+
+    undo::sealOpenTransaction(session.getEdit());
+    refreshAfterCommand();
+    if (! headlessDialogMode)
+        openPluginEditor(sampler);
+}
+
 void MainComponent::importFiles(const juce::StringArray& given, std::optional<juce::Point<int>> droppedAt)
 {
     auto files = given;
+
+    // A sound dropped on a Quick Sampler is for the sampler to play.
+    if (files.size() == 1 && droppedAt.has_value()
+        && ArrangeTimelineComponent::isSupportedAudioDropExtension(juce::File(files[0]).getFileExtension())
+        && juce::File(files[0]).existsAsFile())
+        if (auto* sampler = findSamplerAt(*droppedAt)) {
+            loadDroppedSample(*sampler, juce::File(files[0]));
+            return;
+        }
 
     // One short recording in an empty song is an idea to build on, so Kantus offers to make the song
     // from it. Anything longer is a finished recording and only lands on a track.

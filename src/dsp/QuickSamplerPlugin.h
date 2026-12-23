@@ -217,7 +217,10 @@ private:
                          const SampleBuffer& buffer,
                          std::array<int, kMaxSlices>& starts) const;
     juce::String encodeSliceStarts(const SampleSnapshot& snapshot) const;
-    void publishSnapshot(std::shared_ptr<SampleSnapshot> snapshot);
+    void publishSnapshot(std::shared_ptr<SampleSnapshot> snapshot, bool keepSlicesInState = true);
+    /** Undo and Redo change the stored path and slices behind the sound that is loaded. This brings
+        the sound after them, without writing anything Undo would see. */
+    void followState();
     void reclaimRetiredSnapshotsLocked();
     void scheduleRetiredSnapshotReclaim();
 
@@ -267,6 +270,8 @@ private:
     // Persistent state
     juce::CachedValue<juce::String> samplePathValue;
     juce::CachedValue<juce::String> slicesValue;
+    juce::String heldPath; ///< the stored path whose sound is loaded, on its way or missing
+    bool followPending = false;
     juce::CachedValue<int> rootNoteValue;
     juce::CachedValue<float> tuneValue;
     juce::CachedValue<float> gainValue;

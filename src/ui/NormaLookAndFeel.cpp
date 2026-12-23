@@ -172,9 +172,9 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     setColour(juce::DocumentWindow::backgroundColourId, colour(themeColors.surface_chrome));
     setColour(juce::Label::textColourId, colour(themeColors.text_primary));
     setColour(juce::TextButton::buttonColourId, colour(themeColors.surface_raised));
-    setColour(juce::TextButton::buttonOnColourId, colour(themeColors.surface_raised));
+    setColour(juce::TextButton::buttonOnColourId, colour(themeColors.accent_fill));
     setColour(juce::TextButton::textColourOffId, colour(themeColors.text_secondary));
-    setColour(juce::TextButton::textColourOnId, colour(themeColors.text_primary));
+    setColour(juce::TextButton::textColourOnId, colour(themeColors.accent_onFill));
     setColour(juce::ToggleButton::textColourId, colour(themeColors.text_secondary));
     setColour(juce::ToggleButton::tickColourId, colour(themeColors.accent_text));
     setColour(juce::ToggleButton::tickDisabledColourId, colour(themeColors.text_disabled));
