@@ -146,15 +146,16 @@ private:
     juce::Random& random;
 };
 
-/** Where two states of the song differ first, or nothing. Playback and the window's own notes about
-    itself are not the song. */
-juce::String differenceBetween(const juce::ValueTree& a, const juce::ValueTree& b, const juce::String& path)
+/** Where two states of the song differ. Playback and the window's own notes about itself are not the song. */
+void findDifferences(const juce::ValueTree& a, const juce::ValueTree& b, const juce::String& path, juce::StringArray& found)
 {
     static const juce::StringArray notTheSong { "TRANSPORT", "VIEWSTATE" };
-    static const juce::StringArray notASetting { "lastSignificantChange", "kantusShowGlobalTracks" }; // a clock, and what the window shows
+    static const juce::StringArray notASetting { "lastSignificantChange", "kantusShowGlobalTracks", "projectID", "alwaysUseRelativePaths",
+        // the engine's second note of a fader under a curve, made only where the curve is away from it at that moment
+        "parameters" }; // the others: a clock, what the window shows, and what a file has for itself
     const bool isChord = a.getType().toString() == "PROGRESSIONITEM"; // the engine fills in its name when it is first read
     if (notTheSong.contains(a.getType().toString()))
-        return {};
+        return;
 
     const auto here = path + "/" + a.getType().toString() + (a.hasProperty("name") ? "(" + a["name"].toString() + ")" : juce::String());
     juce::StringArray names;
@@ -174,7 +175,7 @@ juce::String differenceBetween(const juce::ValueTree& a, const juce::ValueTree& 
             continue; // not stored and stored as off are the same
         if (numbers && std::abs(was.toString().getDoubleValue() - is.toString().getDoubleValue()) < 1.0e-6)
             continue;
-        return here + "@" + name + ": \"" + was.toString().substring(0, 60) + "\" became \"" + is.toString().substring(0, 60) + "\"";
+        found.add(here + "@" + name + ": \"" + was.toString().substring(0, 60) + "\" became \"" + is.toString().substring(0, 60) + "\"");
     }
 
     // Kantus places the players' own plugins and gives tracks their inputs by itself, outside the history.
@@ -193,12 +194,43 @@ juce::String differenceBetween(const juce::ValueTree& a, const juce::ValueTree& 
     };
     const auto [typesA, inA] = childrenOf(a);
     const auto [typesB, inB] = childrenOf(b);
-    if (typesA != typesB)
-        return here + ": [" + typesA.joinIntoString(" ") + "] became [" + typesB.joinIntoString(" ") + "]";
+    if (typesA != typesB) {
+        // Only from where they part.
+        int same = 0;
+        while (same < juce::jmin(typesA.size(), typesB.size()) && typesA[same] == typesB[same])
+            ++same;
+        const auto rest = [same](const juce::StringArray& types) { return types.joinIntoString(" ", juce::jmax(0, same - 1)); };
+        found.add(here + ": [" + rest(typesA) + "] became [" + rest(typesB) + "]");
+        return;
+    }
     for (std::size_t i = 0; i < inA.size(); ++i)
-        if (const auto found = differenceBetween(inA[i], inB[i], here); found.isNotEmpty())
-            return found;
-    return {};
+        findDifferences(inA[i], inB[i], here, found);
+}
+
+/** A copy whose lists stand in a fixed order: opening a song puts its tracks after its lists and a
+    track's regions before its plugins, by time. Tracks and plugins stay in theirs, because it counts. */
+juce::ValueTree inOrder(const juce::ValueTree& tree)
+{
+    auto copy = juce::ValueTree(tree.getType());
+    copy.copyPropertiesFrom(tree, nullptr);
+    std::vector<juce::ValueTree> children(tree.begin(), tree.end());
+    const auto place = [](const juce::ValueTree& t) {
+        const bool counts = te::TrackList::isTrack(t) || t.hasType(te::IDs::PLUGIN);
+        return counts ? t.getType().toString().fromLastOccurrenceOf("FOLDER", false, false)
+                      : "~" + t.getType().toString() + (te::Clip::isClipState(t) ? t["id"].toString().paddedLeft('0', 12) : juce::String());
+    };
+    std::stable_sort(children.begin(), children.end(), [&](const juce::ValueTree& x, const juce::ValueTree& y) { return place(x) < place(y); });
+    for (const auto& child : children)
+        copy.appendChild(inOrder(child), nullptr);
+    return copy;
+}
+
+/** The first of them, or nothing. */
+juce::String differenceBetween(const juce::ValueTree& a, const juce::ValueTree& b, const juce::String& path)
+{
+    juce::StringArray found;
+    findDifferences(a, b, path, found);
+    return found[0];
 }
 
 /** Which track goes where: "Keys to Room, Strings to Room". */
@@ -319,6 +351,30 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
             complain("redo sent tracks elsewhere: \"" + goesTo + "\" became \"" + now + "\"");
         ++result.undone;
     }
+
+    // Saved and opened again it is the same song.
+    const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("KantusMonkey_" + juce::Uuid().toString());
+    const auto bundle = folder.getChildFile("Song.kantus");
+    folder.createDirectory();
+    auto& project = session.getProjectController();
+    if (! project.saveProjectBundle(bundle)) {
+        result.problems.add("the song could not be saved");
+    } else {
+        const auto here = edit.state.createCopy();
+        const auto goes = outputsOf(edit);
+        if (const auto opened = project.loadProjectBundle(bundle); opened == nullptr) {
+            result.problems.add("the saved song could not be opened");
+        } else {
+            opened->flushState();
+            juce::StringArray differences;
+            findDifferences(inOrder(here), inOrder(opened->state), {}, differences);
+            for (int i = 0; i < juce::jmin(12, differences.size()); ++i)
+                result.problems.add("opened again, the song has other things in it: " + differences[i]);
+            if (const auto now = outputsOf(*opened); now != goes)
+                result.problems.add("opened again, tracks go elsewhere: \"" + goes + "\" became \"" + now + "\"");
+        }
+    }
+    folder.deleteRecursively();
     return result;
 }
 
