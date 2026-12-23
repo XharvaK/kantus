@@ -296,9 +296,7 @@ juce::File recordingFolderForEdit(te::Edit& edit, const juce::File& unsavedRoot)
     const auto editName = juce::File::createLegalFileName(edit.getName().trim());
     const auto root = unsavedRoot != juce::File{}
                           ? unsavedRoot
-                          : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                                .getChildFile("Kantus")
-                                .getChildFile("Unsaved Recordings");
+                          : AppPaths::documentsDir().getChildFile("Unsaved Recordings");
     return root.getChildFile(editName.isNotEmpty() ? editName : juce::String("Untitled"));
 }
 

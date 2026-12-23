@@ -7,6 +7,7 @@
 #include "dsp/StudioFilterPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AppPaths.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/LibraryManifest.h"
 #include "engine/PluginHostManager.h"
@@ -786,19 +787,20 @@ juce::File PatchLibrary::userPatchesRoot()
 {
     const juce::ScopedLock sl (userPatchRootLock());
 
-    if (testUserPatchRoot().isDirectory())
+    if (testUserPatchRoot() != juce::File {})
         return testUserPatchRoot();
 
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-        .getChildFile ("Kantus")
-        .getChildFile ("Patches")
-        .getChildFile ("User");
+    return AppPaths::documentsDir().getChildFile ("Patches").getChildFile ("User");
 }
 
 void PatchLibrary::setUserPatchesRootForTests (const juce::File& root)
 {
+    // A folder that isn't there yet is made. Ignored, it sent what a test saves to the user's own folder.
+    if (root != juce::File {})
+        root.createDirectory();
+
     const juce::ScopedLock sl (userPatchRootLock());
-    testUserPatchRoot() = root.isDirectory() ? root : juce::File();
+    testUserPatchRoot() = root;
 }
 
 const std::vector<ContentAlias>& PatchLibrary::contentAliases()
@@ -1384,6 +1386,14 @@ juce::String PatchLibrary::soundOnTrack (te::AudioTrack& track)
 {
     return track.state[kTrackSoundInstrumentProp].toString() == firstInstrumentId (track) ? track.state[kTrackSoundProp].toString()
                                                                                           : juce::String();
+}
+
+juce::String PatchLibrary::soundNameOnTrack (te::AudioTrack& track, const juce::File& samples)
+{
+    const auto id = soundOnTrack (track);
+    const auto* patch = id.isNotEmpty() ? shared().findPatch (id) : nullptr;
+    return patch != nullptr && patch->preferredKind == "sfz" && resolvePreferredInstrument (*patch) == samples ? patch->name
+                                                                                                              : juce::String();
 }
 
 void PatchLibrary::forgetSoundOnTrack (te::AudioTrack& track)

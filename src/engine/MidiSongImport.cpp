@@ -2,6 +2,7 @@
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AutomationController.h"
+#include "engine/GeneralMidi.h"
 #include "engine/MarkerController.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/PatchLibrary.h"
@@ -22,52 +23,6 @@ namespace {
 
 constexpr double kLastQuarter = 50000.0; // seven hours at 120: a file that says more is damaged
 constexpr int kDrumChannel = 10;
-
-/** The sounds of General MIDI, and the patch of Kantus's own that plays each. With a "~" the patch
-    is only a relative, used where the General MIDI bank isn't installed. */
-struct GmSound {
-    const char* name;
-    const char* patch;
-};
-
-const std::array<GmSound, 128>& gmSounds()
-{
-    static const std::array<GmSound, 128> all { {
-        { "Grand Piano", "ap.studio_grand" }, { "Bright Piano", "ap.bright_pop_piano" }, { "Electric Grand", "~ap.bright_pop_piano" }, { "Honky-Tonk Piano", "ap.upright_tack_piano" },
-        { "Electric Piano", "ep.classic_suitcase_rhodes" }, { "FM Electric Piano", "ep.fm_crystal_ep" }, { "Harpsichord", "~org.funky_clavinet" }, { "Clavinet", "org.funky_clavinet" },
-        { "Celesta", "~syn.fm_bell_lead" }, { "Glockenspiel", "~syn.fm_bell_lead" }, { "Music Box", "~syn.fm_bell_lead" }, { "Vibraphone", "~syn.fm_bell_lead" },
-        { "Marimba", "~syn.arp_glass_pluck" }, { "Xylophone", "~syn.arp_glass_pluck" }, { "Tubular Bells", "~syn.fm_bell_lead" }, { "Dulcimer", "~gtr.acoustic_steel_fingerpick" },
-        { "Organ", "org.gospel_b3_tonewheel" }, { "Percussive Organ", "org.jazz_percussive_organ" }, { "Rock Organ", "org.phased_soul_organ" }, { "Church Organ", "org.warm_cathedral_organ" },
-        { "Reed Organ", "~org.indie_combo_organ" }, { "Accordion", "~org.indie_combo_organ" }, { "Harmonica", "~org.indie_combo_organ" }, { "Bandoneon", "~org.indie_combo_organ" },
-        { "Nylon Guitar", "gtr.intimate_nylon_guitar" }, { "Steel Guitar", "gtr.acoustic_steel_fingerpick" }, { "Jazz Guitar", "gtr.warm_jazz_archtop" }, { "Clean Guitar", "gtr.clean_chorus_twin" },
-        { "Muted Guitar", "~gtr.indie_jangle_rhythm" }, { "Overdriven Guitar", "gtr.edge_of_breakup_crunch" }, { "Distorted Guitar", "gtr.lead_sustain_stack" }, { "Guitar Harmonics", "~gtr.dotted_eighth_ambient_clean" },
-        { "Upright Bass", "bass.warm_upright_acoustic" }, { "Fingered Bass", "bass.fingered_studio_p_bass" }, { "Picked Bass", "bass.picked_indie_rock_bass" }, { "Fretless Bass", "bass.fretless_chorus_bass" },
-        { "Slap Bass", "~bass.fingered_studio_p_bass" }, { "Slap Bass", "~bass.fingered_studio_p_bass" }, { "Synth Bass", "bass.funky_synth_boogie_bass" }, { "Round Synth Bass", "syn.sub_round_bass" },
-        { "Violin", "~str.intimate_chamber_strings" }, { "Viola", "~str.intimate_chamber_strings" }, { "Cello", "str.warm_cello_section" }, { "Double Bass", "~str.warm_cello_section" },
-        { "Tremolo Strings", "~str.studio_string_ensemble" }, { "Pizzicato Strings", "str.pizzicato_plucks" }, { "Harp", "~gtr.intimate_nylon_guitar" }, { "Timpani", "~str.pizzicato_plucks" },
-        { "Strings", "str.studio_string_ensemble" }, { "Slow Strings", "str.cinematic_swell_strings" }, { "Synth Strings", "str.hybrid_synth_strings" }, { "Synth Strings", "str.hybrid_synth_strings" },
-        { "Choir", "~syn.glass_pad" }, { "Voices", "~syn.glass_pad" }, { "Synth Voice", "~syn.glass_pad" }, { "Orchestra Hit", "~brass.eighties_synth_brass" },
-        { "Trumpet", "~brass.warm_flugelhorn" }, { "Trombone", "~brass.orchestral_french_horns" }, { "Tuba", "~brass.orchestral_french_horns" }, { "Muted Trumpet", "~brass.warm_flugelhorn" },
-        { "French Horns", "brass.orchestral_french_horns" }, { "Brass", "brass.soul_section_horns" }, { "Synth Brass", "brass.eighties_synth_brass" }, { "Synth Brass", "brass.eighties_synth_brass" },
-        { "Soprano Sax", "~brass.tenor_saxophone" }, { "Alto Sax", "~brass.tenor_saxophone" }, { "Tenor Sax", "brass.tenor_saxophone" }, { "Baritone Sax", "~brass.tenor_saxophone" },
-        { "Oboe", "~brass.mellow_concert_flute" }, { "English Horn", "~brass.mellow_concert_flute" }, { "Bassoon", "~brass.tenor_saxophone" }, { "Clarinet", "~brass.mellow_concert_flute" },
-        { "Piccolo", "~brass.mellow_concert_flute" }, { "Flute", "brass.mellow_concert_flute" }, { "Recorder", "~brass.mellow_concert_flute" }, { "Pan Flute", "~brass.mellow_concert_flute" },
-        { "Blown Bottle", "~brass.mellow_concert_flute" }, { "Shakuhachi", "~brass.mellow_concert_flute" }, { "Whistle", "~brass.mellow_concert_flute" }, { "Ocarina", "~brass.mellow_concert_flute" },
-        { "Synth Lead", "syn.mono_lead" }, { "Synth Lead", "syn.mono_lead" }, { "Soft Lead", "syn.soft_solo_lead" }, { "Soft Lead", "syn.soft_solo_lead" },
-        { "Synth Lead", "syn.retro_sync_lead" }, { "Voice Lead", "~syn.soft_solo_lead" }, { "Synth Lead", "syn.retro_sync_lead" }, { "Bass and Lead", "syn.mono_lead" },
-        { "Glass Pad", "syn.glass_pad" }, { "Warm Pad", "syn.analog_warm_pad" }, { "Synth Pad", "syn.juno_chorus_pad" }, { "Choir Pad", "~syn.glass_pad" },
-        { "Bowed Pad", "~syn.glass_pad" }, { "Metallic Pad", "~syn.glass_pad" }, { "Halo Pad", "~syn.cinematic_swell_pad" }, { "Sweeping Pad", "syn.cinematic_swell_pad" },
-        { "Rain", "~syn.glass_pad" }, { "Soundtrack", "~syn.cinematic_swell_pad" }, { "Crystal", "~syn.fm_bell_lead" }, { "Atmosphere", "~syn.glass_pad" },
-        { "Brightness", "~syn.glass_pad" }, { "Goblins", "~syn.cinematic_swell_pad" }, { "Echoes", "~syn.glass_pad" }, { "Sci-Fi", "~syn.cinematic_swell_pad" },
-        { "Sitar", "~gtr.acoustic_steel_fingerpick" }, { "Banjo", "~gtr.acoustic_steel_fingerpick" }, { "Shamisen", "~gtr.intimate_nylon_guitar" }, { "Koto", "~gtr.intimate_nylon_guitar" },
-        { "Kalimba", "~syn.arp_glass_pluck" }, { "Bagpipe", "~org.indie_combo_organ" }, { "Fiddle", "~str.intimate_chamber_strings" }, { "Shanai", "~brass.tenor_saxophone" },
-        { "Bells", "~syn.fm_bell_lead" }, { "Agogo", "~syn.arp_glass_pluck" }, { "Steel Drums", "~syn.arp_glass_pluck" }, { "Woodblock", "~syn.arp_glass_pluck" },
-        { "Taiko", "~str.pizzicato_plucks" }, { "Toms", "~str.pizzicato_plucks" }, { "Synth Drum", "~str.pizzicato_plucks" }, { "Reversed Cymbal", "~syn.cinematic_swell_pad" },
-        { "Fret Noise", "~gtr.acoustic_steel_fingerpick" }, { "Breath", "~brass.mellow_concert_flute" }, { "Seashore", "~syn.cinematic_swell_pad" }, { "Birds", "~brass.mellow_concert_flute" },
-        { "Telephone", "~syn.fm_bell_lead" }, { "Helicopter", "~syn.cinematic_swell_pad" }, { "Applause", "~syn.cinematic_swell_pad" }, { "Gunshot", "~str.pizzicato_plucks" },
-    } };
-    return all;
-}
 
 /** Quarter notes and the engine's beats, which are eighths in 6/8. */
 class Meters {
@@ -195,9 +150,9 @@ void giveSound(te::AudioTrack& track, const MidiFileSong::Part& part)
         return;
     }
 
-    const juce::String id = part.program < 0 ? "ep.classic_suitcase_rhodes" : gmSounds()[static_cast<std::size_t>(part.program)].patch;
-    const auto* patch = library.findPatch(id.trimCharactersAtStart("~"));
-    if (! id.startsWith("~") && patch != nullptr && isReady(*patch) && load(patch))
+    const auto [id, isClose] = GeneralMidi::patchFor(part.program < 0 ? 4 : part.program);
+    const auto* patch = library.findPatch(id);
+    if (isClose && patch != nullptr && isReady(*patch) && load(patch))
         return;
     if (part.program < 0 || ! giveGmSound(track, 0, part.program))
         load(patch);
@@ -358,11 +313,6 @@ juce::String spoken(double bpm)
 
 } // namespace
 
-juce::String MidiSongImport::instrumentName(int program)
-{
-    return juce::isPositiveAndBelow(program, 128) ? juce::String(gmSounds()[static_cast<std::size_t>(program)].name) : juce::String("Instrument");
-}
-
 std::optional<MidiFileSong> MidiFileSong::read(const juce::File& file, juce::String* error)
 {
     juce::FileInputStream input(file);
@@ -475,7 +425,7 @@ std::optional<MidiFileSong> MidiFileSong::read(const juce::File& file, juce::Str
         if (part.program < 0 && programs.count(channel) > 0)
             part.program = programs[channel];
         if (part.name.isEmpty())
-            part.name = part.drums ? "Drums" : part.program >= 0 ? MidiSongImport::instrumentName(part.program) : juce::String();
+            part.name = part.drums ? "Drums" : part.program >= 0 ? GeneralMidi::nameOf(part.program) : juce::String();
         std::stable_sort(part.volumes.begin(), part.volumes.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     }
 

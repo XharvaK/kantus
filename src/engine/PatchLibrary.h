@@ -297,6 +297,9 @@ public:
 
     /** The id of the sound a track got from here, or empty when it got another since. */
     static juce::String soundOnTrack(te::AudioTrack& track);
+    /** Its name, while the track plays the samples that belong to it; else empty. Several sounds can
+        share one set of samples, so the file doesn't tell. */
+    static juce::String soundNameOnTrack(te::AudioTrack& track, const juce::File& samples);
     /** Something else was loaded on the track, so the list stops marking the old sound. */
     static void forgetSoundOnTrack(te::AudioTrack& track);
 

@@ -5274,17 +5274,6 @@ juce::String ChannelStripComponent::patchDisplayNameForSfz(const juce::File& sfz
     return displayName;
 }
 
-juce::String ChannelStripComponent::soundName(te::AudioTrack& track, const juce::File& sfzFile) const
-{
-    // Several sounds can share one set of samples, so the track's own word comes first.
-    if (const auto id = PatchLibrary::soundOnTrack(track); id.isNotEmpty())
-        if (const auto* patch = PatchLibrary::shared().findPatch(id);
-            patch != nullptr && patch->preferredKind == "sfz" && PatchLibrary::resolvePreferredInstrument(*patch) == sfzFile)
-            return patch->name;
-
-    return patchDisplayNameForSfz(sfzFile);
-}
-
 juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
 {
     if (masterStrip)
@@ -5309,8 +5298,11 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
             if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(inst)) {
                 if (const auto preset = starter->getLoadedSf2PresetName(); preset.isNotEmpty())
                     return preset;
-                if (starter->isSfzLoaded())
-                    return soundName(*track, starter->getLoadedSfzFile());
+                if (starter->isSfzLoaded()) {
+                    const auto samples = starter->getLoadedSfzFile();
+                    const auto name = PatchLibrary::soundNameOnTrack(*track, samples);
+                    return name.isNotEmpty() ? name : patchDisplayNameForSfz(samples);
+                }
                 if (starter->isSfzMissing()) {
                     const juce::File missing(starter->getSfzPath());
                     return "Missing: " + missing.getFileName();

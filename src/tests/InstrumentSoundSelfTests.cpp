@@ -793,6 +793,22 @@ void runInstrumentSoundSelfTests(AudioSession& session,
         check("Sfz_AsyncRestoreRendersLikeSyncLoad",
               loaded && asyncHash == syncHash && syncHash != 0);
 
+        // Saved, or copied, before the bank is read: the copy still knows its sound.
+        StarterInstrumentPlugin::clearBankCacheForTest();
+        TestInstrument early(edit), later(edit);
+        bool kept = false;
+        if (early.valid() && later.valid()) {
+            const bool started = early->loadSfzFileAsync(sfz);
+            const bool still = early->isSfzLoadInProgress();
+            const auto saved = early->state.createCopy();
+            later->restorePluginStateFromValueTree(saved);
+            const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+            while ((early->isSfzLoadInProgress() || later->isSfzLoadInProgress()) && juce::Time::getMillisecondCounter() < deadline)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+            kept = started && still && later->isSfzLoaded() && later->getLoadedSfzFile() == sfz;
+        }
+        check("Sfz_ASongSavedWhileASoundLoadsKeepsTheSound", kept);
+
         folder.deleteRecursively();
     }
 

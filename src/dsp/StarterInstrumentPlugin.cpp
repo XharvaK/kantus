@@ -2510,7 +2510,16 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
     {
         std::lock_guard<std::mutex> lock(sfzManageMutex);
         pendingBankDisplayName = file.getFileNameWithoutExtension();
+        sfzMissing = false;
     }
+
+    // The song has the choice from now on. A big bank takes seconds, and a song saved, or a track
+    // copied, in the meantime would come back without its sound.
+    state.setProperty(kSfzMissingProp, false, nullptr);
+    state.setProperty(kSampleBankKindProp, isSf2 ? "sf2" : "sfz", nullptr);
+    state.setProperty(kSf2PresetIndexProp, isSf2 ? presetIndex : -1, nullptr);
+    sfzPathValue = file.getFullPathName();
+    changed();
 
     // Two instances loading one file at the same time share one decode: the second waits
     // on its worker thread for the first and then takes the published bank from the cache
@@ -2727,6 +2736,13 @@ void StarterInstrumentPlugin::clearSfz()
     if (sfzPathValue.get().isNotEmpty())
         sfzPathValue = juce::String {};
     changed();
+}
+
+std::pair<juce::File, int> StarterInstrumentPlugin::getChosenSf2Preset() const
+{
+    if (state.getProperty(kSampleBankKindProp).toString() != "sf2" || sfzPathValue.get().isEmpty())
+        return { juce::File(), -1 };
+    return { juce::File(sfzPathValue.get()), static_cast<int>(state.getProperty(kSf2PresetIndexProp, 0)) };
 }
 
 bool StarterInstrumentPlugin::isSf2Loaded() const noexcept

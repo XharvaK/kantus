@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -123,6 +124,8 @@ public:
     bool loadSf2FileAsync(const juce::File& sf2File, int presetIndex,
                           std::function<void(bool)> callback = {});
     bool isSf2Loaded() const noexcept;
+    /** The SF2 file and preset this plays, or will once it is read. The index is -1 for anything else. */
+    std::pair<juce::File, int> getChosenSf2Preset() const;
     int getLoadedSf2Preset() const;
     juce::String getLoadedSf2PresetName() const;
     bool isSfzLoadInProgress() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }

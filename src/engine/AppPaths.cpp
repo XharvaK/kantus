@@ -125,6 +125,12 @@ juce::File AppPaths::localDir()
     return realLocalDir();
 }
 
+juce::File AppPaths::documentsDir()
+{
+    return isSandboxed() ? localDir().getChildFile("Documents")
+                         : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Kantus");
+}
+
 bool AppPaths::isSandboxed()
 {
     bool appExists = false;

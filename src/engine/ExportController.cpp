@@ -4,6 +4,8 @@
 #include "engine/AutomationController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/MediaFoundationAudio.h"
+#include "engine/GeneralMidi.h"
+#include "engine/MarkerController.h"
 #include "engine/MidiSequenceBatch.h"
 #include "engine/MidiSongImport.h"
 #include "engine/Mp3Encoder.h"
@@ -118,6 +120,18 @@ struct MeterLookup {
         const auto& segment = segments[index];
         return segment.startQuarter
                + (engineBeat - segment.startEngine) * 4.0 / static_cast<double>(segment.denominator);
+    }
+
+    double toBeat(double quarter) const
+    {
+        if (allQuarter || segments.empty())
+            return quarter;
+
+        const auto* here = &segments.front();
+        for (const auto& segment : segments)
+            if (segment.startQuarter <= quarter + 1.0e-12)
+                here = &segment;
+        return here->startEngine + (quarter - here->startQuarter) * static_cast<double>(here->denominator) / 4.0;
     }
 };
 
@@ -988,6 +1002,50 @@ std::vector<TimedMessage> conductorEvents(const te::Edit& edit, const MeterLooku
     return out;
 }
 
+/** The names of the sections, where they start. */
+void addSectionEvents(std::vector<TimedMessage>& out, const te::Edit& edit, const MeterLookup& meters, const MidiTickMap& ticks)
+{
+    for (const auto& section : MarkerController::getSectionMarkers(edit))
+        if (const double quarter = meters.toQuarter(section.startBeat); ticks.contains(quarter))
+            out.push_back({ ticks.tickOf(quarter), metaOrder, juce::MidiMessage::textMetaEvent(6, section.name) });
+}
+
+/** Which instrument the track is, and how loud and where when its fader says anything else than usual.
+    A volume that moves along the song goes along, in steps a mixer can't hear. */
+void addSoundEvents(std::vector<TimedMessage>& out, te::AudioTrack& track, int program, const MeterLookup& meters,
+                    const MidiTickMap& ticks)
+{
+    if (program >= 0)
+        out.push_back({ 0, controllerOrder, juce::MidiMessage::programChange(1, program) });
+
+    auto* fader = track.getVolumePlugin();
+    if (fader == nullptr || fader->volParam == nullptr)
+        return;
+    if (const int pan = juce::jlimit(0, 127, 64 + juce::roundToInt(fader->getPan() * 63.0f)); pan != 64)
+        out.push_back({ 0, controllerOrder, juce::MidiMessage::controllerEvent(1, 10, pan) });
+
+    // 100 is a fader that nobody moved.
+    const auto valueOf = [](float position) {
+        return juce::jlimit(0, 127, juce::roundToInt(100.0 * std::pow(10.0, te::volumeFaderPositionToDB(position) / 40.0)));
+    };
+    auto& curve = fader->volParam->getCurve();
+    if (curve.getNumPoints() == 0 || curve.bypass.get()) {
+        if (const int volume = valueOf(fader->volParam->getCurrentExplicitValue()); volume != 100)
+            out.push_back({ 0, controllerOrder, juce::MidiMessage::controllerEvent(1, 7, volume) });
+        return;
+    }
+
+    auto& tempo = track.edit.tempoSequence;
+    int last = -1;
+    for (double quarter = ticks.startQuarter; quarter < ticks.endQuarter; quarter += 0.125) {
+        const auto time = tempo.toTime(te::BeatPosition::fromBeats(meters.toBeat(quarter)));
+        if (const int volume = valueOf(te::getValueAt(*fader->volParam, time)); volume != last) {
+            out.push_back({ ticks.tickOf(quarter), controllerOrder, juce::MidiMessage::controllerEvent(1, 7, volume) });
+            last = volume;
+        }
+    }
+}
+
 /** The notes and controllers of one MIDI clip, on the channel given, at their file ticks. The playback
     offsets a region sets (transpose, velocity, delay) are applied as the playback applies them. */
 void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, const MeterLookup& meters,
@@ -1170,8 +1228,6 @@ bool ExportController::exportMidi(const juce::File& destination,
         for (auto* clip : track->getClips()) {
             if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
                 clips.push_back(midi);
-                if (DrumMachineKitController::findKitForTrack(*track) != nullptr)
-                    part.drum = true;
             }
         }
 
@@ -1182,7 +1238,10 @@ bool ExportController::exportMidi(const juce::File& destination,
         if (part.noteCount == 0)
             continue;
 
+        const auto sound = GeneralMidi::of(*track);
+        part.drum = sound.drums;
         part.name = track->getName();
+        addSoundEvents(part.events, *track, sound.program, meterLookup, ticks);
         parts.push_back(std::move(part));
     }
 
@@ -1205,6 +1264,7 @@ bool ExportController::exportMidi(const juce::File& destination,
 
     auto conductor = conductorEvents(edit, meterLookup, ticks);
     conductor.push_back({ 0, metaOrder, juce::MidiMessage::textMetaEvent(3, "Conductor") });
+    addSectionEvents(conductor, edit, meterLookup, ticks);
     conductor.push_back({ ticks.endTick(), endOrder, juce::MidiMessage::endOfTrack() });
     midi.addTrack(toMidiSequence(std::move(conductor)));
 

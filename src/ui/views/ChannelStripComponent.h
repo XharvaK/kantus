@@ -404,7 +404,6 @@ private:
     juce::String getInputOrInstrumentLabel() const;
     /** The library patch name whose preferred SFZ is this file, or the file stem when none matches. */
     juce::String patchDisplayNameForSfz(const juce::File& sfzFile) const;
-    juce::String soundName(te::AudioTrack& track, const juce::File& sfzFile) const;
     mutable juce::HashMap<juce::String, juce::String> sfzDisplayNameCache;
     juce::String getOutputLabel() const;
     juce::String getAuxSendLabel() const;

@@ -206,6 +206,7 @@ void testN6dNoteOffsetSurvivesSaveAndReload(const CheckFn& check)
     options.includeInstrument = true;
     const auto saved = loaded ? library.savePatchFromTrack(*edit, *track, options, &error) : SavedPatch {};
     const bool wrote = saved.file.existsAsFile();
+    check("Library: a test saves its sounds in its own folder", saved.file.isAChildOf(root));
 
     PatchInfo reloaded;
     const bool reparsed = wrote && PatchLibrary::parsePatch(saved.file.loadFileAsString(), saved.file,

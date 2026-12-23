@@ -73,9 +73,6 @@ public:
 
     /** Every note of the file in one region on this track. */
     static bool mergeOnto(te::AudioTrack& track, const juce::File& file, double startBeat, juce::String* error = nullptr);
-
-    /** "Fretless Bass" for 35. */
-    static juce::String instrumentName(int program);
 };
 
 } // namespace kantus

@@ -12,7 +12,7 @@ namespace kantus {
     In normal interactive runs both directories resolve to %APPDATA%/Kantus and %LOCALAPPDATA%/Kantus.
     When KANTUS_APP_DATA or KANTUS_LOCAL_APP_DATA are set (for example by ScopedTestSandbox inside
     --self-test or --screenshot), every Kantus store and Tracktion Settings.xml writes inside the
-    sandbox instead of Doc's live configuration. */
+    sandbox instead of the user's own folders. */
 class AppPaths final {
 public:
     AppPaths() = delete;
@@ -25,6 +25,8 @@ public:
 
     static juce::File roamingDir();
     static juce::File localDir();
+    /** Documents/Kantus, where the user's own sounds and unsaved recordings are; in a sandbox, inside it. */
+    static juce::File documentsDir();
 
     static bool isSandboxed();
 

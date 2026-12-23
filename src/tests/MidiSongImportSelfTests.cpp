@@ -3,7 +3,9 @@
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
 #include "engine/ExportController.h"
+#include "engine/GeneralMidi.h"
 #include "engine/MidiSongImport.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 
@@ -172,6 +174,71 @@ void runMidiSongImportSelfTests(const std::function<void(const juce::String&, bo
         project.redo();
         check("MidiImport_ComesBackWithRedo",
               near(heardAt(clipOf(trackNamed(edit, "Piano RH")), 2), 44.0) && near(edit.tempoSequence.getTempo(0)->getBpm(), 97.0));
+    }
+
+    // Out again, and nothing is lost on the way.
+    {
+        AudioSession session(false);
+        auto& project = session.getProjectController();
+        project.resetToEmptyProject(session.getPluginHostManager());
+        auto& edit = session.getEdit();
+        MidiSongImport::import(project, file, nullptr, 0.0);
+
+        const auto before = MidiFileSong::read(file);
+        const auto out = folder.getChildFile("Out.mid");
+        juce::String error;
+        const bool written = ExportController(edit).exportMidi(out, {}, {}, &error);
+        const auto after = MidiFileSong::read(out, &error);
+        juce::StringArray lost;
+        if (! written || ! after.has_value() || after->parts.size() != before->parts.size())
+            lost.add("parts " + error);
+        else {
+            for (std::size_t i = 0; i < before->parts.size(); ++i) {
+                const auto& was = before->parts[i];
+                const auto& is = after->parts[i];
+                if (is.name != was.name)
+                    lost.add("the name " + was.name + ", now " + is.name);
+                if (is.drums != was.drums || (! was.drums && is.program != was.program))
+                    lost.add("the sound of " + was.name + ", " + juce::String(was.program) + ", now " + juce::String(is.program));
+                if (is.notes.size() != was.notes.size())
+                    lost.add("notes of " + was.name);
+                else
+                    for (std::size_t n = 0; n < was.notes.size(); ++n)
+                        if (is.notes[n].pitch != was.notes[n].pitch || ! near(is.notes[n].start, was.notes[n].start)
+                            || ! near(is.notes[n].length, was.notes[n].length, 0.02) || is.notes[n].velocity != was.notes[n].velocity)
+                            lost.add("note " + juce::String(n) + " of " + was.name);
+                if (std::abs(is.pan - was.pan) > 1)
+                    lost.add("the place of " + was.name + ", now " + juce::String(is.pan));
+                const auto levelAt = [](const MidiFileSong::Part& part, double quarter) {
+                    int level = 100;
+                    for (const auto& [at, volume] : part.volumes)
+                        if (at <= quarter + 0.001)
+                            level = volume;
+                    return level;
+                };
+                for (const double quarter : { 0.0, 27.0, 29.5, 40.0 })
+                    if (std::abs(levelAt(is, quarter) - levelAt(was, quarter)) > 2)
+                        lost.add("the volume of " + was.name + " at " + juce::String(quarter) + ", now " + juce::String(levelAt(is, quarter)));
+                if (is.controllers.size() != was.controllers.size())
+                    lost.add("controllers of " + was.name);
+            }
+            if (after->tempos.size() != 2 || ! near(after->tempos[1].second, 140.0) || ! near(after->tempos[1].first, 32.0))
+                lost.add("the tempo");
+            if (after->meters.size() != 2 || after->meters[1].denominator != 8 || ! near(after->meters[1].at, 32.0))
+                lost.add("the meter");
+            if (after->sections != before->sections)
+                lost.add("the sections");
+        }
+        check("MidiImport_ExportWritesWhatImportReads" + (lost.isEmpty() ? juce::String() : " (lost: " + lost.joinIntoString("; ") + ")"), lost.isEmpty());
+
+        juce::StringArray silent, wrong;
+        for (const auto& patch : PatchLibrary::shared().allPatches())
+            if (! patch.id.startsWith("mix.") && ! patch.id.startsWith("vox.") && GeneralMidi::of(patch).program < 0)
+                silent.add(patch.id);
+        for (int program = 0; program < 128; ++program)
+            if (PatchLibrary::shared().findPatch(GeneralMidi::patchFor(program).id) == nullptr)
+                wrong.add(GeneralMidi::nameOf(program));
+        check("GeneralMidi_EveryPatchIsAnInstrumentAndEveryInstrumentHasOne" + juce::String((silent.isEmpty() && wrong.isEmpty()) ? "" : " (") + silent.joinIntoString(", ") + wrong.joinIntoString(", "), silent.isEmpty() && wrong.isEmpty());
     }
 
     // Into a song that has music: the song stays as it is, and the parts start where they were dropped.

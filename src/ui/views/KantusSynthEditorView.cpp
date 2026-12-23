@@ -1,6 +1,7 @@
 #include "ui/views/KantusSynthEditorView.h"
 
 #include "engine/LibraryManifest.h"
+#include "engine/PatchLibrary.h"
 
 #include <algorithm>
 #include <cmath>
@@ -600,7 +601,10 @@ void KantusSynthEditorView::syncFromPlugin()
                                     : p->getLoadedSfzFile().getFileNameWithoutExtension(),
                                 juce::dontSendNotification);
     } else if (p->isSfzLoaded()) {
-        soundTitleLabel.setText(p->getLoadedSfzFile().getFileNameWithoutExtension(), juce::dontSendNotification);
+        const auto samples = p->getLoadedSfzFile();
+        auto* track = dynamic_cast<te::AudioTrack*>(p->getOwnerTrack());
+        const auto name = track != nullptr ? PatchLibrary::soundNameOnTrack(*track, samples) : juce::String();
+        soundTitleLabel.setText(name.isNotEmpty() ? name : samples.getFileNameWithoutExtension(), juce::dontSendNotification);
     } else {
         const auto names = StarterInstrumentPlugin::getPresetNames();
         soundTitleLabel.setText(names[std::clamp(p->getPreset(), 0, names.size() - 1)], juce::dontSendNotification);

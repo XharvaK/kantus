@@ -2055,6 +2055,9 @@ public:
             if (appearanceIdx >= 0 && appearanceIdx + 1 < args.size())
                 appearance = kantus::appearanceFromName(args[appearanceIdx + 1]);
 
+            // A picture reads nothing of the user's and leaves nothing behind.
+            const kantus::AppPaths::ScopedTestSandbox sandbox;
+
             float scale = 1.0f;
             const int scaleIdx = args.indexOf("--scale");
             if (scaleIdx >= 0 && scaleIdx + 1 < args.size())
