@@ -1,0 +1,49 @@
+diff --git a/modules/tracktion_engine/model/edit/tracktion_Edit.cpp b/modules/tracktion_engine/model/edit/tracktion_Edit.cpp
+index 30e9fcb..e9f1987 100644
+--- a/modules/tracktion_engine/model/edit/tracktion_Edit.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_Edit.cpp
+@@ -1792,10 +1792,8 @@ void Edit::setMasterPanPos (float p)
+ //==============================================================================
+ juce::String Edit::getAuxBusName (int bus) const
+ {
+-    if (auxBusses.isValid())
+-        return auxBusses.getChildWithProperty (IDs::bus, bus).getProperty (IDs::name);
+-
+-    return {};
++    // Undo can take the list away and bring it back, so it is looked up each time.
++    return state.getChildWithName ("AUXBUSNAMES").getChildWithProperty (IDs::bus, bus).getProperty (IDs::name);
+ }
+ 
+ void Edit::setAuxBusName (int bus, const juce::String& nm)
+@@ -1804,15 +1802,15 @@ void Edit::setAuxBusName (int bus, const juce::String& nm)
+ 
+     if (getAuxBusName (bus) != name)
+     {
+-        if (! auxBusses.isValid())
+-            auxBusses = state.getOrCreateChildWithName ("AUXBUSNAMES", &getUndoManager());
++        auto um = &getUndoManager();
++        auxBusses = state.getOrCreateChildWithName ("AUXBUSNAMES", um);
+ 
+         auto b = auxBusses.getChildWithProperty (IDs::bus, bus);
+ 
+         if (name.isEmpty())
+         {
+             if (b.isValid())
+-                auxBusses.removeChild (b, nullptr);
++                auxBusses.removeChild (b, um);
+         }
+         else
+         {
+@@ -1820,10 +1818,10 @@ void Edit::setAuxBusName (int bus, const juce::String& nm)
+             {
+                 b = createValueTree (IDs::NAME,
+                                      IDs::bus, bus);
+-                auxBusses.addChild (b, -1, nullptr);
++                auxBusses.addChild (b, -1, um);
+             }
+ 
+-            b.setProperty (IDs::name, name, nullptr);
++            b.setProperty (IDs::name, name, um);
+         }
+     }
+ }

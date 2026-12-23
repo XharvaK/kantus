@@ -888,7 +888,23 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track, bool co
     newTrack->state.setProperty(te::IDs::mute, track.isMuted(false), &um);
     newTrack->state.setProperty(te::IDs::solo, track.isSolo(false), &um);
 
+    // Where it goes, what it listens to and how it looks are part of the track too.
+    if (auto* there = track.getOutput().getDestinationTrack())
+        newTrack->getOutput().setOutputToTrack(there);
+    else if (track.getOutput().outputsToNone())
+        newTrack->getOutput().setOutputToNone();
+    else if (const auto device = track.getOutput().getOutputDeviceID(); device.isNotEmpty() && ! track.getOutput().usesDefaultAudioOut())
+        newTrack->getOutput().setOutputToDeviceID(device);
+
+    for (const auto& property : { kTrackInputChannelProp, kTrackInputStereoProp, juce::Identifier("kantusTrackColour"),
+                                  juce::Identifier("kantusTrackPower"), juce::Identifier("kantusAutomationMode") })
+        if (track.state.hasProperty(property))
+            newTrack->state.setProperty(property, track.state.getProperty(property), &um);
+
     komites::KomitesController::copyPlayer(track, *newTrack, &um);
+
+    if (newTrack->state.hasProperty(kTrackInputChannelProp))
+        applyTrackInput(*newTrack, &um);
 
     if (copyClips) {
         // What plays a take belongs to its folder, which makes its own.

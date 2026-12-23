@@ -198,6 +198,16 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-deleted-region-curve.patch"
         Why = "let a parameter go of a region's curve that is deleted with its track, so undo can bring both back"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-output-by-track.patch"
+        Why = "remember the track an output goes to, not its number, which changes as tracks come and go"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-undoable-bus-names.patch"
+        Why = "undo gives a bus its old name back, and a list of names that undo took away is not written to"
     }
 )
 

@@ -1,0 +1,79 @@
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_TrackOutput.cpp b/modules/tracktion_engine/model/tracks/tracktion_TrackOutput.cpp
+index 7dd0869..0d2d176 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_TrackOutput.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_TrackOutput.cpp
+@@ -41,7 +41,12 @@ void TrackOutput::flushStateToValueTree()
+         return;
+ 
+     if (auto at = findAudioTrackForID (owner.edit, destTrackID))
+-        setOutputToTrack (at);
++    {
++        // This only brings the stored number up to date, so it is nothing to undo.
++        auto devicesTree = state.getChildWithName (IDs::DEVICE);
++        at->itemID.setProperty (devicesTree, IDs::targetID, nullptr);
++        outputDevice.setValue (juce::String ("track") + " " + juce::String (at->getAudioTrackNumber()), nullptr);
++    }
+ }
+ 
+ void TrackOutput::updateOutput()
+@@ -55,17 +60,32 @@ void TrackOutput::updateOutput()
+ 
+     if (outputDevice.get().startsWith ("track "))
+     {
+-        auto trackNum = outputDevice.get().upToFirstOccurrenceOf ("(", false, false).trim().getTrailingIntValue();
++        // The number says which track it was when it was stored, and tracks come and go: the ID wins.
++        const auto storedID = EditItemID::fromProperty (state.getChildWithName (IDs::DEVICE), IDs::targetID);
++        auto target = storedID.isValid() ? findAudioTrackForID (owner.edit, storedID) : nullptr;
+ 
+-        for (auto at : getAudioTracks (owner.edit))
++        if (target == nullptr && storedID.isValid() && owner.edit.getUndoManager().isPerformingUndoRedo())
+         {
+-            if (at->getAudioTrackNumber() == trackNum)
++            destTrackID = storedID; // the same undo is about to bring it back
++        }
++        else
++        {
++            if (target == nullptr)
+             {
+-                if (! at->getOutput().feedsInto (&owner))  // check for recursion
+-                    destTrackID = at->itemID;
++                auto trackNum = outputDevice.get().upToFirstOccurrenceOf ("(", false, false).trim().getTrailingIntValue();
+ 
+-                break;
++                for (auto at : getAudioTracks (owner.edit))
++                {
++                    if (at->getAudioTrackNumber() == trackNum)
++                    {
++                        target = at;
++                        break;
++                    }
++                }
+             }
++
++            if (target != nullptr && ! target->getOutput().feedsInto (&owner))  // check for recursion
++                destTrackID = target->itemID;
+         }
+ 
+         if (oldTrackID == destTrackID)
+@@ -250,6 +270,12 @@ bool TrackOutput::canPlayMidi() const
+ 
+ void TrackOutput::setOutputToTrack (AudioTrack* track)
+ {
++    if (track != nullptr)
++    {
++        auto devicesTree = state.getChildWithName (IDs::DEVICE);
++        track->itemID.setProperty (devicesTree, IDs::targetID, &owner.edit.getUndoManager());
++    }
++
+     outputDevice = track != nullptr ? juce::String ("track") + " " + juce::String (track->getAudioTrackNumber())
+                                     : juce::String();
+ }
+@@ -342,7 +368,7 @@ bool TrackOutput::injectLiveMidiMessage (const juce::MidiMessage& message)
+ 
+ void TrackOutput::valueTreePropertyChanged (juce::ValueTree& v, const juce::Identifier& ident)
+ {
+-    if (v.hasType (IDs::DEVICE) && ident == IDs::name)
++    if (v.hasType (IDs::DEVICE) && (ident == IDs::name || ident == IDs::targetID))
+     {
+         outputDevice.forceUpdateOfCachedValue();
+         updateOutput();

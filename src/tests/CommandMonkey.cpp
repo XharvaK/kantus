@@ -161,8 +161,9 @@ juce::String differenceBetween(const juce::ValueTree& a, const juce::ValueTree& 
     for (const auto* tree : { &a, &b })
         for (int i = 0; i < tree->getNumProperties(); ++i)
             names.addIfNotAlreadyThere(tree->getPropertyName(i).toString());
+    const bool goesToATrack = a.getType().toString() == "DEVICE" && a.hasProperty("targetID"); // its number moves when tracks do
     for (const auto& name : names) {
-        if (notASetting.contains(name) || (isChord && name == "name"))
+        if (notASetting.contains(name) || ((isChord || goesToATrack) && name == "name"))
             continue;
         const auto was = a[juce::Identifier(name)], is = b[juce::Identifier(name)];
         if (was == is || was.toString() == is.toString())
@@ -200,6 +201,16 @@ juce::String differenceBetween(const juce::ValueTree& a, const juce::ValueTree& 
     return {};
 }
 
+/** Which track goes where: "Keys to Room, Strings to Room". */
+juce::String outputsOf(te::Edit& edit)
+{
+    juce::StringArray all;
+    for (auto* track : te::getAudioTracks(edit))
+        if (auto* there = track->getOutput().getDestinationTrack())
+            all.add(track->getName() + " to " + there->getName());
+    return all.joinIntoString(", ");
+}
+
 /** A small song with something of everything, so that most commands have something to work on. */
 void writeSomethingToWorkOn(AudioSession& session, CommandService& service)
 {
@@ -217,6 +228,11 @@ void writeSomethingToWorkOn(AudioSession& session, CommandService& service)
         run("clip.createAlias", R"({"clipId":")" + clip + R"(","startBeat":16})");
         run("kantus.pattern.create", R"({"trackId":")" + id + R"(","startBeat":24,"name":"Beat"})");
     }
+    auto& project = session.getProjectController();
+    if (auto* bus = project.addAuxBusTrack("Room", project.allocateNextAuxBusNumber()))
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            if (track->getName() == "Keys" || track->getName() == "Strings")
+                track->getOutput().setOutputToTrack(bus);
     run("snapshot.save", R"({"name":"Verse"})");
     run("comment.add", R"({"body":"Louder here","author":"x"})");
 }
@@ -250,7 +266,12 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
         if (printEach)
             std::cout << "      " << turn << "  " << spec.id << " " << juce::JSON::toString(arguments, true).substring(0, 240) << std::endl;
 
+        // Now and then the song is saved before and after, as it is while somebody works on it.
+        const bool saved = random.nextInt(4) == 0;
+        if (saved)
+            edit.flushState();
         const auto before = edit.state.createCopy();
+        const auto wentTo = outputsOf(edit);
         const auto place = undo::makeHistoryPositionSignature(history);
         const auto outcome = service.execute(spec.id, arguments, {}, std::nullopt, false, true);
         const bool changed = undo::makeHistoryPositionSignature(history) != place;
@@ -275,7 +296,10 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
         if (outcome.errorCode.isNotEmpty())
             complain("refused but left an undo step \"" + history.getUndoDescription() + "\", " + outcome.errorMessage);
 
+        if (saved)
+            edit.flushState();
         const auto after = edit.state.createCopy();
+        const auto goesTo = outputsOf(edit);
         int steps = 0;
         while (history.canUndo() && undo::makeHistoryPositionSignature(history) != place && steps < 20) {
             session.getProjectController().undo();
@@ -285,10 +309,14 @@ CommandMonkeyResult runCommandMonkey(AudioSession& session, int count, int seed,
             complain("took " + juce::String(steps) + " undo steps");
         if (const auto difference = differenceBetween(before, edit.state, {}); difference.isNotEmpty())
             complain("undo left " + difference);
+        if (const auto now = outputsOf(edit); now != wentTo)
+            complain("undo sent tracks elsewhere: \"" + wentTo + "\" became \"" + now + "\"");
         for (int i = 0; i < steps; ++i)
             session.getProjectController().redo();
         if (const auto difference = differenceBetween(after, edit.state, {}); difference.isNotEmpty())
             complain("redo left " + difference);
+        if (const auto now = outputsOf(edit); now != goesTo)
+            complain("redo sent tracks elsewhere: \"" + goesTo + "\" became \"" + now + "\"");
         ++result.undone;
     }
     return result;

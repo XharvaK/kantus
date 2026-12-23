@@ -3,6 +3,7 @@
 #include "dsp/StudioReverbPlugin.h"
 #include "engine/ArrangementController.h"
 #include "engine/AudioSession.h"
+#include "engine/AutomationController.h"
 #include "engine/ChordController.h"
 #include "engine/KomitesController.h"
 #include "engine/MarkerController.h"
@@ -323,6 +324,48 @@ void runSaidAndHeardSelfTests(const CheckFn& check)
         song.say("unmute the guitar");
         const auto gone = song.say("delete the guitar copy");
         report("and it goes again" + gone, te::getAudioTracks(song.edit).size() == 2);
+    }
+
+    // Where a track goes, and what else a copy keeps.
+    {
+        auto* bus = song.project.addAuxBusTrack("Room", song.project.allocateNextAuxBusNumber());
+        const auto goesTo = [&](te::AudioTrack* track) {
+            auto* there = track != nullptr ? track->getOutput().getDestinationTrack() : nullptr;
+            return there != nullptr ? there->getName() : juce::String("Stereo Out");
+        };
+        undo::beginTransaction(song.edit, "Change Output");
+        song.guitar->getOutput().setOutputToTrack(bus);
+        report("the guitar goes to a bus", bus != nullptr && goesTo(song.guitar) == "Room");
+        song.project.setTrackInput(*song.guitar, { 1, false });
+        song.project.setTrackColour(*song.guitar, 0xff336699);
+        AutomationController(song.edit).setTrackMode(*song.guitar, AutomationController::Mode::off);
+
+        const int was = te::getAudioTracks(song.edit).size();
+        song.say("duplicate the guitar");
+        auto* copy = te::getAudioTracks(song.edit)[te::getAudioTracks(song.edit).indexOf(song.guitar) + 1];
+        const auto input = song.project.getTrackInput(*copy);
+        report("so does its copy (" + goesTo(copy) + "), with its input, its colour and its automation switched off",
+               te::getAudioTracks(song.edit).size() == was + 1 && goesTo(copy) == "Room" && input.channel == 1 && ! input.stereo
+                   && song.project.getTrackColour(*copy, 0) == 0xff336699
+                   && AutomationController(song.edit).getTrackMode(*copy) == AutomationController::Mode::off);
+
+        // The engine keeps the number of the track it goes to, and a save writes the new one.
+        song.edit.flushState();
+        report("after a save it still goes there", goesTo(song.guitar) == "Room" && goesTo(copy) == "Room");
+        undo();
+        report("and after undoing the copy (" + goesTo(song.guitar) + ")", te::getAudioTracks(song.edit).size() == was && goesTo(song.guitar) == "Room");
+        song.project.redo();
+        report("and after doing it again (" + goesTo(song.guitar) + ")", te::getAudioTracks(song.edit).size() == was + 1 && goesTo(song.guitar) == "Room");
+        // The bus itself goes and comes back.
+        const auto heard = inBar(song.mix(), 1000.0, 3);
+        song.say("delete the room");
+        report("without the bus it is still heard (" + goesTo(song.guitar) + ")",
+               te::getAudioTracks(song.edit).size() == was && near(inBar(song.mix(), 1000.0, 3), heard, 0.2));
+        undo();
+        report("undo sends it there again", te::getAudioTracks(song.edit).size() == was + 1 && goesTo(song.guitar) == "Room");
+        while (te::getAudioTracks(song.edit).size() > was - 1)
+            undo();
+        report("everything is back", te::getAudioTracks(song.edit).size() == 2 && goesTo(song.guitar) == "Stereo Out");
     }
 
     // Players.
