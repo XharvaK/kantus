@@ -1,0 +1,75 @@
+diff --git a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindows.h b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindows.h
+index 43183a2..5a2f87d 100644
+--- a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindows.h
++++ b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindows.h
+@@ -160,7 +160,7 @@ AIRWINDOWSPLUGIN(AirWindowsConsole6Channel, "Console 6 Channel")
+ AIRWINDOWSPLUGIN(AirWindowsCrunchyGrooveWear, "Crunchy Groove Wear")
+ AIRWINDOWSPLUGIN(AirWindowsCrystal, "Crystal")
+ AIRWINDOWSPLUGIN(AirWindowsDCVoltage, "DC Voltage")
+-AIRWINDOWSPLUGIN(AirWindowsDeBess, "De Bess")
++AIRWINDOWSPLUGIN(AirWindowsDeBess, "De-Esser")
+ AIRWINDOWSPLUGIN(AirWindowsDeEss, "De Ess")
+ AIRWINDOWSPLUGIN(AirWindowsDeHiss, "De Hiss")
+ AIRWINDOWSPLUGIN(AirWindowsDeRez, "De Rez")
+diff --git a/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp b/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp
+index 5349311..87d3b79 100644
+--- a/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp
+@@ -72,7 +72,7 @@ ImpulseResponsePlugin::~ImpulseResponsePlugin()
+     filterQParam->detachFromCurrentValue();
+ }
+ 
+-const char* ImpulseResponsePlugin::getPluginName() { return NEEDS_TRANS ("Impulse Response"); }
++const char* ImpulseResponsePlugin::getPluginName() { return NEEDS_TRANS ("Reverb Space"); }
+ 
+ //==============================================================================
+ bool ImpulseResponsePlugin::loadImpulseResponse (const void* sourceData, size_t sourceDataSize)
+@@ -129,7 +129,7 @@ bool ImpulseResponsePlugin::loadImpulseResponse (juce::AudioBuffer<float>&& buff
+ 
+ //==============================================================================
+ juce::String ImpulseResponsePlugin::getName() const             { return getPluginName(); }
+-juce::String ImpulseResponsePlugin::getShortName (int)          { return "IR"; }
++juce::String ImpulseResponsePlugin::getShortName (int)          { return "Space"; }
+ juce::String ImpulseResponsePlugin::getPluginType()             { return xmlTypeName; }
+ juce::String ImpulseResponsePlugin::getSelectableDescription()  { return getName(); }
+ 
+diff --git a/modules/tracktion_engine/plugins/effects/tracktion_LowPass.h b/modules/tracktion_engine/plugins/effects/tracktion_LowPass.h
+index 9f3cff2..524514c 100644
+--- a/modules/tracktion_engine/plugins/effects/tracktion_LowPass.h
++++ b/modules/tracktion_engine/plugins/effects/tracktion_LowPass.h
+@@ -17,12 +17,12 @@ public:
+     ~LowPassPlugin() override;
+ 
+     //==============================================================================
+-    static const char* getPluginName()                  { return NEEDS_TRANS("Low/High-Pass Filter"); }
++    static const char* getPluginName()                  { return NEEDS_TRANS("Low Pass"); }
+     static const char* xmlTypeName;
+ 
+-    juce::String getName() const override               { return "LPF/HPF"; }
++    juce::String getName() const override               { return TRANS("Low Pass"); }
+     juce::String getPluginType() override               { return xmlTypeName; }
+-    juce::String getShortName (int) override            { return "HP/LP"; }
++    juce::String getShortName (int) override            { return getName(); }
+     juce::String getSelectableDescription() override    { return TRANS("Low/High-Pass Filter"); }
+ 
+     void initialise (const PluginInitialisationInfo&) override;
+diff --git a/modules/tracktion_engine/plugins/effects/tracktion_PitchShift.h b/modules/tracktion_engine/plugins/effects/tracktion_PitchShift.h
+index 7bc6186..6be298e 100644
+--- a/modules/tracktion_engine/plugins/effects/tracktion_PitchShift.h
++++ b/modules/tracktion_engine/plugins/effects/tracktion_PitchShift.h
+@@ -17,13 +17,13 @@ public:
+     PitchShiftPlugin (PluginCreationInfo);
+     ~PitchShiftPlugin() override;
+ 
+-    static const char* getPluginName()          { return NEEDS_TRANS("Pitch Shifter"); }
++    static const char* getPluginName()          { return NEEDS_TRANS("Pitch Shift"); }
+     static juce::ValueTree create();
+ 
+     //==============================================================================
+     static const char* xmlTypeName;
+ 
+-    juce::String getName() const override       { return TRANS("Pitch Shifter"); }
++    juce::String getName() const override       { return TRANS("Pitch Shift"); }
+     juce::String getPluginType() override       { return xmlTypeName; }
+     juce::String getShortName (int) override    { return TRANS("Pitch"); }
+ 

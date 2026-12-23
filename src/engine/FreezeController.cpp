@@ -6,6 +6,18 @@
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
+#include "dsp/MidiFxPlugins.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
+
 #include <juce_events/juce_events.h>
 
 #include <atomic>
@@ -13,6 +25,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <memory>
 
 namespace kantus {
@@ -343,6 +356,38 @@ private:
     std::uint64_t state = 14695981039346656037ull;
 };
 
+/** The name an effect goes by in a frozen track's fingerprint: the one it had before the effects
+    got plainer names, so a track that was frozen back then isn't taken for a changed one. */
+juce::String fingerprintName(te::Plugin& plugin)
+{
+    static const std::map<juce::String, juce::String> names {
+        { ChannelEqPlugin::xmlTypeName, "Channel EQ" },
+        { ChannelDynamicsPlugin::xmlTypeName, "Channel Dynamics" },
+        { MasterLimiterPlugin::xmlTypeName, "Master Limiter" },
+        { KantusChordTriggerPlugin::xmlTypeName, "Chord Trigger" },
+        { KantusMidiTransposerPlugin::xmlTypeName, "MIDI Transposer" },
+        { KantusNoteRepeaterPlugin::xmlTypeName, "Note Repeater" },
+        { KantusRandomizerPlugin::xmlTypeName, "Randomizer" },
+        { KantusVelocityProcessorPlugin::xmlTypeName, "Velocity Processor" },
+        { KantusModifierPlugin::xmlTypeName, "Modifier" },
+        { KantusModulatorPlugin::xmlTypeName, "Modulator" },
+        { StudioDrivePlugin::xmlTypeName, "Studio Drive" },
+        { StudioFilterPlugin::xmlTypeName, "Studio Filter" },
+        { StudioMeterPlugin::xmlTypeName, "Studio Meter" },
+        { StudioModulationPlugin::xmlTypeName, "Studio Modulation" },
+        { StudioOscillatorPlugin::xmlTypeName, "Test Oscillator" },
+        { StudioReverbPlugin::xmlTypeName, "Studio Reverb" },
+        { UtilityTunerPlugin::xmlTypeName, "Utility & Tuner" },
+        { te::ImpulseResponsePlugin::xmlTypeName, "Impulse Response" },
+        { te::LowPassPlugin::xmlTypeName, "LPF/HPF" },
+        { te::PitchShiftPlugin::xmlTypeName, "Pitch Shifter" },
+        { "airwindows_debess", "De Bess" }
+    };
+
+    const auto found = names.find(plugin.getPluginType());
+    return found != names.end() ? found->second : plugin.getName();
+}
+
 } // namespace
 
 juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioTrack& track,
@@ -371,7 +416,7 @@ juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioT
 
         hasher.feedByte(0xc1u);
         hasher.feedString(plugin->getPluginType());
-        hasher.feedString(plugin->getName());
+        hasher.feedString(fingerprintName(*plugin));
 
         // The explicit value is the user's value and never the playhead's automation
         // output. The curve tree covers the automated shape, so moving the playhead does

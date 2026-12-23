@@ -162,7 +162,7 @@ int runUxAuditParityMainSelfTests(AudioSession& session,
             strip.setTrack(track);
             strip.setBounds(0, 0, 160, 640);
 
-            ok = !strip.buildSearchFxMatchesForTest("studio").isEmpty()
+            ok = !strip.buildSearchFxMatchesForTest("reverb").isEmpty()
                  && strip.buildSearchFxMatchesForTest("zz no such effect qq").isEmpty();
 
             strip.setDialogsSuppressedForTest(true);
@@ -184,7 +184,7 @@ int runUxAuditParityMainSelfTests(AudioSession& session,
             if (track != nullptr) {
                 ChannelStripComponent strip(edit, host, pc, laf, false);
                 strip.setTrack(track);
-                names = strip.buildSearchFxMatchesForTest("studio");
+                names = strip.buildSearchFxMatchesForTest("reverb");
             }
 
             return names;
@@ -200,7 +200,7 @@ int runUxAuditParityMainSelfTests(AudioSession& session,
                 if (editor == nullptr)
                     return false;
 
-                editor->setText("studio");
+                editor->setText("reverb");
                 juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
                 rowHandled = false;
 

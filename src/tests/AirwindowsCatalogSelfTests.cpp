@@ -499,6 +499,17 @@ void runAirwindowsCatalogSelfTests(AudioSession& session, const CheckFn& check)
               approvedAirwindowsEffects().empty()
                   && effectPickerCatalog().size()
                          == allNativeEffects().size() + tracktionEffects().size());
+        juce::StringArray renamed;
+        for (const auto& effect : effectPickerCatalog()) {
+            auto plugin = edit.getPluginCache().createNewPlugin(effect.xmlTypeName, {});
+            const auto shown = plugin != nullptr ? plugin->getDisplayName() : juce::String("not made");
+            if (shown != effect.displayName)
+                renamed.add(effect.displayName + " became " + shown);
+        }
+        check("an effect is called the same on a track as in the list: "
+                  + (renamed.isEmpty() ? juce::String("all") : renamed.joinIntoString(", ")),
+              renamed.isEmpty() && effectPickerCatalog().size() > 20);
+
         check("F-07 DeBess stays the native De-Esser",
               findBuiltInEffect("airwindows_debess") != nullptr
                   && findAirwindowsEffect("airwindows_debess") == nullptr);

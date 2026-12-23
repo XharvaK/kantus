@@ -258,6 +258,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-offset-across-tempo.patch"
         Why = "a region that was cut or trimmed past a tempo change plays the beats it shows"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-plain-effect-names.patch"
+        Why = "four of the engine's effects go by the names the effects list gives them"
     }
 )
 

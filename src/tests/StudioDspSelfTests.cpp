@@ -934,7 +934,7 @@ void testArpeggiatorEditorControls(te::Edit& edit, const CheckFn& check)
     editor->resized();
 
     auto* velocityBox = findComboBoxWithItem(*editor, "Fixed");
-    auto* panicButton = findTextButton(*editor, "Panic");
+    auto* panicButton = findTextButton(*editor, "Stop notes");
     const bool controlsPresent = velocityBox != nullptr && panicButton != nullptr
                                  && ! velocityBox->getBounds().isEmpty()
                                  && ! panicButton->getBounds().isEmpty()
